@@ -50,7 +50,7 @@ another, a category added and then picked.
 | **AC5** | ⬜ | Javear edits cards' front and back, adds a card and moves one to another deck; no schedule column is offered | 6 | Shown live |
 | **AC6** | ⬜ | Javear adds a spending category in its grid, then picks it in an expense's Category drop-down | 4, 6 | Shown live |
 | **AC7** | ⬜ | On his iPhone, scrolling a grid never fights the page | 7 | Shown live |
-| **AC8** | ⬜ | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every refusal is tested through its route; every view test is fed a read shaped by a real panel config | all | Review as each lands, and tests |
+| **AC8** | 🟡 | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every refusal is tested through its route; every view test is fed a read shaped by a real panel config | all | Review as each lands, and tests |
 | **AC9** | ⬜ | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | 8 | Shown live, and tests |
 
 ## Retro lessons to apply (sprint-19)
@@ -84,4 +84,4 @@ very likely fixed in Sprint 19 (`7f2bd08`), awaits Javear's check.
 **Next (session 2):** item 2's spec first — `PGC_Schema.display` and the formats (item 3), with
 `arch-web-app.md` §6.3; then the column, the household file and its script.
 
-**2026-11-28 (session 2).** Safari confirmed fixed (Javear). Expense 384's currency trimmed to `EUR`. Item 8 added (`process_receipt`'s alias picker on the web, AC9). Decision AG: a new row's values from the edit policy. Item 2's spec written — `arch-web-app.md` v0.11 §6.3.1–§6.3.3, §6.4.1; awaiting Javear, then `openapi.yaml` in its own commit.
+**2026-11-28 (session 2).** Safari confirmed fixed (Javear). Expense 384's currency trimmed to `EUR`. Item 8 added (`process_receipt`'s alias picker on the web, AC9). Decision AG: a new row's values from the edit policy. Item 2's spec written — `arch-web-app.md` v0.11 §6.3.1–§6.3.3, §6.4.1; approved by Javear; `openapi.yaml` 3.15.0 (`6e46222`). Next: the two columns (`PGC_Schema.display`, `PGC_EditPolicy.defaults` — template, `seed_PGC_Schema`, `addColumn`), then PROC's column description, the defaults on insert, and the two scripts.
