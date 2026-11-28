@@ -16,11 +16,11 @@
 //
 // Every save is checked against the policy before SERV is called and refused whole if any part
 // is not open; SERV logs it to PGC_ChangeLog with the principal as actor and the table's domain
-// from the registry, never the request. Columns default to
-// every non-vector column, and any column named — to select or to filter — must be registered.
-// Each column carries the label a person reads: until the registry holds column labels (§6.3,
-// Phase 1), the humanised name, marked labelFallback (§13). The page is bounded and says so;
-// ?offset reads the next.
+// from the registry, never the request. Each insert is given its table's edit policy defaults
+// for every column it does not send (§6.4.1). Columns default to every non-vector column, and any
+// column named — to select or to filter — must be registered. Every column is described once
+// (table-display.mjs describeColumn, §6.3): its label, hidden and format from PGC_Schema.display,
+// the same for the schema and the rows reads. The page is bounded and says so; ?offset reads the next.
 // Domain data belongs to the household.
 // Transport-agnostic — no AWS SDK, no Slack SDK.
 
@@ -28,8 +28,8 @@ import { respond, err }   from '../shared/lambda-utils.mjs';
 import { getRows, saveRows, saveEntity, getEntityVersioned } from '../shared/serv-client.mjs';
 import { childTablesOf }  from '../shared/schema-utils.mjs';
 import { readPrincipal }  from './principal.mjs';
-import { humanise }       from './workflows.mjs';
-import { editableColumns, policyRefusals } from './edit-policy.mjs';
+import { describeColumn } from './table-display.mjs';
+import { editableColumns, policyRefusals, withDefaults } from './edit-policy.mjs';
 
 export const SOURCE_DEFAULT_LIMIT = 100;
 export const SOURCE_MAX_LIMIT     = 500;
@@ -60,20 +60,21 @@ export function parseSourceQuery(query = {}) {
 }
 
 /**
- * The columns to read: those asked for, else every non-vector column. Every column named — to
- * select or to filter — must be registered.
+ * The columns to read: those asked for, else every non-vector column — a hidden one included.
+ * Every column named — to select or to filter — must be registered.
  *
- * @param {object[]} registered  PGC_Schema.columns
+ * @param {object[]}    registered  PGC_Schema.columns
+ * @param {object|null} [display]   PGC_Schema.display
  * @returns {{ columns: object[] } | { error: string }}
  */
-export function chooseColumns(registered, { columns, filter }) {
+export function chooseColumns(registered, { columns, filter }, display = null) {
   const byName  = new Map(registered.map(c => [c.name, c]));
   const unknown = [...(columns ?? []), ...filter.map(f => f.column)].filter(n => !byName.has(n));
   if (unknown.length) return { error: `no column ${[...new Set(unknown)].map(n => `"${n}"`).join(', ')}` };
   const chosen = columns
     ? columns.map(n => byName.get(n))
     : registered.filter(c => !String(c.type ?? '').toLowerCase().startsWith('vector'));
-  return { columns: chosen.map(c => ({ name: c.name, type: c.type, label: humanise(c.name), labelFallback: true })) };
+  return { columns: chosen.map(c => describeColumn(c, display)) };
 }
 
 /**
@@ -90,7 +91,7 @@ export function pageOrder(orderBy, registered) {
   return orderBy ? `${orderBy}, id ASC` : 'id ASC';
 }
 
-const SCHEMA_COLUMNS = ['table_name', 'type', 'columns', 'domain', 'foreign_keys'];
+const SCHEMA_COLUMNS = ['table_name', 'type', 'columns', 'domain', 'foreign_keys', 'display'];
 
 /**
  * The PGC_Schema row a source reads, and its PGC_EntitySchema row when the source is an entity
@@ -116,14 +117,14 @@ async function readChildTables(entity) {
   const joined = [...new Set((entity.joins ?? []).map(j => j.table))];
   if (joined.length === 0) return [];
   const resp = await getRows('PGC_Schema', [{ column: 'table_name', op: 'in', value: joined }], undefined, joined.length, undefined,
-    ['table_name', 'columns', 'foreign_keys']);
+    ['table_name', 'columns', 'foreign_keys', 'display']);
   return childTablesOf(entity, resp.rows ?? []);
 }
 
 /** The edit policy rows of these tables, by table name. A table without one is read-only. */
 async function readPolicies(tables) {
   const resp = await getRows('PGC_EditPolicy', [{ column: 'table_name', op: 'in', value: tables }], undefined, tables.length, undefined,
-    ['table_name', 'columns', 'add_rows', 'delete_rows']);
+    ['table_name', 'columns', 'add_rows', 'delete_rows', 'defaults']);
   return new Map((resp.rows ?? []).map(r => [r.table_name, r]));
 }
 
@@ -131,11 +132,12 @@ const hasVersions = columns => columns.some(c => c.name === 'updated_at');
 
 /**
  * One table as the web lays it out and edits it (openapi SourceTable): its non-vector columns,
- * each with its label, nullability, foreign key target and `editable`, and the table's
- * `addRows`, `deleteRows` — the edit policy's answers, none on a table without versions.
+ * each with its display (describeColumn), nullability, foreign key target, `editable` and
+ * `initial` — the policy's default — and the table's `addRows`, `deleteRows`: the edit policy's
+ * answers, none on a table without versions.
  * Pure — exported for test.
  */
-export function sourceTable(tableName, schemaColumns, foreignKeys, policy, parentKey) {
+export function sourceTable(tableName, schemaColumns, foreignKeys, policy, parentKey, display = null) {
   const versioned = hasVersions(schemaColumns);
   const open      = editableColumns(policy, schemaColumns, parentKey);
   const fkBy      = new Map((foreignKeys ?? []).map(f => [f.column, f.references]));
@@ -145,9 +147,10 @@ export function sourceTable(tableName, schemaColumns, foreignKeys, policy, paren
     columns: schemaColumns
       .filter(c => !String(c.type ?? '').toLowerCase().startsWith('vector'))
       .map(c => ({
-        name: c.name, type: c.type, label: humanise(c.name), labelFallback: true,
+        ...describeColumn(c, display),
         nullable: c.nullable !== false && !c.primaryKey,
         editable: open.has(c.name),
+        ...(policy?.defaults?.[c.name] !== undefined ? { initial: policy.defaults[c.name] } : {}),
         ...(fkBy.get(c.name) ? { references: { table: fkBy.get(c.name).table, column: fkBy.get(c.name).column } } : {}),
       })),
     addRows:    versioned && policy?.add_rows === true,
@@ -164,7 +167,7 @@ export async function readSourceRows(source, query) {
   if (!resolved) return { status: 404, body: { error: 'source_not_found' } };
   const { schema } = resolved;
 
-  const chosen = chooseColumns(schema.columns ?? [], query);
+  const chosen = chooseColumns(schema.columns ?? [], query, schema.display ?? null);
   if (chosen.error) return { status: 400, body: { error: 'invalid_query', message: chosen.error } };
   if (query.withVersion && !hasVersions(schema.columns ?? [])) {
     return { status: 400, body: { error: 'invalid_query', message: `${schema.table_name} has no versions — with_version needs updated_at` } };
@@ -198,8 +201,8 @@ export async function readSourceSchema(source) {
       source,
       kind:   entity ? 'entity' : schema.type === 'view' ? 'view' : 'table',
       domain: schema.domain ?? null,
-      table:  sourceTable(schema.table_name, schema.columns ?? [], schema.foreign_keys, policies.get(schema.table_name) ?? null),
-      ...(entity ? { children: children.map(c => sourceTable(c.tableName, c.columns ?? [], c.gate.foreign_keys, policies.get(c.tableName) ?? null, c.parentKey)) } : {}),
+      table:  sourceTable(schema.table_name, schema.columns ?? [], schema.foreign_keys, policies.get(schema.table_name) ?? null, undefined, schema.display ?? null),
+      ...(entity ? { children: children.map(c => sourceTable(c.tableName, c.columns ?? [], c.gate.foreign_keys, policies.get(c.tableName) ?? null, c.parentKey, c.gate.display ?? null)) } : {}),
     },
   };
 }
@@ -236,10 +239,12 @@ export async function saveSourceRows(source, body, principal) {
   }
   const writes   = { update: body?.update, insert: body?.insert, delete: body?.delete };
   const policies = await readPolicies([schema.table_name]);
-  const refused  = policyRefusals(schema.table_name, writes, policies.get(schema.table_name) ?? null, schema.columns ?? []);
+  const policy   = policies.get(schema.table_name) ?? null;
+  const refused  = policyRefusals(schema.table_name, writes, policy, schema.columns ?? []);
   if (refused.length) return notEditable(refused);
 
-  const result = await saveRows({ tableName: schema.table_name, ...writes, changeLog: changeLogFor(principal, schema.domain) });
+  const filled = Array.isArray(writes.insert) ? { ...writes, insert: writes.insert.map(row => withDefaults(row, policy)) } : writes;
+  const result = await saveRows({ tableName: schema.table_name, ...filled, changeLog: changeLogFor(principal, schema.domain) });
   return fromServSave(result, r => ({ updated: r.updated, inserted: r.inserted, deleted: r.deleted, ...(r.batchId ? { batchId: r.batchId } : {}) }));
 }
 
@@ -283,11 +288,18 @@ export async function saveSourceRecord(source, id, body, principal) {
   ];
   if (refused.length) return notEditable(refused);
 
+  // Defaults after the check: a defaulted column needs no opening (§6.4.1). A new document's
+  // root, and each child table's new rows, are given their table's.
+  const root = id === null ? { ...body?.root, changes: withDefaults(rootChanges, policies.get(schema.table_name) ?? null) } : body?.root;
+  const childSaves = body?.children === undefined ? undefined : Object.fromEntries(Object.entries(childWrites).map(([table, writes]) =>
+    [table, byTable.has(table) && Array.isArray(writes?.insert)
+      ? { ...writes, insert: writes.insert.map(row => withDefaults(row, policies.get(table) ?? null)) } : writes]));
+
   const result = await saveEntity({
     entityName: entity.entity_name,
     ...(id === null ? {} : { id, version: body?.version }),
-    ...(body?.root !== undefined ? { root: body.root } : {}),
-    ...(body?.children !== undefined ? { children: body.children } : {}),
+    ...(root !== undefined ? { root } : {}),
+    ...(childSaves !== undefined ? { children: childSaves } : {}),
     changeLog: changeLogFor(principal, schema.domain),
   });
   return fromServSave(result, r => ({ entity: r.entity, children: r.children, ...(r.batchId ? { batchId: r.batchId } : {}) }));

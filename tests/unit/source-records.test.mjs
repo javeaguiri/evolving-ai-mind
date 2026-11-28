@@ -297,6 +297,76 @@ describe('the document routes', () => {
   });
 });
 
+describe('a column\'s display and a new row\'s defaults, through the routes (spec 3.15.0)', () => {
+  // Shaped as household/display.json and household/edit-policy.json write them: a label, a format
+  // naming the row's own currency column, a hidden column the policy gives a default.
+  const DISPLAY = { columns: { size: { label: { en: 'Size', es: 'Talla' }, format: 'number', decimals: 0 }, name: { hidden: true } } };
+  beforeEach(() => {
+    SCHEMAS.PGD_Things.display = DISPLAY;
+    SCHEMAS.PGD_BoxItems.display = { columns: { count: { label: 'How many' } } };
+    policies.PGD_Things   = { ...policies.PGD_Things, add_rows: true, defaults: { name: 'unnamed', kind_id: 4 } };
+    policies.PGD_Boxes    = { ...policies.PGD_Boxes, defaults: { note: 'from the web' } };
+    policies.PGD_BoxItems = { ...policies.PGD_BoxItems, defaults: { count: 1 } };
+    answers['table/saveRows']    = { status: 200, body: { updated: [], inserted: [], deleted: [] } };
+    answers['entity/saveEntity'] = { status: 200, body: { entity: { id: 9 }, children: {} } };
+  });
+  afterEach(() => { delete SCHEMAS.PGD_Things.display; delete SCHEMAS.PGD_BoxItems.display; });
+
+  it('the schema read describes each column from the registry\'s display, with the policy\'s default as initial', async () => {
+    const b = json(await call('GET', 'sources/PGD_Things/schema'));
+    const by = name => b.table.columns.find(c => c.name === name);
+    assert.deepEqual(by('size'), { name: 'size', type: 'integer', label: 'Size', labelFallback: false, format: 'number', decimals: 0, nullable: true, editable: true });
+    assert.deepEqual([by('name').hidden, by('name').initial, by('name').editable], [true, 'unnamed', true]);
+    assert.equal(by('kind_id').initial, 4);
+    assert.ok(!('initial' in by('size')) && !('hidden' in by('size')));
+  });
+
+  it('an entity\'s child table is described from its own display', async () => {
+    const b = json(await call('GET', 'sources/Box/schema'));
+    const items = b.children.find(c => c.table === 'PGD_BoxItems');
+    assert.deepEqual([items.columns.find(c => c.name === 'count').label, items.columns.find(c => c.name === 'count').initial], ['How many', 1]);
+  });
+
+  it('the rows read describes columns as the schema does, and still reads a hidden one', async () => {
+    const r = await call('GET', 'sources/PGD_Things/rows');
+    const b = json(r);
+    assert.deepEqual(b.columns.find(c => c.name === 'size'), { name: 'size', type: 'integer', label: 'Size', labelFallback: false, format: 'number', decimals: 0 });
+    assert.equal(b.columns.find(c => c.name === 'name').hidden, true);
+    assert.ok(servCalls('table/getRows').at(-1).body.columns.includes('name'));
+  });
+
+  it('a grid\'s new row is given the defaults it does not send — a column not open included — and a value sent wins', async () => {
+    const r = await call('POST', 'sources/PGD_Things/rows', { insert: [{ size: 2 }, { size: 3, name: 'mine' }], update: [{ id: 1, version: V1, changes: { size: 5 } }] });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('table/saveRows')[0].body;
+    assert.deepEqual(sent.insert, [{ size: 2, name: 'unnamed', kind_id: 4 }, { size: 3, name: 'mine', kind_id: 4 }]);
+    assert.deepEqual(sent.update, [{ id: 1, version: V1, changes: { size: 5 } }]);
+  });
+
+  it('a default never opens a column: a row that sends a closed column is still refused whole', async () => {
+    const r = await call('POST', 'sources/PGD_Things/rows', { insert: [{ size: 2, kind_id: 5 }] });
+    assert.equal(r.statusCode, 403);
+    assert.deepEqual(json(r).fields, [{ name: 'PGD_Things.kind_id', problem: 'column_not_editable' }]);
+    assert.equal(servCalls('table/saveRows').length, 0);
+  });
+
+  it('a new document\'s root and its new child rows are given their tables\' defaults', async () => {
+    const r = await call('POST', 'sources/Box/records', { root: { changes: { label: 'new' } }, children: { PGD_BoxItems: { insert: [{ thing_id: 1 }] } } });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('entity/saveEntity')[0].body;
+    assert.deepEqual(sent.root, { changes: { label: 'new', note: 'from the web' } });
+    assert.deepEqual(sent.children.PGD_BoxItems.insert, [{ thing_id: 1, count: 1 }]);
+  });
+
+  it('a saved document: its new child rows are given defaults, its root\'s changes are not', async () => {
+    const r = await call('POST', 'sources/Box/records/7', { version: V1, root: { changes: { label: 'renamed' } }, children: { PGD_BoxItems: { insert: [{ thing_id: 2 }], update: [{ id: 3, version: V1, changes: { count: 4 } }] } } });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('entity/saveEntity')[0].body;
+    assert.deepEqual(sent.root, { changes: { label: 'renamed' } });
+    assert.deepEqual(sent.children.PGD_BoxItems, { insert: [{ thing_id: 2, count: 1 }], update: [{ id: 3, version: V1, changes: { count: 4 } }] });
+  });
+});
+
 describe('the web keeps a conflict\'s rows', () => {
   it('WebError carries conflicts into its body', () => {
     const conflicts = [{ table: 'PGD_Things', id: 1, reason: 'deleted' }];
