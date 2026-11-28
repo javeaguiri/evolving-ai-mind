@@ -1,0 +1,10 @@
+[
+  {
+    "table_name": "PGD_Expenses",
+    "columns": {
+      "amount":         { "format": "currency", "currency_column": "currency" },
+      "currency":       { "hidden": true },
+      "payment_method": { "hidden": true }
+    }
+  }
+]

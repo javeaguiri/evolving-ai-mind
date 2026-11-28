@@ -5,10 +5,12 @@
       "date": true,
       "title": true,
       "amount": true,
-      "currency": true,
       "category_id": true,
-      "payment_method": true,
       "description": true
+    },
+    "defaults": {
+      "currency": "EUR",
+      "payment_method": "cash"
     },
     "add_rows": true,
     "delete_rows": true
