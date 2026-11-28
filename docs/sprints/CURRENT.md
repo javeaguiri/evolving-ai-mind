@@ -36,6 +36,7 @@ another, a category added and then picked.
 | **5** | ⬜ **A record never becomes its own ancestor**: a table whose foreign key references itself (`PGD_Decks.parent_id`) refuses a parent that is the row or one of its descendants — on the server, for any such table, tested through the route |
 | **6** | ⬜ **Most tables editable** (AE): `household/edit-policy.json` extended — flashcards (AE), spending categories, budgets, recurring expenses, inventory and its categories and aliases, ingredients — each table's columns confirmed with Javear at the build. Cards moved between decks from a Cards grid on a household Flashcards page (`household/pages.json`) |
 | **7** | ⬜ **Phone scrolling**: on a phone a panel has one vertical scroll — the page's — and a grid scrolls only sideways, so a finger never catches the wrong one |
+| **8** | ⬜ **A pick-several field shows each choice whole** (added 2026-11-28, Javear): on the web a `multi_select` gate field is a list of tick boxes, each label wrapping, the list scrolling only vertically — not a native `<select multiple>`, which cuts a long label with no way to scroll to it (`process_receipt`'s alias picker: `T.VERANO LIMON PACK6 →…`). Web renderer only (`gates/Input.jsx`); no workflow or `/proc` change |
 
 ## Acceptance Criteria
 
@@ -49,6 +50,7 @@ another, a category added and then picked.
 | **AC6** | ⬜ | Javear adds a spending category in its grid, then picks it in an expense's Category drop-down | 4, 6 | Shown live |
 | **AC7** | ⬜ | On his iPhone, scrolling a grid never fights the page | 7 | Shown live |
 | **AC8** | ⬜ | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every refusal is tested through its route; every view test is fed a read shaped by a real panel config | all | Review as each lands, and tests |
+| **AC9** | ⬜ | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | 8 | Shown live, and tests |
 
 ## Retro lessons to apply (sprint-19)
 
