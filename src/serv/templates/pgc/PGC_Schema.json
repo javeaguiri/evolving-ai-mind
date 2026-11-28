@@ -15,7 +15,8 @@
     { "name": "constraints", "type": "jsonb",   "nullable": true,     "default": "'[]'::jsonb" },
     { "name": "triggers",    "type": "jsonb",   "nullable": true,     "default": "'[]'::jsonb" },
     { "name": "created_at",  "type": "timestamptz", "nullable": false, "default": "now()" },
-    { "name": "updated_at",  "type": "timestamptz", "nullable": false, "default": "now()" }
+    { "name": "updated_at",  "type": "timestamptz", "nullable": false, "default": "now()" },
+    { "name": "display",     "type": "jsonb",   "nullable": true      }
   ],
   "constraints": [
     { "type": "check", "name": "chk_target", "expression": "target IN ('pgc', 'pgd')" },
