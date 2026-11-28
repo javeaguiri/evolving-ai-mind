@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.14.2
+  version: 3.15.0
   description: >
     Self-evolving cognitive automation system.
     Slack → Lambda → PostgreSQL → LLM pipeline.
@@ -618,26 +618,50 @@ components:
         conflicts:
           - { table: PGD_Expenses, id: 381, reason: changed }
 
-    SourceColumn:
+    ColumnDisplay:
       type: object
       description: >
-        A column as the web lays it out and edits it. `editable` is the edit policy's answer for
-        the direct path (docs/arch-home-brain.md §4.8): false for every column of a table without
-        a policy row or without versions, and always false for a column the system maintains.
-      required: [name, type, label, labelFallback, nullable, editable]
+        How a column is shown (docs/arch-web-app.md §6.3.1, §6.3.2), from its table's
+        PGC_Schema.display — one description for every view, carried by both the schema and the
+        rows reads. `label` is the registry's, resolved to the caller's language, else the
+        humanised name with `labelFallback: true`. A hidden column is still read and still given
+        its value on a new row; no view shows it. A records panel's own column entry overrides
+        these key by key. The format keys are present only when the registry sets them.
+      required: [name, type, label, labelFallback]
       properties:
-        name:          { type: string }
-        type:          { type: string }
-        label:         { type: string }
-        labelFallback: { type: boolean, description: "true while the label is the humanised name (docs/arch-web-app.md §13)" }
-        nullable:      { type: boolean }
-        editable:      { type: boolean }
-        references:
-          type: object
-          description: The registered foreign key's target — what a picker offers (existing rows only)
+        name:            { type: string }
+        type:            { type: string }
+        label:           { type: string }
+        labelFallback:   { type: boolean, description: "true while the label is the humanised name (docs/arch-web-app.md §13)" }
+        hidden:          { type: boolean, description: Shown by no view — grid, document, drawer }
+        format:          { type: string, enum: [currency, percent, number, date] }
+        currency:        { type: string, pattern: '^[A-Z]{3}$', description: "format currency — a fixed ISO 4217 code; never with currency_column" }
+        currency_column: { type: string, description: "format currency — the same table's text column holding each row's ISO 4217 code" }
+        decimals:        { type: integer, minimum: 0, maximum: 6, description: "Digits after the point: exactly for number (required), at most for percent (default 1), instead of the currency's own for currency" }
+      example: { name: amount, type: numeric, label: Amount, labelFallback: true, format: currency, currency_column: currency }
+
+    SourceColumn:
+      description: >
+        A column as the web lays it out and edits it: its display, and the edit policy's answers
+        for the direct path (docs/arch-home-brain.md §4.8). `editable` is false for every column
+        of a table without a policy row or without versions, and always false for a column the
+        system maintains. `initial` is the policy's default — the value a new row is given when
+        the save does not send the column, and an open column's editor opens new rows with
+        (docs/arch-web-app.md §6.4.1).
+      allOf:
+        - $ref: '#/components/schemas/ColumnDisplay'
+        - type: object
+          required: [nullable, editable]
           properties:
-            table:  { type: string }
-            column: { type: string }
+            nullable: { type: boolean }
+            editable: { type: boolean }
+            initial:  { description: "The edit policy's default for the column — a string, number or boolean; absent without one" }
+            references:
+              type: object
+              description: The registered foreign key's target — what a picker offers (existing rows only)
+              properties:
+                table:  { type: string }
+                column: { type: string }
 
     SourceTable:
       type: object
@@ -2006,7 +2030,7 @@ paths:
         - { name: offset,   in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: with_version, in: query, required: false, schema: { type: boolean, default: false } }
       responses:
-        '200': { description: "{ columns: [{ name, type, label, labelFallback }], rows, more, totalMatching? } — as GET /proc/sources/{source}/rows" }
+        '200': { description: "{ columns: [ColumnDisplay], rows, more, totalMatching? } — as GET /proc/sources/{source}/rows" }
         '400': { description: invalid_query, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '401': { description: The Cognito authorizer refused the token. }
         '502': { $ref: '#/components/responses/WebUpstreamUnavailable' }
@@ -2908,10 +2932,10 @@ paths:
         a source. Read-only in Phase 0. Columns default to every non-vector column; a named
         column, or one a filter names, must be registered. The page is bounded and says so:
         `more` is true when SERV withheld rows past `limit`, with `totalMatching`; `offset` reads the next page. Each column
-        carries the `label` a person reads (docs/arch-web-app.md §13): the registry's, once it
-        holds column labels (§6.3, Phase 1); until then the humanised name, marked
-        `labelFallback: true`. The household role is required — domain data belongs to the
-        household.
+        is described as ColumnDisplay — its label (the registry's, else the humanised name with
+        `labelFallback: true`), `hidden` and format (docs/arch-web-app.md §6.3) — the same
+        description the schema read gives. A hidden column is read like any other. The household
+        role is required — domain data belongs to the household.
       operationId: readSourceRows
       tags: [PROC]
       parameters:
@@ -2926,7 +2950,7 @@ paths:
         - { name: with_version, in: query, required: false, schema: { type: boolean, default: false }, description: "Each row also carries `_version` (RowVersion), what a save sends back. invalid_query on a source without updated_at." }
       responses:
         '200':
-          description: "{ columns: [{ name, type, label, labelFallback }], rows, more, totalMatching? } — `more` is true while rows remain past this page"
+          description: "{ columns: [ColumnDisplay], rows, more, totalMatching? } — `more` is true while rows remain past this page"
         '400': { description: "invalid_query — a malformed filter, an unregistered column, limit out of range, or with_version on a source without versions." }
         '401': { description: principal_required }
         '403': { description: household_required }
@@ -2937,8 +2961,9 @@ paths:
         The direct path (docs/arch-home-brain.md §4.8). `source` is a registered PGD_ table. Every
         part of the request is checked against the table's edit policy before anything is
         written, and the request is refused whole if any part is not open: each update's and
-        insert's columns must be open, an insert needs `add_rows`, a delete `delete_rows`. Then
-        SERV `saveRows`, logged to PGC_ChangeLog with the principal as `actor`, `via: web`, and
+        insert's columns must be open, an insert needs `add_rows`, a delete `delete_rows`. Each
+        insert is then given the edit policy's `defaults` for every column it does not send
+        (docs/arch-web-app.md §6.4.1) — a defaulted column needs no opening. Then SERV `saveRows`, logged to PGC_ChangeLog with the principal as `actor`, `via: web`, and
         the table's domain from the registry. A row that moved since it was read fails the save
         whole (409). The household role is required.
       operationId: saveSourceRows
@@ -2986,8 +3011,10 @@ paths:
       summary: How a source is laid out, and what the edit policy lets the web change
       description: >
         A table's or view's columns, or an entity's root and child tables, each column with its
-        label, nullability, registered foreign key target and `editable` — the edit policy's
-        answer (docs/arch-home-brain.md §4.8) — and each table's `addRows`, `deleteRows`. The web
+        display (ColumnDisplay — label, `hidden`, format; docs/arch-web-app.md §6.3), nullability,
+        registered foreign key target, `editable` and `initial` — the edit policy's answers
+        (docs/arch-home-brain.md §4.8, docs/arch-web-app.md §6.4.1) — and each table's `addRows`,
+        `deleteRows`. The web
         offers edit controls only where this allows them; the saves check the policy again.
         Vector columns are left out. The household role is required.
       operationId: readSourceSchema
@@ -3009,7 +3036,9 @@ paths:
         `source` is an entity name. Body `{ root: { changes }, children? }` as SERV saveEntity
         without `id` and `version`. The root table's policy must allow `add_rows` and open each
         root column; each child table's writes are checked as a grid's. Refused whole if any part
-        is not open. Logged as the grid's save is. The household role is required.
+        is not open. The root and each child insert are then given their table's `defaults` for
+        every column they do not send (docs/arch-web-app.md §6.4.1). Logged as the grid's save is.
+        The household role is required.
       operationId: createSourceRecord
       tags: [PROC]
       parameters:
@@ -3058,7 +3087,9 @@ paths:
         Body `{ version, root?: { changes }, children? }` as SERV saveEntity, `id` from the path.
         Each root column must be open on the root table; each child table's writes are checked
         as a grid's. A save of children only needs nothing open on the root — SERV touches it so
-        its version is the document's. Refused whole if any part is not open. The root or a
+        its version is the document's. Refused whole if any part is not open. Each child insert is
+        then given its table's `defaults` for every column it does not send (docs/arch-web-app.md
+        §6.4.1). The root or a
         child row that moved since it was read fails the save whole (409). Logged as the grid's
         save is. The household role is required.
       operationId: saveSourceRecord
