@@ -694,7 +694,7 @@ Every format is drawn through `Intl` in the user's locale (§13), never a litera
 | `format` | Column types | Shows (`es-ES`) | Options |
 |---|---|---|---|
 | `currency` | numeric | `5,30 €` | Exactly one of `currency_column` — a text column of the same table holding the row's ISO 4217 code — or `currency`, a fixed code. The currency's own decimals unless `decimals` |
-| `percent` | numeric | `12,5 %` | The value stored is the percentage: `12.5` shows as `12,5 %`. `decimals`, at most, default 1 |
+| `percent` | numeric | `12,5 %` | The value stored is a fraction: `0.125` shows as `12,5 %`. `decimals`, at most, default 1 |
 | `number` | numeric | `1.234,50` | `decimals` — exactly that many, required |
 | `date` | `date`, `timestamptz` | `13 nov 2026` | A timestamp shown as its day in the user's timezone |
 
