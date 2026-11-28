@@ -23,6 +23,7 @@ another, a category added and then picked.
 | **AC — configuring columns** (Javear, 2026-11-22) | Household files now, a web screen later with the page editor. `PGC_Schema.display` — per column `label`, `format`, `hidden` — from `household/display.json` and its upsert script (`--check`, a rerun "no changes"), as `edit-policy.json` is; `GET /sources/{source}/schema` returns it and every view reads it. A panel's own `label`/`format` stays an override. What is editable stays the edit policy |
 | **AD — rows of a reference table** (Javear) | Added in that table's own grid, opened by the edit policy (`add_rows`); a drop-down then offers the new row. Decision Y stands: a save never writes a second table |
 | **AE — flashcards** (Javear) | Content only. Decks: `title`, `description`, `parent_id`, add and delete. Cards: `deck_id`, `front`, `back`, `tags`, `category`, `source`, add and delete. The review schedule (`interval`, `easiness_factor`, `next_review_date`), the deck counts, `last_review_date` and `PGD_ReviewLog` stay the quiz's; image and audio paths wait for uploads |
+| **AG — a new row's values** (Javear, 2026-11-28) | From the edit policy, not a schema default: `PGC_EditPolicy.defaults`, filled by PROC on every direct insert for a column the row does not send; a hidden or closed required column needs one where rows may be added. Workflows keep the database's own defaults (`arch-web-app.md` §6.4.1) |
 | **AF — long text** (Javear) | Expanded in place: a text cell shows one line; focused, it opens a larger text area anchored to the cell (Enter a new line, Escape or leaving closes it); a phone gets it full width |
 
 ## Scope
@@ -30,7 +31,7 @@ another, a category added and then picked.
 | # | Item |
 |---|---|
 | **1** | ⬜ **Long text expanded in place** (AF) in the grid and a child grid of a document |
-| **2** | ⬜ **The registry's column display** (AC): `PGC_Schema.display` — template, registry seed, `addColumn` (never bootstrap); `household/display.json` and its upsert script; `GET /sources/{source}/schema` returns each column's `label`, `format`, `hidden`; the grid, the document and the record drawer read it, a panel's own an override. Spec first |
+| **2** | 🟡 **The registry's column display** (AC): `PGC_Schema.display` — template, registry seed, `addColumn` (never bootstrap); `household/display.json` and its upsert script; `GET /sources/{source}/schema` returns each column's `label`, `format`, `hidden`; the grid, the document and the record drawer read it, a panel's own an override. Spec first |
 | **3** | ⬜ **Number formats** (with 2): `currency` (the row's `currency_column`, or a fixed code), `percent`, a number with fixed `decimals`, `date` — `arch-web-app.md` §6.3 settled at the spec |
 | **4** | ⬜ **An entity's grid edits its root table**: an entity's panel (Decks, Spending categories) offers Edit on its grid, saved as its root table's rows, where the policy opens it — needed to move decks and add categories in a grid |
 | **5** | ⬜ **A record never becomes its own ancestor**: a table whose foreign key references itself (`PGD_Decks.parent_id`) refuses a parent that is the row or one of its descendants — on the server, for any such table, tested through the route |
@@ -43,7 +44,7 @@ another, a category added and then picked.
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
 | **AC1** | ⬜ | Javear edits a long text in a grid cell, on desktop and on his iPhone, and saves | 1, 7 | Shown live |
-| **AC2** | ⬜ | `household/display.json` gives a column a label, a format and hides another; the grid, the document and the drawer all show it; a rerun of its script writes nothing | 2, 3 | Shown live, and tests |
+| **AC2** | 🟡 | `household/display.json` gives a column a label, a format and hides another; the grid, the document and the drawer all show it; a rerun of its script writes nothing | 2, 3 | Shown live, and tests |
 | **AC3** | ⬜ | A currency, a percent and a fixed-decimal number each show as formatted, in the user's locale | 3 | Shown live, and tests |
 | **AC4** | ⬜ | Javear moves a deck under another from the web; making a deck its own ancestor is refused on the server | 4, 5, 6 | Shown live; the refusal tested through the route |
 | **AC5** | ⬜ | Javear edits cards' front and back, adds a card and moves one to another deck; no schedule column is offered | 6 | Shown live |
@@ -82,3 +83,5 @@ very likely fixed in Sprint 19 (`7f2bd08`), awaits Javear's check.
 
 **Next (session 2):** item 2's spec first — `PGC_Schema.display` and the formats (item 3), with
 `arch-web-app.md` §6.3; then the column, the household file and its script.
+
+**2026-11-28 (session 2).** Safari confirmed fixed (Javear). Expense 384's currency trimmed to `EUR`. Item 8 added (`process_receipt`'s alias picker on the web, AC9). Decision AG: a new row's values from the edit policy. Item 2's spec written — `arch-web-app.md` v0.11 §6.3.1–§6.3.3, §6.4.1; awaiting Javear, then `openapi.yaml` in its own commit.

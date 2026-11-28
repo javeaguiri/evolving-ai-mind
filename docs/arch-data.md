@@ -62,6 +62,7 @@ Every table in the system has a row here including the system tables themselves 
 | foreign_keys | jsonb | Array of ForeignKeyDefinition |
 | constraints | jsonb | Array of ConstraintDefinition |
 | triggers | jsonb | Array of TriggerDefinition |
+| display | jsonb | How the table's records are shown — `arch-web-app.md` §6.3. Nullable (Sprint 20) |
 | created_at | timestamptz | |
 | updated_at | timestamptz | Auto-updated by trigger |
 
@@ -781,6 +782,7 @@ The household's rows are written from `household/edit-policy.json`.
 | id | serial PK | |
 | table_name | text UNIQUE | The `PGD_` table |
 | columns | jsonb | `{ "<column>": true }` — the columns open to direct edits |
+| defaults | jsonb | `{ "<column>": <value> }` — what a row added directly is given for a column it does not send (`arch-web-app.md` §6.4.1). Nullable (Sprint 20) |
 | add_rows | boolean | Rows may be added directly. Default false |
 | delete_rows | boolean | Rows may be removed directly. Default false |
 | created_at, updated_at | timestamptz | `updated_at` kept by `set_updated_at` |
@@ -796,6 +798,8 @@ a policy naming a household's tables.
 | Table | Change | Phase | Design |
 |---|---|---|---|
 | `PGC_Session` | `topic` text, nullable — the subject a `minds_eye` panel lists sessions by — a domain's name, or free text; set only from the panel that starts the session. `label` text, nullable — the session's name, edited from the web. `callback` jsonb replaces `slack_thread_ts` | 1 (Sprint 18) | `arch-web-app.md` §2.5 |
+| `PGC_Schema` | `display` jsonb, nullable — how the table's records are shown; this sprint `columns`: per column `label`, `hidden` and a format. Written from `household/display.json` by `upsert-table-display.mjs` | 1 (Sprint 20) | `arch-web-app.md` §6.3 |
+| `PGC_EditPolicy` | `defaults` jsonb, nullable — `{ "<column>": <value> }`, the value each row the direct path adds is given for a column it does not send | 1 (Sprint 20) | `arch-web-app.md` §6.4.1 |
 | `PGC_WorkflowRun` | `label` text, nullable — the run's name in lists, resolved from its workflow's `display.run_label` once every token resolves, then not again | 0 | `arch-web-app.md` §2.4 |
 | `PGC_WorkflowRun` | No column. A `human_gate` frame in `stack` gains `gate_id` (UUID), set when the frame is pushed; `resumeGate` refuses an answer whose `gate_id` differs from the top frame's. An answer carrying none (a Slack button posted before the change) is accepted as today | 0 | `arch-web-app.md` §2.2 |
 | `PGC_Schema`, `PGC_EntitySchema` | `display` jsonb, nullable — how a table or entity is shown: `view`, `label`, `columns` (order, label, hidden, width), `format`, `total`, `soft_delete`, `order_by`, `default_filter`. Every key optional; absent means the default | 1 | `arch-web-app.md` §6.3 |

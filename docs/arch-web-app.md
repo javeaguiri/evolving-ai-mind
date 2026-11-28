@@ -3,11 +3,12 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 0.10
+Version: 0.11
 Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
-Last updated: 2026-11-17 (v0.10 — Phase 0 built, Sprint 17: a grid split at each `group`, a subheading over its own table (§5.2, decision K); `followup_prompt` drawn as Slack draws it (§5.2); a records column's `label` and `format` (§4.2); menus from data (§13); §7.2's code layout as built)
+Last updated: 2026-11-28 (v0.11, proposed for Sprint 20 — a column's display in the registry: `label`, `hidden` and the formats, from `household/display.json` (§6.3.1–§6.3.3); a new row's values from the edit policy's `defaults` (§6.4.1))
+Previously: 2026-11-17 (v0.10 — Phase 0 built, Sprint 17: a grid split at each `group`, a subheading over its own table (§5.2, decision K); `followup_prompt` drawn as Slack draws it (§5.2); a records column's `label` and `format` (§4.2); menus from data (§13); §7.2's code layout as built)
 Previously: 2026-11-15 (v0.6 — a records panel names its source, not a widget: grid, list and document are views the viewer switches between without changing the panel's config; chart, metric and report stay widgets, on a summary panel. §2.3, §4.2, §4.4, §6.2, §6.3, §10)
 Previously: 2026-10-31 (v0.5, on Javear's review of v0.4 — the navigator becomes Pages, Domains and Activity menus across the top bar; Novia moves to the left; 🏠 always goes Home; Phase 0 draws the household's own pages read-only, with every widget but `form`; a session's topic is set only from its panel)
 Previously: 2026-10-31 (v0.4 — console layout, pages of panels, widgets as data views, renderer-owned ceilings)
@@ -638,10 +639,11 @@ table and shown read-only, never from arithmetic in the app.
 
 ### 6.3 Display metadata — in the registry
 
-A `display` object, on the table (`PGC_Schema`) and on the entity (`PGC_EntitySchema`). Every key
-is optional; absent keys fall back to the defaults above. It is an evolving artifact: Novia proposes
-it with a domain's tables, the domain-confirming gate shows it, and it is changed like any other
-registry fact.
+A `display` object, on the table (`PGC_Schema.display`) and on the entity (`PGC_EntitySchema`). Every
+key is optional; absent keys fall back to the defaults above. It is an evolving artifact, changed like
+any other registry fact: the household's is written from `household/display.json` by
+`dev_scripts/upsert-table-display.mjs` (§6.3.3); Novia will propose it with a domain's tables, and the
+page editor will change it.
 
 | Key | Level | Meaning |
 |---|---|---|
@@ -651,15 +653,72 @@ registry fact.
 | `icon` | Domain, workflow | A name from the app's own icon set; an unknown name draws the default |
 | `order`, `menu` | Domain, workflow | Position in the *Domains* menu and in workflow panels; `menu: false` keeps a workflow out of them |
 | `run_label` | Workflow | How one run is named in lists — a `{{…}}` template over the run's `local_state` (§2.4) |
-| `columns` | Table | Order, and per column: `label` (string or language map), `hidden`, `width` |
-| `format` | Column | `currency` with `currency_column` (the row's own currency column) or a fixed code; `percent`; `date` |
+| `columns` | Table | Per column, by name: `label`, `hidden`, a format (§6.3.1, §6.3.2); later `width`, and the order |
 | `total` | Column | `sum` — a totals row on a grid |
 | `soft_delete` | Table | The column a delete sets (`deleted_at`); rows with it set are hidden |
 | `order_by` | Table, child collection | Default sort; a child list ordered by it can be reordered by dragging |
 | `default_filter` | Table | The filter a grid opens on — e.g. the current month |
 
 The edit policy (`arch-home-brain.md` §4.8) sits beside it, in `PGC_EditPolicy`: the columns open
-to direct edits, and `add_rows` and `delete_rows`, per table.
+to direct edits, `add_rows` and `delete_rows`, and the values a new row is given (§6.4.1), per table.
+Display changes no value and opens nothing.
+
+#### 6.3.1 A column's display (Sprint 20)
+
+`display.columns` is an object keyed by column name:
+
+```json
+{ "columns": {
+    "amount":      { "format": "currency", "currency_column": "currency" },
+    "currency":    { "hidden": true },
+    "category_id": { "label": { "en": "Category", "es": "Categoría" } }
+} }
+```
+
+| Key | Value | Meaning |
+|---|---|---|
+| `label` | A string or a language map (§13) | What a person reads instead of the name. Without one, the humanised name, marked `labelFallback` |
+| `hidden` | `true` or `false` | Shown by no view: grid, edit grid, document, drawer. Still read — a format may need it (`currency_column`) — and a new row still gets its value (§6.4.1) |
+| `format`, `currency`, `currency_column`, `decimals` | §6.3.2 | How the value is shown |
+
+**One description of a column, everywhere.** PROC describes each column once, from the registry and
+the edit policy, and `GET /sources/{source}/schema` and `GET /sources/{source}/rows` both carry it —
+each child table of an entity from its own `PGC_Schema.display`. Every view reads it; none reads the
+registry. A records panel's own column entry (§4.2) overrides it key by key, and a panel that names
+a hidden column shows it.
+
+#### 6.3.2 Formats
+
+Every format is drawn through `Intl` in the user's locale (§13), never a literal symbol.
+
+| `format` | Column types | Shows (`es-ES`) | Options |
+|---|---|---|---|
+| `currency` | numeric | `5,30 €` | Exactly one of `currency_column` — a text column of the same table holding the row's ISO 4217 code — or `currency`, a fixed code. The currency's own decimals unless `decimals` |
+| `percent` | numeric | `12,5 %` | The value stored is the percentage: `12.5` shows as `12,5 %`. `decimals`, at most, default 1 |
+| `number` | numeric | `1.234,50` | `decimals` — exactly that many, required |
+| `date` | `date`, `timestamptz` | `13 nov 2026` | A timestamp shown as its day in the user's timezone |
+
+`decimals` is a whole number from 0 to 6. Without a format, a number is grouped with its own
+decimals, a `date` is a day and a timestamp a day and time. A row whose `currency_column` holds no
+ISO code shows a plain number, never a guessed symbol. A format shows a value; an editor shows the
+value itself, decimal comma accepted (§6.1).
+
+#### 6.3.3 Written from the household's file
+
+`household/display.json` is an array of `{ "table_name": "PGD_…", "columns": { … } }`; each entry is
+that table's whole `display`. `node dev_scripts/upsert-table-display.mjs household/display.json
+[--check]` checks every entry against the live registry and edit policy, and writes nothing if any
+fails:
+
+- a registered `PGD_` table; each column one of its own, not a vector column; no key but those of §6.3.1;
+- a format the column's type takes (§6.3.2), `currency` with exactly one of its options, a code of
+  three capital letters, a `currency_column` of text type;
+- a hidden column a new row can still fill (§6.4.1).
+
+It then compares each entry with `PGC_Schema.display` by value and writes only what differs, through
+SERV `updateRows` (`PGC_TableMap` allows `PGC_Schema` updates, not inserts or deletes); a rerun prints
+"no changes". A table the file does not name keeps its `display`. A column named in a live `display`
+that its table no longer has is reported, and ignored by the views.
 
 ### 6.4 Saving
 
@@ -676,6 +735,34 @@ removed is checked against the version it was read at, and any that moved fails 
 
 A document's children are read by `getEntity` with `withVersion` (`children`, by table name). PROC's
 record routes call these after checking the edit policy; the web never reaches SERV.
+
+#### 6.4.1 A new row's values (Sprint 20)
+
+`PGC_EditPolicy.defaults` — `{ "<column>": <value> }`, a literal per column — gives every row the
+direct path adds a value for each column it does not send: a grid's new row, a new document's root,
+a document's new child row. PROC fills them after the policy check and before SERV, so the value
+is the household's whatever the browser sent. A column needs no opening to carry a default; an
+open column's default is the value its editor opens new rows with (`initial` on the schema's
+column), and the person may change it. Workflows never meet the defaults: any writer but the
+direct path gets the database's own column default.
+
+```json
+{ "table_name": "PGD_Expenses",
+  "columns":  { "date": true, "title": true, "amount": true, "category_id": true },
+  "defaults": { "currency": "EUR", "payment_method": "debit" },
+  "add_rows": true, "delete_rows": true }
+```
+
+`dev_scripts/upsert-edit-policy.mjs` checks each default against the live registry: a column of
+the table, not one the system maintains; a value of the column's type — text a string, a number a
+number (whole for an integer), a `date` `YYYY-MM-DD`, a boolean `true` or `false`; one of the values
+of a `col IN (…)` check where there is one; for a foreign key, the id of an existing row.
+
+**Every new row can be completed.** On a table whose policy allows `add_rows`, each column that is
+required (`nullable: false`) and has no database default must be one a new row is given: open and
+shown, or with a default. Both scripts check it — `upsert-table-display.mjs` when it hides a column,
+`upsert-edit-policy.mjs` when it opens `add_rows`, closes a column or removes a default — each
+against the other's live rows, through one pure function.
 
 ---
 
