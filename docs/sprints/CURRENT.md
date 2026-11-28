@@ -39,6 +39,7 @@ another, a category added and then picked.
 | **7** | ⬜ **Phone scrolling**: on a phone a panel has one vertical scroll — the page's — and a grid scrolls only sideways, so a finger never catches the wrong one |
 | **8** | ⬜ **A pick-several field shows each choice whole** (added 2026-11-28, Javear): on the web a `multi_select` gate field is a list of tick boxes, each label wrapping, the list scrolling only vertically — not a native `<select multiple>`, which cuts a long label with no way to scroll to it (`process_receipt`'s alias picker: `T.VERANO LIMON PACK6 →…`). Web renderer only (`gates/Input.jsx`); no workflow or `/proc` change |
 | **9** | ⬜ **Every workflow of a domain within reach** (added 2026-11-28, Javear): on a domain page (Inventory), a workflow panel's *Start* buttons and its runs share one inner scroll box capped at 28rem (`.pbody`), so workflows past it are hard or impossible to reach. Every workflow button reachable on desktop and phone — the page's own scroll, not a box inside it (with item 7) |
+| **10** | ⬜ **Sort and filter a grid** (added 2026-11-28, Javear): the person sorts a records panel's grid by a column and filters it to a subset (`arch-web-app.md` §6.2 already gives the grid sort and filter). Done on the server, through the rows read's existing `order_by` and `filter`, never in the browser — a grid holds one page of rows, so sorting what is loaded would misstate the rest. The viewer's choice, not the page's: it writes no page version, and the panel's own `order_by`/`filter` is where it starts. Which filters each column type offers — settled at its spec |
 
 ## Acceptance Criteria
 
@@ -54,6 +55,7 @@ another, a category added and then picked.
 | **AC8** | 🟡 | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every refusal is tested through its route; every view test is fed a read shaped by a real panel config | all | Review as each lands, and tests |
 | **AC9** | ⬜ | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | 8 | Shown live, and tests |
 | **AC10** | ⬜ | On the Inventory domain page Javear reaches and starts every inventory workflow, on desktop and on his iPhone | 9, 7 | Shown live |
+| **AC11** | ⬜ | Javear sorts the expenses grid by amount and filters it to one category and a date range; the rows shown are every matching row, across pages | 10 | Shown live, and tests |
 
 ## Retro lessons to apply (sprint-19)
 
@@ -87,3 +89,5 @@ very likely fixed in Sprint 19 (`7f2bd08`), awaits Javear's check.
 `arch-web-app.md` §6.3; then the column, the household file and its script.
 
 **2026-11-28 (session 2).** Safari confirmed fixed (Javear). Expense 384's currency trimmed to `EUR`. Item 8 added (`process_receipt`'s alias picker on the web, AC9). Decision AG: a new row's values from the edit policy. Item 2's spec written — `arch-web-app.md` v0.11 §6.3.1–§6.3.3, §6.4.1; approved by Javear; `openapi.yaml` 3.15.0 (`6e46222`). The two columns live (`e6b6cef`): `PGC_Schema.display`, `PGC_EditPolicy.defaults` — template and `seed_PGC_Schema`, `addColumn` from the templates, checked against `information_schema`, `upsert-schema-registry.mjs --check` 20 of 20 ok. PROC built (not yet deployed): `table-display.mjs` `describeColumn` behind both source reads; the edit policy's defaults filled on every direct insert after the check; `upsert-table-display.mjs`, and `upsert-edit-policy.mjs` checking defaults — both `--check` clean against the live registry. Deployed (`sam deploy`). Expenses (`6a20938`): `household/display.json` — amount in its row's currency, currency and payment method hidden; the edit policy gives them `EUR` and `cash`; the Money panel no longer names them (v6); live schema read checked. Labels and other hidden columns Javear sets later, with the page editor. Item 9 added (AC10). Next: the web's views reading the description (grid, document, drawer) and the formats (item 3).
+
+Item 10 added (sort and filter a grid, AC11). Scope still open to Javear's usability list. **Next (session 3):** the web's views reading the column description and the formats (items 2, 3); then item 10's spec.
