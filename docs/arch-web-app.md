@@ -3,11 +3,12 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 0.11
+Version: 0.12
 Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
-Last updated: 2026-11-28 (v0.11, proposed for Sprint 20 — a column's display in the registry: `label`, `hidden` and the formats, from `household/display.json` (§6.3.1–§6.3.3); a new row's values from the edit policy's `defaults` (§6.4.1))
+Last updated: 2026-11-29 (v0.12, proposed for Sprint 20 — a grid sorted and filtered by the viewer, on the server (§6.2.1))
+Previously: 2026-11-28 (v0.11, Sprint 20 — a column's display in the registry: `label`, `hidden` and the formats, from `household/display.json` (§6.3.1–§6.3.3); a new row's values from the edit policy's `defaults` (§6.4.1))
 Previously: 2026-11-17 (v0.10 — Phase 0 built, Sprint 17: a grid split at each `group`, a subheading over its own table (§5.2, decision K); `followup_prompt` drawn as Slack draws it (§5.2); a records column's `label` and `format` (§4.2); menus from data (§13); §7.2's code layout as built)
 Previously: 2026-11-15 (v0.6 — a records panel names its source, not a widget: grid, list and document are views the viewer switches between without changing the panel's config; chart, metric and report stay widgets, on a summary panel. §2.3, §4.2, §4.4, §6.2, §6.3, §10)
 Previously: 2026-10-31 (v0.5, on Javear's review of v0.4 — the navigator becomes Pages, Domains and Activity menus across the top bar; Novia moves to the left; 🏠 always goes Home; Phase 0 draws the household's own pages read-only, with every widget but `form`; a session's topic is set only from its panel)
@@ -477,6 +478,7 @@ Each entry is a form; none is a page of data.
 | **Language** | The user's language (§13) | 1 |
 | **Dates & numbers** | Date format, timezone, number and currency format; the household currency | 1 |
 | **Appearance** | Wallpaper, light or dark | 1 |
+| **Views** | The person's own presets for a records panel — its sort, filters, hidden columns and column formats — over the panel's config and each column's description (§6.2.1, §6.3.1) | 1 |
 
 ### 4.8 Routes
 
@@ -636,6 +638,55 @@ names one. A specialised way of showing records — a calendar — is a **new vi
 switch wherever its source fits; a specialised summary — a portfolio chart — is a **new widget type**.
 Computed values (market value = quantity × price) come from a database view registered like a
 table and shown read-only, never from arithmetic in the app.
+
+#### 6.2.1 Sort and filter a grid (Sprint 20)
+
+**Mock-up:** `docs/web-app-mockup/grid-sort-filter-v0.12.html`, published as an artifact for review.
+
+A person sorts a grid by one column and filters it by any of its shown columns. Both are done by
+the server, through the rows read's own `order_by` and `filter` (§3.2), never in the browser: a grid
+holds one page of rows, and sorting or filtering what is loaded would misstate the rest. A changed
+sort or filter reads the rows again from the first page; reading on (§4.2) continues in the same
+order and under the same filter, so every matching row is reached and none twice — the order always
+ends on `id`.
+
+**Where it starts and what it keeps.** The viewer's choice, not the page's: it writes no page
+version. A panel's own `order_by` is where the grid starts and what clearing the sort returns to; a
+panel's own `filter` (`deleted_at is_null`) is always applied beneath the viewer's and is never
+shown or offered for removal. The choice is remembered per panel on the device, as the view is
+(§4.2), and every filter in force is shown above the grid as a chip, so rows a filter leaves out
+are never a mystery. Once a person's preferences are stored (Settings › Views, §4.7), the same choices are
+kept there, for that person on every device, with hidden columns and formats beside them; each
+layer is applied key by key over the one beneath — the column's description, the panel's config,
+the person's presets, the choice of the moment.
+
+**The column menu.** Each shown column's heading is a button opening its menu (on a phone, a sheet
+from the bottom): the sort its type offers, then its filter, then *Apply* and *Clear*. A sorted
+heading shows ▲ or ▼; a filtered one a mark. A chip's × removes its filter; *Clear filters* removes
+them all. While the grid is being edited the menus are closed to it — a re-read would drop edits to
+rows it no longer shows — and the edit grid edits the rows as sorted and filtered.
+
+| Column (registry type) | Sort | Filter | Sent as |
+|---|---|---|---|
+| `date` | Oldest first · Newest first | From, to — either may be left open | `gte`, `lte` on `YYYY-MM-DD` |
+| `timestamptz` | Oldest first · Newest first | From, to — days in the user's timezone | `gte` the first day's start, `lt` the day after the last, as instants |
+| A number | Smallest first · Largest first | At least, at most — read as an edited cell is (§6.1): decimal comma, a currency sign dropped | `gte`, `lte` |
+| `varchar`, `text` | A to Z · Z to A | Contains — case ignored | `ilike` `%…%`, the text's `%`, `_` and `\` escaped |
+| A `col IN (…)` check | A to Z · Z to A | Any of its values, ticked | `in` |
+| A foreign key | — | Any of the rows it may name, ticked, by label (§6.1) | `in` the ids |
+| `boolean` | — | Yes · No | `eq` |
+| Anything else (`jsonb`, arrays) | — | — | — |
+
+A foreign key is not sorted: its value is an id, and the label a person reads is another table's.
+Rows with no value come last in either direction (`NULLS LAST`). Text sorts by the database's
+collation, which is linguistic — `Ajolote` beside `AJOLOTE`, `Barcelo` beside `Barceló`. A
+column's filter combines with every other column's (all must hold); within a column, the ticked
+values are any of them.
+
+**What the server gains.** Two standard SQL forms SERV's read does not yet accept: `ilike`
+(PostgreSQL's case-ignoring `LIKE`) among the filter operators, and `NULLS FIRST` / `NULLS LAST`
+on an `order_by` term (`query-utils.mjs` `normalizeOrderBy`). PROC passes both through and checks
+each column named is registered, as it does now.
 
 ### 6.3 Display metadata — in the registry
 
