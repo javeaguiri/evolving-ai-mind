@@ -83,9 +83,10 @@ export function addPageTo(state, page, read) {
 }
 
 /**
- * Every column read, each with the panel's own label and format where it gives them, in the
- * panel's order, then the rest. `shown`: the grid draws it — those the panel names, or, when it
- * names none, every one but the system's (§6.1: a key and timestamps are not shown).
+ * Every column read, as its description gives it (§6.3.1) with the panel's own keys over it, in
+ * the panel's order, then the rest. `shown`: the grid draws it — those the panel names, a hidden
+ * one too, or, when it names none, every one but the system's (§6.1: a key and timestamps are not
+ * shown) and those hidden.
  *
  * @param {object} config
  * @param {{ name: string, type: string, label: string }[]} read  The read's `columns`
@@ -96,11 +97,12 @@ export function mergeColumns(config, read, language) {
   const byName = new Map(read.map(c => [c.name, c]));
   const named  = (specs ?? []).filter(s => byName.has(s.name)).map(s => ({
     ...byName.get(s.name),
+    hidden: false,
     ...s,
     label: s.label !== undefined ? resolveLanguageMap(s.label, language) : byName.get(s.name).label,
     shown: true,
   }));
-  const rest = read.filter(c => !named.some(n => n.name === c.name)).map(c => ({ ...c, shown: !specs && !SYSTEM_COLUMNS.has(c.name) }));
+  const rest = read.filter(c => !named.some(n => n.name === c.name)).map(c => ({ ...c, shown: !specs && !SYSTEM_COLUMNS.has(c.name) && !c.hidden }));
   return [...named, ...rest];
 }
 

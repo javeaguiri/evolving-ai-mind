@@ -43,7 +43,8 @@ export const editsInGrid = column => column.editable === true && editorFor(colum
 
 /**
  * The columns read, each with what the source's schema says of it: `editable`, `references`,
- * `nullable`. A column the schema does not name is read-only.
+ * `nullable`, `initial` (the value a new row opens with). A column the schema does not name is
+ * read-only.
  *
  * @param {object[]} columns       mergeColumns' result
  * @param {object|null} table      GET …/schema's `table`
@@ -52,7 +53,8 @@ export function withSchema(columns, table) {
   const byName = new Map((table?.columns ?? []).map(c => [c.name, c]));
   return columns.map(c => {
     const s = byName.get(c.name);
-    return { ...c, editable: s?.editable === true, nullable: s ? s.nullable : true, ...(s?.references ? { references: s.references } : {}) };
+    return { ...c, editable: s?.editable === true, nullable: s ? s.nullable : true,
+      ...(s?.references ? { references: s.references } : {}), ...(s?.initial !== undefined ? { initial: s.initial } : {}) };
   });
 }
 
@@ -114,8 +116,16 @@ export function setCell(edits, row, column, text) {
   return { ...edits, changes };
 }
 
-/** A new row, empty, first in the grid. `key` names it until it is saved. */
-export const addRow = (edits, key) => ({ ...edits, added: [{ key, cells: {} }, ...edits.added] });
+/**
+ * A new row, first in the grid, each column it edits holding the value the edit policy opens new
+ * rows with (`initial`, §6.4.1), the rest empty. `key` names it until it is saved.
+ *
+ * @param {object[]} [columns]  The grid's columns, withSchema's
+ */
+export function addRow(edits, key, columns = []) {
+  const cells = Object.fromEntries(columns.filter(c => editsInGrid(c) && c.initial !== undefined).map(c => [c.name, cellText(c.initial, c)]));
+  return { ...edits, added: [{ key, cells }, ...edits.added] };
+}
 
 export const setAddedCell = (edits, key, column, text) => ({
   ...edits, added: edits.added.map(a => (a.key === key ? { ...a, cells: { ...a.cells, [column.name]: text } } : a)),

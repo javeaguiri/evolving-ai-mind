@@ -203,11 +203,11 @@ function labelOf(choices, value) {
   return choices.find(o => o.value === String(value))?.label;
 }
 
-/** One row, every column read, as label and value. */
+/** One row, every column read but those hidden (§6.3.1), as label and value. */
 export function RecordDetail({ columns, row, where }) {
   return (
     <dl className="fields">
-      {columns.map(c => (
+      {columns.filter(c => !c.hidden).map(c => (
         <div key={c.name} className="field">
           <dt>{c.label}</dt>
           <dd>{formatValue(row[c.name], c, row, where)}</dd>
@@ -299,7 +299,7 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   const tools = editing
     ? (
       <span className="etools">
-        {allow.addRows && <button type="button" className="btn sm" disabled={saving} onClick={() => setEdits(e => addRow(e, `new-${++added.current}`))}>{t('records.addRow')}</button>}
+        {allow.addRows && <button type="button" className="btn sm" disabled={saving} onClick={() => setEdits(e => addRow(e, `new-${++added.current}`, shown))}>{t('records.addRow')}</button>}
         <button type="button" className="btn sm" disabled={saving} onClick={stopEditing}>{t('records.cancel')}</button>
         <button type="button" className="btn sm primary" disabled={saving || !hasEdits(edits)} onClick={save}>{saving ? t('records.saving') : t('records.save')}</button>
       </span>

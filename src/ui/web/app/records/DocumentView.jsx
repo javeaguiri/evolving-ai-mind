@@ -194,7 +194,7 @@ export function DocumentView({ api, source, schema, where, onSignInRequired, onN
                 <h3>{tableLabel(child.table)}</h3>
                 {child.addRows && (
                   <button type="button" className="btn sm" disabled={saving}
-                    onClick={() => change(c => addRow(c, `new-${++added.current}`))}>{t('records.addRow')}</button>
+                    onClick={() => change(c => addRow(c, `new-${++added.current}`, columns))}>{t('records.addRow')}</button>
                 )}
               </div>
               <EditGrid columns={columns} rows={children?.[child.table] ?? []} edits={childEdits(edits, child.table)}

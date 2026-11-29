@@ -17,12 +17,12 @@ const SYSTEM = new Set(['id', 'created_at', 'updated_at']);
 
 /**
  * A table's columns as a document shows them: not the system's, nor a child's parent key —
- * the server sets that.
+ * the server sets that — nor one its description hides (§6.3.1).
  *
  * @param {{ columns: object[], parentKey?: string }} table  SourceTable
  */
 export function documentColumns(table) {
-  return table.columns.filter(c => !SYSTEM.has(c.name) && c.name !== table.parentKey).map(c => ({ ...c, shown: true }));
+  return table.columns.filter(c => !SYSTEM.has(c.name) && c.name !== table.parentKey && !c.hidden).map(c => ({ ...c, shown: true }));
 }
 
 /** No edits to the root or any child table. */
