@@ -19,17 +19,26 @@
 // An entity's panel also offers Document — one record and its child tables, edited and saved
 // together (records/DocumentView.jsx) — and its row opens there; Grid and Document are its view
 // switch, the viewer's choice remembered per panel in this browser, never changing the page.
+//
+// Sort and filter (§6.2.1): a heading opens its column's menu (records/SortFilter.jsx); the choice
+// is the viewer's, remembered per panel in this browser and checked against the source's columns
+// before it is asked. The server sorts and filters: a changed choice reads the rows again from
+// the first page, the panel's own filter always beneath it. While the grid is edited its menus
+// and chips are closed, and the edit grid edits the rows as sorted and filtered.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation }      from 'react-i18next';
 import { SignInRequired }      from '../auth/session.mjs';
 import { Drawer }              from '../shell/Drawer.jsx';
 import { formatValue, isNumericColumn } from '../records/format.mjs';
-import { rowsRequest, rowsReady, addPageTo, mergeColumns, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
+import { rowsRequest, addPageTo, mergeColumns, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
 import { withSchema, canEdit, noEdits, hasEdits, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, editProblems,
          writesOf, applySaved, afterConflict, movedRows, referenceOptions } from '../records/edits.mjs';
 import { EditGrid }            from '../records/EditGrid.jsx';
 import { DocumentView }        from '../records/DocumentView.jsx';
+import { ColumnMenu, FilterChips } from '../records/SortFilter.jsx';
+import { NO_CHOICE, hasFilters, columnKind, viewerQuery, choiceFor, rowsReady, choiceKey, readChoice, writeChoice,
+         withSort, withFilter, clearColumn } from '../records/sort-filter.mjs';
 import { PanelFrame }          from './PanelFrame.jsx';
 
 const NONE = [];
@@ -40,12 +49,15 @@ function remembered(key) {
 function remember(key, view) {
   try { window.localStorage.setItem(key, view); } catch { /* the choice lasts this visit only */ }
 }
+function deviceStore() {
+  try { return window.localStorage; } catch { return null; }
+}
 
 /**
  * The read, as it stands: loading, ready, missing (404) or failed; and `more`, which reads the
  * next page onto a ready one — `paging` while it is under way, `pageFailed` when it was refused.
  */
-function useRows(api, config, onSignInRequired, withVersion, described, ready) {
+function useRows(api, config, onSignInRequired, withVersion, described, ready, viewer) {
   const [state, setState] = useState({ status: 'loading' });
   const [paging, setPaging] = useState({ busy: false, failed: false });
   const [reads, setReads] = useState(0);   // a reload asked for: the rows read again
@@ -53,7 +65,7 @@ function useRows(api, config, onSignInRequired, withVersion, described, ready) {
   useEffect(() => {
     if (!ready) return undefined;
     const id = ++read.current;
-    const { source, query } = rowsRequest(config, 0, withVersion, described);
+    const { source, query } = rowsRequest(config, 0, withVersion, described, viewer);
     setState({ status: 'loading' });
     setPaging({ busy: false, failed: false });
     api.get(`sources/${encodeURIComponent(source)}/rows`, query).then(
@@ -65,14 +77,14 @@ function useRows(api, config, onSignInRequired, withVersion, described, ready) {
       },
     );
     return () => { read.current += 1; };
-  }, [api, config, onSignInRequired, withVersion, described, ready, reads]);
+  }, [api, config, onSignInRequired, withVersion, described, ready, viewer, reads]);
 
   const busy = useRef(false);
   const more = useCallback(() => {
     if (busy.current || state.status !== 'ready' || !state.body.more) return;
     busy.current = true;
     const id = state.read;   // the read whose rows the page continues — never a newer one
-    const { source, query } = rowsRequest(config, state.body.rows.length, withVersion, described);
+    const { source, query } = rowsRequest(config, state.body.rows.length, withVersion, described, viewer);
     setPaging({ busy: true, failed: false });
     api.get(`sources/${encodeURIComponent(source)}/rows`, query).then(
       page => {
@@ -88,7 +100,7 @@ function useRows(api, config, onSignInRequired, withVersion, described, ready) {
         setPaging({ busy: false, failed: true });
       },
     );
-  }, [api, config, onSignInRequired, state, withVersion, described]);
+  }, [api, config, onSignInRequired, state, withVersion, described, viewer]);
 
   const replaceRows = useCallback(change => setState(s => (s.status === 'ready' ? { ...s, body: { ...s.body, rows: change(s.body.rows) } } : s)), []);
   const reload      = useCallback(() => setReads(n => n + 1), []);
@@ -164,15 +176,17 @@ function MoreRows({ onMore, paging }) {
  * @param {() => void} [props.onMore]       Reads the next page, when the read has more
  * @param {{ busy: boolean, failed: boolean }} [props.paging]
  * @param {Record<string, {value: string, label: string}[]>} [props.options]  A foreign key's rows, by column: shown by label
+ * @param {{ choice: object, kinds: Record<string, string|null>, menuFor: string|null, onMenu: (column: string, at: object) => void }} [props.headings]
+ *   The column menus (§6.2.1): each heading a column sorts or filters by opens its menu
  */
-export function RecordsBody({ config, body, where, onOpen, selected = null, onMore = null, paging = { busy: false, failed: false }, options = {} }) {
+export function RecordsBody({ config, body, where, onOpen, selected = null, onMore = null, paging = { busy: false, failed: false }, options = {}, headings = null }) {
   const { t, i18n } = useTranslation();
   const columns = mergeColumns(config, body.columns, i18n.language);
   const shown   = columns.filter(c => c.shown);
   const cell    = (row, column) => labelOf(options[column.name], row[column.name]) ?? formatValue(row[column.name], column, row, where);
   const numeric = column => isNumericColumn(column) && !options[column.name];   // a key shown by its row's label is text
 
-  if (body.rows.length === 0) return <p className="muted">{t('records.empty')}</p>;
+  if (body.rows.length === 0) return <p className="muted">{hasFilters(headings?.choice) ? t('records.noMatch') : t('records.empty')}</p>;
 
   const footer = body.more && (
     <p className="pfoot">{t('records.showing', { shown: body.rows.length, total: body.totalMatching ?? body.rows.length })}</p>
@@ -185,7 +199,7 @@ export function RecordsBody({ config, body, where, onOpen, selected = null, onMo
       <div className="tablewrap pbody">
         <table className="grid">
           <thead>
-            <tr>{shown.map(c => <th key={c.name} scope="col" className={numeric(c) ? 'num' : undefined}>{c.label}</th>)}</tr>
+            <tr>{shown.map(c => <th key={c.name} scope="col" className={numeric(c) ? 'num' : undefined}><Heading column={c} headings={headings} /></th>)}</tr>
           </thead>
           <tbody>
             {body.rows.map((row, i) => (
@@ -199,6 +213,31 @@ export function RecordsBody({ config, body, where, onOpen, selected = null, onMo
       </div>
       {footer}
     </>
+  );
+}
+
+/**
+ * A column's heading: its label, or — where the grid offers its menus and the column sorts or
+ * filters — a button opening its menu, marked ▲ or ▼ when sorted and ● when filtered.
+ */
+function Heading({ column, headings }) {
+  const { t } = useTranslation();
+  const kind  = headings?.kinds[column.name];
+  if (!kind) return column.label;
+  const sort  = headings.choice.sort?.column === column.name ? headings.choice.sort.dir : null;
+  const filtered = Boolean(headings.choice.filters[column.name]);
+  const open = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    headings.onMenu(column.name, { top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 296)) });
+  };
+  return (
+    <button type="button" className={sort || filtered ? 'th active' : 'th'} aria-haspopup="dialog" aria-expanded={headings.menuFor === column.name}
+      onClick={open}>
+      {column.label}
+      {sort && <span className="mark" aria-label={sort === 'asc' ? t('records.sorted.asc') : t('records.sorted.desc')}>{sort === 'asc' ? '▲' : '▼'}</span>}
+      {filtered && <span className="mark" aria-label={t('records.filtered')}>●</span>}
+      <span className="caret" aria-hidden="true">▾</span>
+    </button>
   );
 }
 
@@ -242,10 +281,22 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   const [notice, setNotice]   = useState(null);
   const [opened, setOpened]   = useState(null);   // the record a row click opened as a document
   const added             = useRef(0);
+  const gridKey           = choiceKey(pageKey, panel.id);
+  const [stored, setStored] = useState(() => readChoice(deviceStore(), gridKey));   // the viewer's sort and filters
+  const [menu, setMenu]     = useState(null);   // the column menu open: { column, at }
   const { schema, status, options } = useSchema(api, panel.config, i18n.language, onSignInRequired);
   const described         = schema?.table?.columns ?? NONE;
-  const state             = useRows(api, panel.config, onSignInRequired, editing, described, rowsReady(panel.config, status));
+  // A remembered choice is checked against the columns before it is asked; without a schema, dropped.
+  const choice            = useMemo(() => (status === 'ready' ? choiceFor(stored, described) : status === 'failed' ? NO_CHOICE : stored),
+    [stored, status, described]);
+  const viewer            = useMemo(() => (status === 'ready' && choice !== NO_CHOICE ? viewerQuery(panel.config, choice, described, timeZone) : null),
+    [status, choice, panel.config, described, timeZone]);
+  const state             = useRows(api, panel.config, onSignInRequired, editing, described, rowsReady(panel.config, status, stored), viewer);
   const where             = { locale, timeZone };
+  const menuColumns       = withSchema(mergeColumns(panel.config, described, i18n.language), schema?.table)
+    .filter(c => c.shown).map(c => ({ ...c, kind: columnKind(c) }));
+  const setChoice = next => { setStored(next); writeChoice(deviceStore(), gridKey, next); setMenu(null); };
+  const menuColumn = menu && menuColumns.find(c => c.name === menu.column);
 
   const columns = state.status === 'ready' ? withSchema(mergeColumns(panel.config, state.body.columns, i18n.language), schema?.table) : [];
   const shown   = columns.filter(c => c.shown);
@@ -348,8 +399,12 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   } else if (state.status === 'failed') {
     body = <p className="muted">{t('records.failed')}</p>;
   } else {
+    const headings = {
+      choice, menuFor: menu?.column ?? null, onMenu: (column, at) => setMenu({ column, at }),
+      kinds: Object.fromEntries(menuColumns.filter(c => c.kind).map(c => [c.name, c.kind])),
+    };
     body = <RecordsBody config={panel.config} body={state.body} where={where} onOpen={openRow} selected={open}
-      onMore={state.more} paging={state.paging} options={options} />;
+      onMore={state.more} paging={state.paging} options={options} headings={headings} />;
   }
 
   const titleOf = row => {
@@ -361,7 +416,18 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   return (
     <PanelFrame title={title} width={panel.width} tools={state.status === 'ready' || shownView === DOCUMENT_VIEW ? tools : null}>
       {notice && <EditNotice notice={notice} onClose={() => setNotice(null)} />}
+      {shownView !== DOCUMENT_VIEW && (
+        <FilterChips choice={choice} columns={menuColumns} options={options} where={where} disabled={editing || saving}
+          onRemove={column => setChoice(withFilter(choice, column, null))} onClearAll={() => setChoice({ ...choice, filters: {} })} />
+      )}
       {body}
+      {menuColumn && !editing && shownView !== DOCUMENT_VIEW && (
+        <ColumnMenu key={menuColumn.name} column={menuColumn} choice={choice} at={menu.at} options={options[menuColumn.name]}
+          onSort={dir => setChoice(withSort(choice, menuColumn.name, dir))}
+          onApply={value => setChoice(withFilter(choice, menuColumn.name, value))}
+          onClear={() => setChoice(clearColumn(choice, menuColumn.name))}
+          onClose={() => setMenu(null)} />
+      )}
       {open && (
         <Drawer title={titleOf(open)} onClose={() => setOpen(null)} beside>
           <RecordDetail columns={columns} row={open} where={where} />

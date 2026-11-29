@@ -71,6 +71,7 @@ export function RootForm({ columns, entity, edits, problems, options, where, onC
           name: `root-${column.name}`, label: column.label, optional: column.nullable !== false, ...editor,
           ...(String(column.type).toLowerCase() === 'text' ? { input_type: 'textarea' } : {}),
           ...(column.references ? { options: options[column.name] ?? [] } : {}),
+          ...(column.values ? { options: column.values.map(v => ({ value: v, label: v })) } : {}),
         };
         const changed = column.name in cells;
         return (

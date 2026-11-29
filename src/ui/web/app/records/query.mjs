@@ -33,9 +33,13 @@ function columnSpecs(config) {
  * @param {number} [offset] Rows already read — the next page starts after them
  * @param {boolean} [withVersion] Each row with its version — the grid is being edited
  * @param {object[]} [described] The source's columns as its schema describes them
+ * @param {{ order_by?: string, filter?: object[] }|null} [viewer]  The viewer's sort and filters
+ *   over the panel's own (sort-filter.mjs viewerQuery) — in place of the panel's order and filter
  * @returns {{ source: string, query: Record<string, string|number|undefined> }}
  */
-export function rowsRequest(config, offset = 0, withVersion = false, described = []) {
+export function rowsRequest(config, offset = 0, withVersion = false, described = [], viewer = null) {
+  const order  = viewer ? viewer.order_by : config.order_by;
+  const filter = viewer ? viewer.filter : config.filter;
   const specs  = columnSpecs(config);
   const byName = new Map(described.map(c => [c.name, c]));
   const names  = specs && [...new Set([
@@ -48,24 +52,14 @@ export function rowsRequest(config, offset = 0, withVersion = false, described =
     source: config.source ?? config.entity,
     query:  {
       columns:  names ? names.join(',') : undefined,
-      filter:   config.filter ? JSON.stringify(config.filter) : undefined,
-      order_by: config.order_by,
+      filter:   filter?.length ? JSON.stringify(filter) : undefined,
+      order_by: order,
       limit:    config.limit,
       offset:   offset || undefined,
       ...(withVersion ? { with_version: 'true' } : {}),
     },
   };
 }
-
-/**
- * Whether the rows can be asked for yet: a panel that names its columns waits for the source's
- * schema — a column's description may name another column its format needs — unless the schema
- * could not be read; a panel that names none reads every column at once.
- *
- * @param {object} config
- * @param {'loading'|'ready'|'failed'} schemaStatus
- */
-export const rowsReady = (config, schemaStatus) => !Array.isArray(config.columns) || schemaStatus !== 'loading';
 
 /**
  * A read with its next page added: the rows run on, `more` is the new page's, and the total is

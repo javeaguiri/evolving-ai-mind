@@ -15,7 +15,8 @@ import * as esbuild             from 'esbuild';
 
 import { describeColumn }       from '../../src/proc/table-display.mjs';
 import { formatValue }          from '../../src/ui/web/app/records/format.mjs';
-import { mergeColumns, rowsRequest, rowsReady } from '../../src/ui/web/app/records/query.mjs';
+import { mergeColumns, rowsRequest } from '../../src/ui/web/app/records/query.mjs';
+import { rowsReady }            from '../../src/ui/web/app/records/sort-filter.mjs';
 import { withSchema, addRow, noEdits, writesOf, readCell, cellText } from '../../src/ui/web/app/records/edits.mjs';
 import { documentColumns }      from '../../src/ui/web/app/records/document.mjs';
 

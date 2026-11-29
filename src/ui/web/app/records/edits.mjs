@@ -32,6 +32,7 @@ const CURRENCY_SIGN = /\p{Sc}/gu;
 export function editorFor(column) {
   const type = typeOf(column);
   if (column.references) return { input_type: 'select' };
+  if (Array.isArray(column.values) && column.values.length) return { input_type: 'select' };
   if (type === 'boolean')  return { input_type: 'select' };
   if (INTEGER.test(type))  return { input_type: 'number', decimal: false };
   if (DECIMAL.test(type))  return { input_type: 'number', decimal: true };
@@ -45,8 +46,8 @@ export const editsInGrid = column => column.editable === true && editorFor(colum
 
 /**
  * The columns read, each with what the source's schema says of it: `editable`, `references`,
- * `nullable`, `initial` (the value a new row opens with). A column the schema does not name is
- * read-only.
+ * `nullable`, `initial` (the value a new row opens with), `values` (a `col IN (…)` check's). A
+ * column the schema does not name is read-only.
  *
  * @param {object[]} columns       mergeColumns' result
  * @param {object|null} table      GET …/schema's `table`
@@ -56,7 +57,8 @@ export function withSchema(columns, table) {
   return columns.map(c => {
     const s = byName.get(c.name);
     return { ...c, editable: s?.editable === true, nullable: s ? s.nullable : true,
-      ...(s?.references ? { references: s.references } : {}), ...(s?.initial !== undefined ? { initial: s.initial } : {}) };
+      ...(s?.references ? { references: s.references } : {}), ...(s?.initial !== undefined ? { initial: s.initial } : {}),
+      ...(s?.values ? { values: s.values } : {}) };
   });
 }
 

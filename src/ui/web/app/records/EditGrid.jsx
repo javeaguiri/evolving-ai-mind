@@ -60,6 +60,7 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
     name: `${key}-${column.name}`, label, optional: column.nullable !== false,
     ...editorFor(column),
     ...(column.references ? { options: options[column.name] ?? [] } : {}),
+    ...(column.values ? { options: column.values.map(v => ({ value: v, label: v })) } : {}),
     ...(String(column.type).toLowerCase() === 'boolean' ? { options: [{ value: 'true', label: t('records.yes') }, { value: 'false', label: t('records.no') }] } : {}),
   });
 
