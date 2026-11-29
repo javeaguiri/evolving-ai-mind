@@ -26,7 +26,7 @@
 
 import { respond, err }   from '../shared/lambda-utils.mjs';
 import { getRows, saveRows, saveEntity, getEntityVersioned } from '../shared/serv-client.mjs';
-import { childTablesOf }  from '../shared/schema-utils.mjs';
+import { childTablesOf, checkInValues } from '../shared/schema-utils.mjs';
 import { readPrincipal }  from './principal.mjs';
 import { describeColumn } from './table-display.mjs';
 import { editableColumns, policyRefusals, withDefaults } from './edit-policy.mjs';
@@ -91,7 +91,7 @@ export function pageOrder(orderBy, registered) {
   return orderBy ? `${orderBy}, id ASC` : 'id ASC';
 }
 
-const SCHEMA_COLUMNS = ['table_name', 'type', 'columns', 'domain', 'foreign_keys', 'display'];
+const SCHEMA_COLUMNS = ['table_name', 'type', 'columns', 'domain', 'foreign_keys', 'display', 'constraints'];
 
 /**
  * The PGC_Schema row a source reads, and its PGC_EntitySchema row when the source is an entity
@@ -117,7 +117,7 @@ async function readChildTables(entity) {
   const joined = [...new Set((entity.joins ?? []).map(j => j.table))];
   if (joined.length === 0) return [];
   const resp = await getRows('PGC_Schema', [{ column: 'table_name', op: 'in', value: joined }], undefined, joined.length, undefined,
-    ['table_name', 'columns', 'foreign_keys', 'display']);
+    ['table_name', 'columns', 'foreign_keys', 'display', 'constraints']);
   return childTablesOf(entity, resp.rows ?? []);
 }
 
@@ -132,15 +132,16 @@ const hasVersions = columns => columns.some(c => c.name === 'updated_at');
 
 /**
  * One table as the web lays it out and edits it (openapi SourceTable): its non-vector columns,
- * each with its display (describeColumn), nullability, foreign key target, `editable` and
- * `initial` — the policy's default — and the table's `addRows`, `deleteRows`: the edit policy's
- * answers, none on a table without versions.
+ * each with its display (describeColumn), nullability, foreign key target, the values a
+ * `col IN (…)` check allows, `editable` and `initial` — the policy's default — and the table's
+ * `addRows`, `deleteRows`: the edit policy's answers, none on a table without versions.
  * Pure — exported for test.
  */
-export function sourceTable(tableName, schemaColumns, foreignKeys, policy, parentKey, display = null) {
+export function sourceTable(tableName, schemaColumns, foreignKeys, policy, parentKey, display = null, constraints = []) {
   const versioned = hasVersions(schemaColumns);
   const open      = editableColumns(policy, schemaColumns, parentKey);
   const fkBy      = new Map((foreignKeys ?? []).map(f => [f.column, f.references]));
+  const allowed   = checkInValues(constraints);
   return {
     table: tableName,
     versioned,
@@ -151,6 +152,7 @@ export function sourceTable(tableName, schemaColumns, foreignKeys, policy, paren
         nullable: c.nullable !== false && !c.primaryKey,
         editable: open.has(c.name),
         ...(policy?.defaults?.[c.name] !== undefined ? { initial: policy.defaults[c.name] } : {}),
+        ...(allowed[c.name] ? { values: allowed[c.name] } : {}),
         ...(fkBy.get(c.name) ? { references: { table: fkBy.get(c.name).table, column: fkBy.get(c.name).column } } : {}),
       })),
     addRows:    versioned && policy?.add_rows === true,
@@ -201,8 +203,8 @@ export async function readSourceSchema(source) {
       source,
       kind:   entity ? 'entity' : schema.type === 'view' ? 'view' : 'table',
       domain: schema.domain ?? null,
-      table:  sourceTable(schema.table_name, schema.columns ?? [], schema.foreign_keys, policies.get(schema.table_name) ?? null, undefined, schema.display ?? null),
-      ...(entity ? { children: children.map(c => sourceTable(c.tableName, c.columns ?? [], c.gate.foreign_keys, policies.get(c.tableName) ?? null, c.parentKey, c.gate.display ?? null)) } : {}),
+      table:  sourceTable(schema.table_name, schema.columns ?? [], schema.foreign_keys, policies.get(schema.table_name) ?? null, undefined, schema.display ?? null, schema.constraints ?? []),
+      ...(entity ? { children: children.map(c => sourceTable(c.tableName, c.columns ?? [], c.gate.foreign_keys, policies.get(c.tableName) ?? null, c.parentKey, c.gate.display ?? null, c.gate.constraints ?? [])) } : {}),
     },
   };
 }
