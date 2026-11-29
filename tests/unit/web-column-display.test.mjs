@@ -15,8 +15,8 @@ import * as esbuild             from 'esbuild';
 
 import { describeColumn }       from '../../src/proc/table-display.mjs';
 import { formatValue }          from '../../src/ui/web/app/records/format.mjs';
-import { mergeColumns }         from '../../src/ui/web/app/records/query.mjs';
-import { withSchema, addRow, noEdits, writesOf } from '../../src/ui/web/app/records/edits.mjs';
+import { mergeColumns, rowsRequest, rowsReady } from '../../src/ui/web/app/records/query.mjs';
+import { withSchema, addRow, noEdits, writesOf, readCell, cellText } from '../../src/ui/web/app/records/edits.mjs';
 import { documentColumns }      from '../../src/ui/web/app/records/document.mjs';
 
 const APP_DIR  = new URL('../../src/ui/web/app/', import.meta.url).pathname;
@@ -54,7 +54,7 @@ describe('a column\'s description, read by every view (§6.3.1)', () => {
   });
 
   it('the Money panel: its columns shown, amount formatted from the description, a hidden column read for its currency', () => {
-    const columns = mergeColumns({ ...MONEY, columns: MONEY.columns.map(c => (typeof c === 'object' && c.name === 'amount' ? 'amount' : c)) }, READ, 'es');
+    const columns = mergeColumns(MONEY, READ, 'es');
     const amount  = columns.find(c => c.name === 'amount');
     assert.equal(amount.shown, true);
     assert.equal(f(ROW.amount, amount, ROW, es), '5,30 €', 'the description\'s format, with no format of the panel\'s own');
@@ -74,6 +74,42 @@ describe('a column\'s description, read by every view (§6.3.1)', () => {
   it('a document shows no hidden column', () => {
     const table = { table: 'PGD_Expenses', columns: READ.map(c => ({ ...c, nullable: true, editable: false })) };
     assert.deepEqual(documentColumns(table).map(c => c.name), ['date', 'title', 'amount', 'category_id', 'description', 'deleted_at']);
+  });
+});
+
+describe('the view asks for what it formats with', () => {
+  it('the Money panel names amount, not currency: the read asks for currency, from amount\'s description', () => {
+    assert.equal(rowsRequest(MONEY, 0, false, READ).query.columns, 'date,title,amount,category_id,currency');
+    assert.equal(rowsRequest(MONEY, 0, true, READ).query.columns, 'id,date,title,amount,category_id,currency');
+  });
+
+  it('a panel\'s own currency wins: a fixed code needs no column, its own currency_column is the one read', () => {
+    assert.equal(rowsRequest({ source: 'PGD_Expenses', columns: [{ name: 'amount', format: 'currency', currency: 'USD' }] }, 0, false, READ).query.columns, 'amount');
+    assert.equal(rowsRequest({ source: 'PGD_Expenses', columns: [{ name: 'amount', currency_column: 'title' }] }, 0, false, READ).query.columns, 'amount,title');
+  });
+
+  it('rowsReady: a panel naming columns waits for its schema, unless the schema failed; one naming none reads at once', () => {
+    assert.equal(rowsReady(MONEY, 'loading'), false);
+    assert.equal(rowsReady(MONEY, 'ready'), true);
+    assert.equal(rowsReady(MONEY, 'failed'), true);
+    assert.equal(rowsReady({ source: 'PGD_Expenses' }, 'loading'), true);
+  });
+});
+
+describe('an amount in a currency, edited', () => {
+  const amount = { ...READ.find(c => c.name === 'amount'), nullable: false, editable: true };
+
+  it('its editor holds the number alone, no sign', () => {
+    assert.equal(cellText('5.3', amount), '5.3');
+  });
+
+  it('a currency sign typed with it is dropped, before or after, a decimal comma still read', () => {
+    for (const typed of ['€5,30', '5,30 €', '€ 5.30', '$5.30', '5.30£']) assert.deepEqual(readCell(typed, amount), { value: 5.3 }, typed);
+  });
+
+  it('only a currency\'s amount drops a sign; a sign alone is not a number', () => {
+    assert.deepEqual(readCell('€5', { type: 'numeric', nullable: true, editable: true }), { problem: 'must be a number' });
+    assert.deepEqual(readCell('€', amount), { problem: 'must be a number' });
   });
 });
 

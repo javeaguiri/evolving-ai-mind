@@ -24,20 +24,24 @@ function columnSpecs(config) {
 
 /**
  * The query for GET /sources/{source}/rows. With `columns` named, only those are read — and any a
- * currency or a record's title needs besides; with none, the read's own default (every readable column).
- * Read for editing, each row also carries its `id` and version: an edit addresses a row by both.
+ * currency or a record's title needs besides, the currency column from the panel's own format or
+ * the column's description (§6.3.1), hidden or not: the view formats with it, so the view asks for
+ * it. With none, the read's own default (every readable column). Read for editing, each row also
+ * carries its `id` and version: an edit addresses a row by both.
  *
  * @param {object} config  A records panel's config
  * @param {number} [offset] Rows already read — the next page starts after them
  * @param {boolean} [withVersion] Each row with its version — the grid is being edited
+ * @param {object[]} [described] The source's columns as its schema describes them
  * @returns {{ source: string, query: Record<string, string|number|undefined> }}
  */
-export function rowsRequest(config, offset = 0, withVersion = false) {
-  const specs = columnSpecs(config);
-  const names = specs && [...new Set([
+export function rowsRequest(config, offset = 0, withVersion = false, described = []) {
+  const specs  = columnSpecs(config);
+  const byName = new Map(described.map(c => [c.name, c]));
+  const names  = specs && [...new Set([
     ...(withVersion ? ['id'] : []),
     ...specs.map(s => s.name),
-    ...specs.map(s => s.currency_column).filter(Boolean),
+    ...specs.map(s => s.currency_column ?? (s.currency === undefined ? byName.get(s.name)?.currency_column : undefined)).filter(Boolean),
     ...[config.title_column].filter(Boolean),
   ])];
   return {
@@ -52,6 +56,16 @@ export function rowsRequest(config, offset = 0, withVersion = false) {
     },
   };
 }
+
+/**
+ * Whether the rows can be asked for yet: a panel that names its columns waits for the source's
+ * schema — a column's description may name another column its format needs — unless the schema
+ * could not be read; a panel that names none reads every column at once.
+ *
+ * @param {object} config
+ * @param {'loading'|'ready'|'failed'} schemaStatus
+ */
+export const rowsReady = (config, schemaStatus) => !Array.isArray(config.columns) || schemaStatus !== 'loading';
 
 /**
  * A read with its next page added: the rows run on, `more` is the new page's, and the total is

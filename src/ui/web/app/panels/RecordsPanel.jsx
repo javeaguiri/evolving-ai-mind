@@ -25,12 +25,14 @@ import { useTranslation }      from 'react-i18next';
 import { SignInRequired }      from '../auth/session.mjs';
 import { Drawer }              from '../shell/Drawer.jsx';
 import { formatValue, isNumericColumn } from '../records/format.mjs';
-import { rowsRequest, addPageTo, mergeColumns, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
+import { rowsRequest, rowsReady, addPageTo, mergeColumns, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
 import { withSchema, canEdit, noEdits, hasEdits, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, editProblems,
          writesOf, applySaved, afterConflict, movedRows, referenceOptions } from '../records/edits.mjs';
 import { EditGrid }            from '../records/EditGrid.jsx';
 import { DocumentView }        from '../records/DocumentView.jsx';
 import { PanelFrame }          from './PanelFrame.jsx';
+
+const NONE = [];
 
 function remembered(key) {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -43,14 +45,15 @@ function remember(key, view) {
  * The read, as it stands: loading, ready, missing (404) or failed; and `more`, which reads the
  * next page onto a ready one — `paging` while it is under way, `pageFailed` when it was refused.
  */
-function useRows(api, config, onSignInRequired, withVersion = false) {
+function useRows(api, config, onSignInRequired, withVersion, described, ready) {
   const [state, setState] = useState({ status: 'loading' });
   const [paging, setPaging] = useState({ busy: false, failed: false });
   const [reads, setReads] = useState(0);   // a reload asked for: the rows read again
   const read = useRef(0);   // which read the page belongs to: a new config starts a new one
   useEffect(() => {
+    if (!ready) return undefined;
     const id = ++read.current;
-    const { source, query } = rowsRequest(config, 0, withVersion);
+    const { source, query } = rowsRequest(config, 0, withVersion, described);
     setState({ status: 'loading' });
     setPaging({ busy: false, failed: false });
     api.get(`sources/${encodeURIComponent(source)}/rows`, query).then(
@@ -62,14 +65,14 @@ function useRows(api, config, onSignInRequired, withVersion = false) {
       },
     );
     return () => { read.current += 1; };
-  }, [api, config, onSignInRequired, withVersion, reads]);
+  }, [api, config, onSignInRequired, withVersion, described, ready, reads]);
 
   const busy = useRef(false);
   const more = useCallback(() => {
     if (busy.current || state.status !== 'ready' || !state.body.more) return;
     busy.current = true;
     const id = state.read;   // the read whose rows the page continues — never a newer one
-    const { source, query } = rowsRequest(config, state.body.rows.length, withVersion);
+    const { source, query } = rowsRequest(config, state.body.rows.length, withVersion, described);
     setPaging({ busy: true, failed: false });
     api.get(`sources/${encodeURIComponent(source)}/rows`, query).then(
       page => {
@@ -85,7 +88,7 @@ function useRows(api, config, onSignInRequired, withVersion = false) {
         setPaging({ busy: false, failed: true });
       },
     );
-  }, [api, config, onSignInRequired, state, withVersion]);
+  }, [api, config, onSignInRequired, state, withVersion, described]);
 
   const replaceRows = useCallback(change => setState(s => (s.status === 'ready' ? { ...s, body: { ...s.body, rows: change(s.body.rows) } } : s)), []);
   const reload      = useCallback(() => setReads(n => n + 1), []);
@@ -93,12 +96,13 @@ function useRows(api, config, onSignInRequired, withVersion = false) {
 }
 
 /**
- * What the source's schema says — the columns' edit policy and foreign keys — and, for each
- * foreign key the panel shows, the rows it may name as options and as labels. Read once; a
- * schema that cannot be read leaves the panel read-only, its keys shown as read.
+ * What the source's schema says — the columns' descriptions, edit policy and foreign keys — and,
+ * for each foreign key the panel shows, the rows it may name as options and as labels. Read once;
+ * a schema that cannot be read leaves the panel read-only, its keys shown as read.
  */
 function useSchema(api, config, locale, onSignInRequired) {
   const [schema, setSchema]   = useState(null);
+  const [status, setStatus]   = useState('loading');
   const [options, setOptions] = useState({});
   useEffect(() => {
     let live = true;
@@ -107,6 +111,7 @@ function useSchema(api, config, locale, onSignInRequired) {
       found => {
         if (!live) return;
         setSchema(found);
+        setStatus('ready');
         const shown = new Set(mergeColumns(config, found.table.columns, locale).filter(c => c.shown).map(c => c.name));
         for (const column of found.table.columns.filter(c => c.references && shown.has(c.name))) {
           api.get(`sources/${encodeURIComponent(column.references.table)}/rows`, { limit: 500 }).then(
@@ -115,11 +120,11 @@ function useSchema(api, config, locale, onSignInRequired) {
           );
         }
       },
-      e => { if (e instanceof SignInRequired) onSignInRequired(); },
+      e => { if (e instanceof SignInRequired) onSignInRequired(); else if (live) setStatus('failed'); },
     );
     return () => { live = false; };
   }, [api, config, locale, onSignInRequired]);
-  return { schema, options };
+  return { schema, status, options };
 }
 
 /**
@@ -237,8 +242,9 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   const [notice, setNotice]   = useState(null);
   const [opened, setOpened]   = useState(null);   // the record a row click opened as a document
   const added             = useRef(0);
-  const state             = useRows(api, panel.config, onSignInRequired, editing);
-  const { schema, options } = useSchema(api, panel.config, i18n.language, onSignInRequired);
+  const { schema, status, options } = useSchema(api, panel.config, i18n.language, onSignInRequired);
+  const described         = schema?.table?.columns ?? NONE;
+  const state             = useRows(api, panel.config, onSignInRequired, editing, described, rowsReady(panel.config, status));
   const where             = { locale, timeZone };
 
   const columns = state.status === 'ready' ? withSchema(mergeColumns(panel.config, state.body.columns, i18n.language), schema?.table) : [];

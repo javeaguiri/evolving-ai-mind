@@ -18,6 +18,8 @@ const typeOf  = column => String(column.type ?? '').toLowerCase();
 const INTEGER = /^(integer|int[248]?|smallint|bigint|serial|bigserial)\b/;
 const DECIMAL = /^(numeric|decimal|real|double precision|float[48]?)\b/;
 const TEXT    = /^(text|varchar|character varying|char|character)\b/;
+/** A currency sign typed with an amount — `€5,30`, `5.30 $` — is not part of the number. */
+const CURRENCY_SIGN = /\p{Sc}/gu;
 
 /**
  * The input a cell is edited with — a form field's input_type (gates/Input.jsx) — or null when
@@ -78,7 +80,8 @@ export function cellText(value, column) {
 /**
  * A cell's text read as the value saved, or the problem with it. Empty is null where the column
  * allows it. Text is saved without its leading and trailing spaces, as a form input is — a code
- * typed `EUR ` is `EUR`.
+ * typed `EUR ` is `EUR`. An amount in a currency is edited as the number alone: a currency sign
+ * typed with it is dropped.
  *
  * @returns {{ value: any } | { problem: string }}
  */
@@ -90,7 +93,8 @@ export function readCell(text, column) {
   if (type === 'boolean') return { value: raw === 'true' };
   const editor = editorFor(column);
   if (editor?.input_type === 'number') {
-    const read = readNumber(raw, numberRule({ decimal: editor.decimal }));
+    const typed = column.format === 'currency' ? raw.replace(CURRENCY_SIGN, '') : raw;
+    const read  = readNumber(typed, numberRule({ decimal: editor.decimal }));
     return read.problem ? { problem: read.problem } : { value: read.value };
   }
   if (type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(raw.trim()) ? { value: raw.trim() } : { problem: 'must be a date' };
