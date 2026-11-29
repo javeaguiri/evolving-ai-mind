@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.15.0
+  version: 3.16.0
   description: >
     Self-evolving cognitive automation system.
     Slack → Lambda → PostgreSQL → LLM pipeline.
@@ -730,7 +730,7 @@ components:
           example: status
         op:
           type: string
-          enum: [eq, neq, gt, gte, lt, lte, like, in, is_null, not_null, jsonb_contains]
+          enum: [eq, neq, gt, gte, lt, lte, like, ilike, in, is_null, not_null, jsonb_contains, jsonb_contained_by]
           example: eq
         value:
           description: >
@@ -2943,15 +2943,15 @@ paths:
         - $ref: '#/components/parameters/CorrelationId'
         - { name: source,   in: path,  required: true,  schema: { type: string } }
         - { name: columns,  in: query, required: false, schema: { type: string }, description: Comma-separated column names. }
-        - { name: filter,   in: query, required: false, schema: { type: string }, description: "JSON array of { column, op, value } — SERV's getRows filters." }
-        - { name: order_by, in: query, required: false, schema: { type: string }, description: "SQL ORDER BY terms, e.g. \"date DESC\"." }
+        - { name: filter,   in: query, required: false, schema: { type: string }, description: "JSON array of { column, op, value } — SERV's getRows filters (FilterItem), ilike among them; every condition must hold." }
+        - { name: order_by, in: query, required: false, schema: { type: string }, description: "SQL ORDER BY terms, e.g. \"date DESC NULLS LAST\" — each term's column registered, NULLS FIRST or NULLS LAST accepted. A table's id ends the order." }
         - { name: limit,    in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
         - { name: offset,   in: query, required: false, schema: { type: integer, minimum: 0, default: 0 }, description: "Rows skipped — the next page is offset plus the rows read. A table's `id` ends the order, so pages neither repeat nor skip a row." }
         - { name: with_version, in: query, required: false, schema: { type: boolean, default: false }, description: "Each row also carries `_version` (RowVersion), what a save sends back. invalid_query on a source without updated_at." }
       responses:
         '200':
           description: "{ columns: [ColumnDisplay], rows, more, totalMatching? } — `more` is true while rows remain past this page"
-        '400': { description: "invalid_query — a malformed filter, an unregistered column, limit out of range, or with_version on a source without versions." }
+        '400': { description: "invalid_query — a malformed filter, an unregistered column (selected, filtered or ordered by), an unknown operator, limit out of range, or with_version on a source without versions." }
         '401': { description: principal_required }
         '403': { description: household_required }
         '404': { description: source_not_found }
@@ -6028,7 +6028,8 @@ paths:
       description: >
         Parameterised SELECT gated by PGC_TableMap. Supports filters, orderBy,
         and limit. Column names in filters are validated against PGC_Schema.
-        Filter operators — eq, neq, gt, gte, lt, lte, like, in, is_null, not_null, jsonb_contains (PostgreSQL @> containment — value must be a JSON object or array).
+        Filter operators — eq, neq, gt, gte, lt, lte, like, ilike (PostgreSQL ILIKE — LIKE with case ignored), in, is_null, not_null, jsonb_contains (PostgreSQL @> containment — value must be a JSON object or array), jsonb_contained_by (<@).
+        orderBy is a term object, a string of SQL ORDER BY terms ("date DESC NULLS LAST, id ASC"), or an array of either; each term may name NULLS FIRST or NULLS LAST, and its column must be registered.
 
         **pgvector semantic search (vectorSearch)**
 
@@ -6069,6 +6070,10 @@ paths:
                       type: string
                       enum: [asc, desc]
                       default: asc
+                    nulls:
+                      type: string
+                      enum: [first, last]
+                      description: Where rows with no value go — PostgreSQL's NULLS FIRST / NULLS LAST. Absent, PostgreSQL's default (last ascending, first descending).
                 limit:
                   type: integer
                   minimum: 1
@@ -6761,6 +6766,10 @@ paths:
                       type: string
                       enum: [asc, desc]
                       default: asc
+                    nulls:
+                      type: string
+                      enum: [first, last]
+                      description: Where rows with no value go — PostgreSQL's NULLS FIRST / NULLS LAST. Absent, PostgreSQL's default (last ascending, first descending).
                 limit:
                   type: integer
                   minimum: 1
