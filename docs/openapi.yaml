@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.16.0
+  version: 3.17.0
   description: >
     Self-evolving cognitive automation system.
     Slack → Lambda → PostgreSQL → LLM pipeline.
@@ -656,6 +656,10 @@ components:
             nullable: { type: boolean }
             editable: { type: boolean }
             initial:  { description: "The edit policy's default for the column — a string, number or boolean; absent without one" }
+            values:
+              type: array
+              items: { type: string }
+              description: "The values a registered `col IN (…)` check allows, in its order: the editor's drop-down (docs/arch-web-app.md §6.1) and the filter's ticks (§6.2.1). Absent without one"
             references:
               type: object
               description: The registered foreign key's target — what a picker offers (existing rows only)
