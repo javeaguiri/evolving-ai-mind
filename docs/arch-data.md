@@ -1080,7 +1080,7 @@ DML executor gated by `PGC_TableMap`. All four operations live.
 Security gate on all operations:
 - Table must be registered in `PGC_TableMap`
 - Column names validated against `PGC_Schema.columns` for that table
-- Filter operators validated against whitelist (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `in`, `is_null`, `not_null`, `jsonb_contains` — PostgreSQL `@>` containment, `jsonb_contained_by` — PostgreSQL `<@` containment; both require value to be a JSON object or array)
+- Filter operators validated against whitelist (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike`, `in`, `is_null`, `not_null`, `jsonb_contains` — PostgreSQL `@>` containment, `jsonb_contained_by` — PostgreSQL `<@` containment; both require value to be a JSON object or array)
 - `updateRows` and `deleteRows` require non-empty `filters` — unfiltered mass writes rejected at 400
 - `allow_insert`, `allow_update`, `allow_delete` checked per-table from `PGC_TableMap`
 
@@ -1147,6 +1147,7 @@ All `filters` arrays are ANDed. Omit `filters` to return all rows.
 | `eq` | equals | `{ "column": "name", "op": "eq", "value": "create_domain" }` |
 | `neq` | not equals | `{ "column": "status", "op": "neq", "value": "completed" }` |
 | `like` | SQL LIKE (use `%` wildcard) | `{ "column": "name", "op": "like", "value": "%entity%" }` |
+| `ilike` | SQL ILIKE, LIKE with case ignored | `{ "column": "title", "op": "ilike", "value": "%amazon%" }` |
 | `gt` / `gte` | greater than / ≥ | `{ "column": "id", "op": "gt", "value": "100" }` |
 | `lt` / `lte` | less than / ≤ | `{ "column": "version", "op": "lte", "value": "3" }` |
 | `in` | value in list | `{ "column": "status", "op": "in", "value": ["running", "awaiting_human_gate"] }` |
@@ -1165,8 +1166,9 @@ Optional fields on any `getRows` call: `"orderBy"`, `"limit": N`, `"columns": ["
 | Object | `"orderBy": { "column": "priority", "direction": "desc" }` |
 | Composite, SQL string | `"orderBy": "priority DESC, id ASC"` |
 | Composite, array | `"orderBy": [{ "column": "priority", "direction": "desc" }, { "column": "id", "direction": "asc" }]` |
+| Where rows with no value go | `"orderBy": "date DESC NULLS LAST, id ASC"`, or `{ "column": "date", "direction": "desc", "nulls": "last" }` |
 
-Every column is validated against the table's registered schema, whichever form is used. `direction` defaults to `asc`.
+Every column is validated against the table's registered schema, whichever form is used. `direction` defaults to `asc`. Without `NULLS FIRST`/`NULLS LAST` (`nulls`), PostgreSQL's default applies: rows with no value last ascending, first descending.
 
 **Add a trailing term on a unique column whenever the leading column can tie and `limit` is set.** Postgres guarantees no order within a tied group, so the `limit` cuts it at an arbitrary point and identical queries can return different rows. `PGC_Memory` ordered by `priority` is the live case — a large share of its rows carry the same priority, so a small `limit` draws an arbitrary subset of them.
 

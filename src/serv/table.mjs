@@ -41,7 +41,7 @@ import {
 // Allowed filter operators — security gate.
 // ---------------------------------------------------------------------------
 const ALLOWED_OPS = new Set([
-  'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'in', 'is_null', 'not_null', 'jsonb_contains', 'jsonb_contained_by',
+  'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'in', 'is_null', 'not_null', 'jsonb_contains', 'jsonb_contained_by',
 ]);
 
 // ---------------------------------------------------------------------------
@@ -1061,6 +1061,10 @@ export function buildWhereClause(filters, startIdx = 1) {
         break;
       case 'like':
         conditions.push(`${col} LIKE $${idx++}`);
+        values.push(f.value);
+        break;
+      case 'ilike':
+        conditions.push(`${col} ILIKE $${idx++}`);
         values.push(f.value);
         break;
       case 'in':

@@ -21,8 +21,13 @@
  *   "created_at"                          → [{ created_at, asc }]
  *   "priority DESC"                       → [{ priority, desc }]
  *   "priority DESC, id ASC"               → [{ priority, desc }, { id, asc }]
+ *   "date DESC NULLS LAST"                → [{ date, desc, nulls: last }]
  *   { column, direction }                 → [{ column, direction }]
+ *   { column, direction, nulls: 'last' }  → [{ column, direction, nulls: last }]
  *   [{ column, direction }, "id ASC"]     → both terms, mixed forms
+ *
+ * `nulls` (SQL's NULLS FIRST / NULLS LAST) is present only when the term names it; absent,
+ * PostgreSQL's default applies: last ascending, first descending.
  *
  * The comma-separated string is why this function exists. It used to split on
  * whitespace alone, so "priority DESC, id ASC" yielded direction "desc," — which
@@ -45,20 +50,28 @@ export function normalizeOrderBy(orderBy) {
 }
 
 /**
- * One sort term → [{ column, direction }], or [] if it carries no column.
- * A term is itself either an object or a "col DIR" string.
+ * One sort term → [{ column, direction, nulls? }], or [] if it carries no column.
+ * A term is itself either an object or a "col [ASC|DESC] [NULLS FIRST|LAST]" string.
  */
 function normalizeTerm(term) {
   if (!term) return [];
 
   if (typeof term === 'object') {
     if (!term.column) return [];
-    return [{ column: term.column, direction: toDirection(term.direction) }];
+    return [withNulls({ column: term.column, direction: toDirection(term.direction) }, term.nulls)];
   }
 
   const parts = String(term).trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return [];
-  return [{ column: parts[0], direction: toDirection(parts[1]) }];
+  const rest  = /^(asc|desc)$/i.test(parts[1] ?? '') ? parts.slice(2) : parts.slice(1);
+  const nulls = /^nulls$/i.test(rest[0] ?? '') ? rest[1] : undefined;
+  return [withNulls({ column: parts[0], direction: toDirection(parts[1]) }, nulls)];
+}
+
+/** The term with `nulls` when it names first or last, any case; otherwise as it is. */
+function withNulls(term, raw) {
+  const nulls = String(raw ?? '').trim().toLowerCase();
+  return nulls === 'first' || nulls === 'last' ? { ...term, nulls } : term;
 }
 
 /** Anything that is not an explicit descending marker sorts ascending. */
@@ -79,7 +92,7 @@ function toDirection(raw) {
  */
 export function buildOrderClause(terms, prefix = '') {
   if (!terms?.length) return '';
-  const rendered = terms.map(t => `${prefix}"${t.column}" ${t.direction === 'desc' ? 'DESC' : 'ASC'}`);
+  const rendered = terms.map(t => `${prefix}"${t.column}" ${t.direction === 'desc' ? 'DESC' : 'ASC'}${t.nulls ? ` NULLS ${t.nulls.toUpperCase()}` : ''}`);
   return `ORDER BY ${rendered.join(', ')}`;
 }
 
