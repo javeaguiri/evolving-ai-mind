@@ -17,7 +17,8 @@
 // Every save is checked against the policy before SERV is called and refused whole if any part
 // is not open; SERV logs it to PGC_ChangeLog with the principal as actor and the table's domain
 // from the registry, never the request. Each insert is given its table's edit policy defaults
-// for every column it does not send (§6.4.1). Columns default to every non-vector column, and any
+// for every column it does not send (§6.4.1), and every write the stamps of the columns it sets
+// (§6.4.2), after the check. Columns default to every non-vector column, and any
 // column named — to select or to filter — must be registered. Every column is described once
 // (table-display.mjs describeColumn, §6.3): its label, hidden and format from PGC_Schema.display,
 // the same for the schema and the rows reads. The page is bounded and says so; ?offset reads the next.
@@ -29,7 +30,7 @@ import { getRows, saveRows, saveEntity, getEntityVersioned } from '../shared/ser
 import { childTablesOf, checkInValues } from '../shared/schema-utils.mjs';
 import { readPrincipal }  from './principal.mjs';
 import { describeColumn } from './table-display.mjs';
-import { editableColumns, policyRefusals, withDefaults } from './edit-policy.mjs';
+import { editableColumns, policyRefusals, withDefaults, withStamps, filledWrites } from './edit-policy.mjs';
 
 export const SOURCE_DEFAULT_LIMIT = 100;
 export const SOURCE_MAX_LIMIT     = 500;
@@ -246,7 +247,7 @@ export async function saveSourceRows(source, body, principal) {
   const refused  = policyRefusals(schema.table_name, writes, policy, schema.columns ?? []);
   if (refused.length) return notEditable(refused);
 
-  const filled = Array.isArray(writes.insert) ? { ...writes, insert: writes.insert.map(row => withDefaults(row, policy)) } : writes;
+  const filled = filledWrites(writes, policy, new Date().toISOString());
   const result = await saveRows({ tableName: schema.table_name, ...filled, changeLog: changeLogFor(principal, schema.domain) });
   return fromServSave(result, r => ({ updated: r.updated, inserted: r.inserted, deleted: r.deleted, ...(r.batchId ? { batchId: r.batchId } : {}) }));
 }
@@ -291,12 +292,16 @@ export async function saveSourceRecord(source, id, body, principal) {
   ];
   if (refused.length) return notEditable(refused);
 
-  // Defaults after the check: a defaulted column needs no opening (§6.4.1). A new document's
-  // root, and each child table's new rows, are given their table's.
-  const root = id === null ? { ...body?.root, changes: withDefaults(rootChanges, policies.get(schema.table_name) ?? null) } : body?.root;
+  // Defaults and stamps after the check: neither needs opening (§6.4.1, §6.4.2). A new document's
+  // root, and each child table's new rows, are given their table's defaults; every write the
+  // stamps of the columns it sets.
+  const at         = new Date().toISOString();
+  const rootPolicy = policies.get(schema.table_name) ?? null;
+  const rootFilled = id === null ? withStamps(withDefaults(rootChanges, rootPolicy), rootPolicy, at) : withStamps(rootChanges, rootPolicy, at);
+  const root = id !== null && !isRecord(body?.root?.changes) ? body?.root   // absent, or malformed for SERV to refuse
+    : { ...body?.root, changes: rootFilled };
   const childSaves = body?.children === undefined ? undefined : Object.fromEntries(Object.entries(childWrites).map(([table, writes]) =>
-    [table, byTable.has(table) && Array.isArray(writes?.insert)
-      ? { ...writes, insert: writes.insert.map(row => withDefaults(row, policies.get(table) ?? null)) } : writes]));
+    [table, byTable.has(table) ? filledWrites(writes, policies.get(table) ?? null, at) : writes]));
 
   const result = await saveEntity({
     entityName: entity.entity_name,

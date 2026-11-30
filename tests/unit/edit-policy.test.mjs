@@ -11,9 +11,11 @@
 
 import { describe, it } from 'node:test';
 import assert           from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   planEditPolicies, systemMaintained, defaultProblem, newRowGaps, withDefaults, parentKeysByTable, foreignKeyDefaults,
+  editableColumns, policyRefusals, stampsOf, withStamps, filledWrites,
 } from '../../src/proc/edit-policy.mjs';
 
 const col = (name, type = 'text', extra = {}) => ({ name, type, ...extra });
@@ -226,5 +228,60 @@ describe('withDefaults — a new row given what it does not send', () => {
   it('a policy without defaults leaves the row as it is', () => {
     assert.deepEqual(withDefaults({ title: 'a' }, { defaults: null }), { title: 'a' });
     assert.deepEqual(withDefaults({ title: 'a' }, null), { title: 'a' });
+  });
+});
+
+// A column's stamp (docs/arch-web-app.md §6.4.2), checked against PGD_Inventory as registered
+// (PGC_Schema, 2026-11-30): its quantity counts from quantity_as_of, which a decay measures from.
+describe('a column\'s stamp', () => {
+  const INVENTORY = JSON.parse(readFileSync(new URL('../fixtures/registry-pgd-inventory.json', import.meta.url), 'utf8'));
+  const entry = columns => ({ table_name: 'PGD_Inventory', columns, add_rows: true, delete_rows: true });
+  const plan  = columns => planEditPolicies([entry(columns)], [], [INVENTORY]);
+
+  it('a stamp opens its column, and is written as given', () => {
+    const p = plan({ name: true, quantity: { stamp: 'quantity_as_of' } });
+    assert.deepEqual(p.problems, []);
+    assert.deepEqual(p.inserts[0].columns, { name: true, quantity: { stamp: 'quantity_as_of' } });
+    assert.deepEqual([...editableColumns(p.inserts[0], INVENTORY.columns)].sort(), ['name', 'quantity']);
+    assert.deepEqual([...stampsOf(p.inserts[0])], [['quantity', 'quantity_as_of']]);
+  });
+
+  for (const [columns, problem] of [
+    [{ name: true, quantity: { stamp: 'counted_at' } },                    /stamp "counted_at" — no such column/],
+    [{ name: true, quantity: { stamp: 'purchase_date' } },                 /must be a timestamptz column, not date/],
+    [{ name: true, quantity: { stamp: 'updated_at' } },                    /the system maintains it/],
+    [{ name: true, quantity: { stamp: 'quantity' } },                      /cannot stamp itself/],
+    [{ name: true, quantity: { stamp: 'quantity_as_of' }, quantity_as_of: true }, /set by the server, so it is not opened too/],
+    [{ name: true, quantity: { stamp: 'quantity_as_of', when: 'always' } }, /a stamp entry holds only "stamp"/],
+    [{ name: true, quantity: 'yes' },                                      /must be opened with true, or \{ "stamp": "<column>" \}/],
+  ]) {
+    it(`refused: ${problem.source}`, () => {
+      const p = plan(columns);
+      assert.equal(p.inserts.length, 0);
+      assert.match(p.problems.join('\n'), problem);
+    });
+  }
+
+  it('withStamps and filledWrites: the save\'s time wherever the column is set; nowhere else', () => {
+    const policy = { columns: { name: true, quantity: { stamp: 'quantity_as_of' } }, defaults: { item_type: 'regular' } };
+    const at = '2026-11-30T15:40:00.000Z';
+    assert.deepEqual(withStamps({ quantity: 6 }, policy, at), { quantity: 6, quantity_as_of: at });
+    assert.deepEqual(withStamps({ name: 'Milk' }, policy, at), { name: 'Milk' });
+    assert.deepEqual(filledWrites({
+      update: [{ id: 1, version: 'v', changes: { quantity: 6 } }, { id: 2, version: 'v', changes: { name: 'Oat milk' } }],
+      insert: [{ name: 'Rice', quantity: 2 }, { name: 'Salt' }],
+      delete: [{ id: 3, version: 'v' }],
+    }, policy, at), {
+      update: [{ id: 1, version: 'v', changes: { quantity: 6, quantity_as_of: at } }, { id: 2, version: 'v', changes: { name: 'Oat milk' } }],
+      insert: [{ name: 'Rice', quantity: 2, item_type: 'regular', quantity_as_of: at }, { name: 'Salt', item_type: 'regular' }],
+      delete: [{ id: 3, version: 'v' }],
+    });
+    assert.deepEqual(filledWrites({ update: 'x' }, policy, at), { update: 'x' }, 'a malformed list is left for SERV to refuse');
+  });
+
+  it('the browser may not send a stamp: it is not open', () => {
+    const policy = { columns: { quantity: { stamp: 'quantity_as_of' } }, add_rows: true };
+    assert.deepEqual(policyRefusals('PGD_Inventory', { update: [{ id: 1, changes: { quantity: 1, quantity_as_of: '2020-01-01' } }] }, policy, INVENTORY.columns),
+      [{ name: 'PGD_Inventory.quantity_as_of', problem: 'column_not_editable' }]);
   });
 });

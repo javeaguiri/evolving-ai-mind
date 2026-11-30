@@ -377,6 +377,60 @@ describe('a column\'s display and a new row\'s defaults, through the routes (spe
   });
 });
 
+// A column's stamp through the routes (docs/arch-web-app.md §6.4.2): the save's time in the stamp
+// wherever a direct save sets the column — a grid's update and new row, a document's root and its
+// child rows — after the check, so the stamp needs no opening; the browser may not send it.
+describe('a column\'s stamp, through the routes', () => {
+  const AS_OF = col('counted_at', 'timestamptz');
+  beforeEach(() => {
+    SCHEMAS.PGD_Things.columns.push(AS_OF); SCHEMAS.PGD_Boxes.columns.push(AS_OF); SCHEMAS.PGD_BoxItems.columns.push(AS_OF);
+    policies.PGD_Things   = { ...policies.PGD_Things, columns: { name: true, size: { stamp: 'counted_at' } }, add_rows: true };
+    policies.PGD_Boxes    = { ...policies.PGD_Boxes, columns: { label: { stamp: 'counted_at' } } };
+    policies.PGD_BoxItems = { ...policies.PGD_BoxItems, columns: { thing_id: true, count: { stamp: 'counted_at' } } };
+  });
+  afterEach(() => { SCHEMAS.PGD_Things.columns.pop(); SCHEMAS.PGD_Boxes.columns.pop(); SCHEMAS.PGD_BoxItems.columns.pop(); });
+  const isTime = v => typeof v === 'string' && !Number.isNaN(Date.parse(v)) && Math.abs(Date.now() - Date.parse(v)) < 60_000;
+
+  it('a grid\'s save: an update and a new row setting the column are stamped; the rest are not', async () => {
+    const r = await call('POST', 'sources/PGD_Things/rows', {
+      update: [{ id: 1, version: V1, changes: { size: 6 } }, { id: 2, version: V1, changes: { name: 'b' } }],
+      insert: [{ name: 'c', size: 1 }],
+    });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('table/saveRows')[0].body;
+    assert.ok(isTime(sent.update[0].changes.counted_at));
+    assert.equal(sent.insert[0].counted_at, sent.update[0].changes.counted_at, 'one time for the save');
+    assert.equal('counted_at' in sent.update[1].changes, false);
+  });
+
+  it('the schema read: a stamped column is open, its stamp is not', async () => {
+    const t = json(await call('GET', 'sources/PGD_Things/schema')).table;
+    assert.deepEqual(t.columns.filter(c => c.editable).map(c => c.name), ['name', 'size']);
+  });
+
+  it('the browser may not send the stamp', async () => {
+    const r = await call('POST', 'sources/PGD_Things/rows', { update: [{ id: 1, version: V1, changes: { size: 6, counted_at: '2020-01-01T00:00:00Z' } }] });
+    assert.deepEqual([r.statusCode, json(r).fields], [403, [{ name: 'PGD_Things.counted_at', problem: 'column_not_editable' }]]);
+    assert.equal(servCalls('table/saveRows').length, 0);
+  });
+
+  it('a document\'s save: its root and its child rows are stamped where they set the column', async () => {
+    const r = await call('POST', 'sources/Box/records/7', { version: V1, root: { changes: { label: 'L' } },
+      children: { PGD_BoxItems: { update: [{ id: 3, version: V1, changes: { count: 5 } }], insert: [{ thing_id: 2, count: 1 }, { thing_id: 4 }] } } });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('entity/saveEntity')[0].body;
+    assert.ok(isTime(sent.root.changes.counted_at));
+    assert.ok(isTime(sent.children.PGD_BoxItems.update[0].changes.counted_at));
+    assert.ok(isTime(sent.children.PGD_BoxItems.insert[0].counted_at));
+    assert.equal('counted_at' in sent.children.PGD_BoxItems.insert[1], false);
+  });
+
+  it('a document\'s malformed root changes reach SERV as sent, for SERV to refuse', async () => {
+    await call('POST', 'sources/Box/records/7', { version: V1, root: { changes: 'label=L' } });
+    assert.deepEqual(servCalls('entity/saveEntity')[0].body.root, { changes: 'label=L' });
+  });
+});
+
 describe('the web keeps a conflict\'s rows', () => {
   it('WebError carries conflicts into its body', () => {
     const conflicts = [{ table: 'PGD_Things', id: 1, reason: 'deleted' }];

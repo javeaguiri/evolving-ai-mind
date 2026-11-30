@@ -4,10 +4,11 @@
 // src/proc/edit-policy.mjs
 //
 // The edit policy (docs/arch-home-brain.md §4.8): what the web may change directly, one
-// PGC_EditPolicy row per PGD_ table — the columns open to direct edits, add_rows, delete_rows, and
-// the defaults a row added directly is given (docs/arch-web-app.md §6.4.1). A table without a row,
-// or a column not named, is read-only. Columns the system maintains are never opened by any row.
-// Workflows never meet the policy: PROC checks it on the direct path.
+// PGC_EditPolicy row per PGD_ table — the columns open to direct edits, add_rows, delete_rows, the
+// defaults a row added directly is given (docs/arch-web-app.md §6.4.1), and a column's stamp — a
+// timestamp column set to the save's time whenever a direct save sets it (§6.4.2). A table without
+// a row, or a column not named, is read-only. Columns the system maintains are never opened by any
+// row. Workflows never meet the policy: PROC checks it on the direct path.
 
 import { stableStringify }              from './fingerprint.mjs';
 import { checkInValues, childTablesOf } from '../shared/schema-utils.mjs';
@@ -28,6 +29,63 @@ export function systemMaintained(schemaColumns) {
 }
 
 const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** A column's policy entry opens it: `true`, or `{ stamp }` (§6.4.2). */
+const opens = entry => entry === true || (isRecord(entry) && typeof entry.stamp === 'string');
+
+const TIMESTAMP_TYPE = /^timestamp(tz)?\b|^timestamp with(out)? time zone\b/;
+
+/**
+ * Each stamped column's stamp, by the column it follows: `{ quantity: { stamp: 'quantity_as_of' } }`
+ * → quantity → quantity_as_of.
+ * Pure — exported for test.
+ *
+ * @param {object|null} policy  The table's PGC_EditPolicy row
+ * @returns {Map<string, string>}
+ */
+export function stampsOf(policy) {
+  return new Map(Object.entries(isRecord(policy?.columns) ? policy.columns : {})
+    .filter(([, entry]) => isRecord(entry) && typeof entry.stamp === 'string')
+    .map(([col, entry]) => [col, entry.stamp]));
+}
+
+/**
+ * A row's changes, or a new row, given the save's time in each stamp a column it sets names.
+ * Pure — exported for test.
+ *
+ * @param {object}      row
+ * @param {object|null} policy
+ * @param {string}      at      The save's time, ISO 8601
+ * @returns {object}
+ */
+export function withStamps(row, policy, at) {
+  const stamps = stampsOf(policy);
+  const filled = { ...row };
+  for (const col of Object.keys(row)) if (stamps.has(col)) filled[stamps.get(col)] = at;
+  return filled;
+}
+
+/**
+ * One table's writes as saved: each update's changes and each new row given their stamps, each new
+ * row its defaults (withDefaults) — after the policy check, so neither needs opening. A write list
+ * that is not a list is passed on, for SERV to refuse.
+ * Pure — exported for test.
+ *
+ * @param {object}      writes  { update?, insert?, delete? }
+ * @param {object|null} policy
+ * @param {string}      at
+ * @returns {object}
+ */
+export function filledWrites(writes, policy, at) {
+  const filled = { ...writes };
+  if (Array.isArray(writes?.update)) {
+    filled.update = writes.update.map(u => (isRecord(u) && isRecord(u.changes) ? { ...u, changes: withStamps(u.changes, policy, at) } : u));
+  }
+  if (Array.isArray(writes?.insert)) {
+    filled.insert = writes.insert.map(r => (isRecord(r) ? withStamps(withDefaults(r, policy), policy, at) : r));
+  }
+  return filled;
+}
 
 const INTEGER_TYPE = /^(smallint|integer|int[248]?|bigint|serial|bigserial)\b/;
 const NUMBER_TYPE  = /^(numeric|decimal|real|double precision|float[48]?)\b/;
@@ -184,17 +242,29 @@ export function planEditPolicies(entries, liveRows, schemas, { parentKeys = new 
     if (!columns) { fail('not registered in PGC_Schema'); continue; }
     const names = new Set(columns.map(c => c.name));
     if (!names.has('updated_at')) { fail('has no updated_at column — a table without versions accepts no direct edits'); continue; }
-    if (!isRecord(entry.columns)) { fail('columns must be an object of { "<column>": true }'); continue; }
+    if (!isRecord(entry.columns)) { fail('columns must be an object of { "<column>": true | { "stamp": "<column>" } }'); continue; }
     for (const key of ['add_rows', 'delete_rows']) {
       if (entry[key] !== undefined && typeof entry[key] !== 'boolean') fail(`${key} must be true or false`);
     }
-    const system = systemMaintained(columns);
+    const system  = systemMaintained(columns);
+    const parents = parentKeys.get(table) ?? new Set();
     for (const [col, open] of Object.entries(entry.columns)) {
       if (!names.has(col))   fail(`column "${col}" not found in its schema`);
       else if (system.has(col)) fail(`column "${col}" is maintained by the system and is never editable directly`);
-      else if (open !== true) fail(`column "${col}" must be opened with true`);
+      else if (!opens(open)) fail(`column "${col}" must be opened with true, or { "stamp": "<column>" }`);
+      else if (isRecord(open)) {
+        const stamp  = open.stamp;
+        const target = columns.find(c => c.name === stamp);
+        const where  = `column "${col}"'s stamp "${stamp}"`;
+        if (Object.keys(open).some(k => k !== 'stamp')) fail(`column "${col}" — a stamp entry holds only "stamp"`);
+        else if (!target)                fail(`${where} — no such column`);
+        else if (stamp === col)          fail(`${where} — a column cannot stamp itself`);
+        else if (system.has(stamp))      fail(`${where} — the system maintains it`);
+        else if (parents.has(stamp))     fail(`${where} — a child row's parent key is set by the server`);
+        else if (opens(entry.columns[stamp])) fail(`${where} — a stamp is set by the server, so it is not opened too`);
+        else if (!TIMESTAMP_TYPE.test(String(target.type ?? '').toLowerCase())) fail(`${where} — must be a timestamptz column, not ${target.type}`);
+      }
     }
-    const parents = parentKeys.get(table) ?? new Set();
     if (entry.defaults !== undefined && entry.defaults !== null && !isRecord(entry.defaults)) {
       fail('defaults must be an object of { "<column>": <value> }');
     } else {
@@ -228,7 +298,7 @@ export function planEditPolicies(entries, liveRows, schemas, { parentKeys = new 
 }
 
 /**
- * The columns the web may edit directly on a table: those its policy row opens with `true`,
+ * The columns the web may edit directly on a table: those its policy row opens — `true`, or a stamp —
  * less any the system maintains and the parent key a child row is given by the server. None
  * without a row, or on a table without versions.
  * Pure — exported for test.
@@ -243,7 +313,7 @@ export function editableColumns(policy, schemaColumns, parentKey) {
   const names  = new Set(schemaColumns.map(c => c.name));
   const system = systemMaintained(schemaColumns);
   return new Set(Object.entries(policy.columns ?? {})
-    .filter(([col, open]) => open === true && names.has(col) && !system.has(col) && col !== parentKey)
+    .filter(([col, open]) => opens(open) && names.has(col) && !system.has(col) && col !== parentKey)
     .map(([col]) => col));
 }
 
