@@ -41,6 +41,33 @@ export function editorFor(column) {
   return null;
 }
 
+/**
+ * A long text — a `text` column without a fixed set of values — edited in a grid as one line that
+ * opens larger when focused (LongText.jsx, decision AF). A `varchar` stays a one-line box.
+ */
+export const isLongText = column => typeOf(column) === 'text' && editorFor(column)?.input_type === 'text';
+
+export const LONG_TEXT_WIDTH  = 352;   // 22rem: an open long text is at least this wide
+export const LONG_TEXT_HEIGHT = 220;   // room it needs below its top
+const MARGIN = 8;
+
+/**
+ * Where an open long text sits, in the viewport: over its cell, at least LONG_TEXT_WIDTH wide and
+ * kept on the screen; on a phone, the screen's width less its gutters. Pure.
+ *
+ * @param {{ top: number, left: number, width: number }} cell  The cell's bounding rectangle
+ * @param {{ width: number, height: number }} viewport
+ * @param {boolean} phone
+ * @returns {{ top: number, left: number, width: number }}
+ */
+export function longTextPlace(cell, viewport, phone) {
+  const top = Math.max(MARGIN, Math.min(cell.top, viewport.height - LONG_TEXT_HEIGHT - MARGIN));
+  if (phone) return { top, left: 16, width: Math.max(0, viewport.width - 32) };
+  const width = Math.min(Math.max(cell.width, LONG_TEXT_WIDTH), viewport.width - 2 * MARGIN);
+  const left  = Math.max(MARGIN, Math.min(cell.left, viewport.width - width - MARGIN));
+  return { top, left, width };
+}
+
 /** The policy opens it and the grid has an editor for it. */
 export const editsInGrid = column => column.editable === true && editorFor(column) !== null;
 

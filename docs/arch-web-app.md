@@ -618,7 +618,7 @@ follows for step types.
 | A `check` constraint of the form `col IN (…)` | Dropdown of those values |
 | An entry in `foreign_keys` | Dropdown showing the referenced table's label column (`pickLabelColumn`), saving the id; its rows read again at each Edit, and each time a document opens a record, so a row added since — in its own grid or anywhere — is offered |
 | `boolean` | Checkbox |
-| `varchar`, `text` | Text box; text area for `text` |
+| `varchar`, `text` | Text box; for `text`, a long text — in a grid one line that, focused, opens larger over the page anchored to its cell, at least 22rem wide (a phone's full width); Enter a new line, Escape or leaving it closes it (decision AF, `records/LongText.jsx`); in a document's root form a text area |
 | `id`, `created_at`, `updated_at`, `*_embedding`, the soft-delete column | Not shown |
 
 `nullable: false` makes a cell required. A foreign key declared `ON DELETE SET NULL` on a NOT NULL

@@ -1,0 +1,145 @@
+{
+ "source": "PGD_Cards",
+ "kind": "table",
+ "domain": "flashcards",
+ "table": {
+  "table": "PGD_Cards",
+  "versioned": true,
+  "columns": [
+   {
+    "name": "id",
+    "type": "serial",
+    "label": "Id",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "created_at",
+    "type": "timestamptz",
+    "label": "Created at",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamptz",
+    "label": "Updated at",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "deck_id",
+    "type": "integer",
+    "label": "Deck id",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": true,
+    "references": {
+     "table": "PGD_Decks",
+     "column": "id"
+    }
+   },
+   {
+    "name": "front",
+    "type": "text",
+    "label": "Front",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": true
+   },
+   {
+    "name": "back",
+    "type": "text",
+    "label": "Back",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": true
+   },
+   {
+    "name": "front_image_path",
+    "type": "text",
+    "label": "Front image path",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   },
+   {
+    "name": "back_image_path",
+    "type": "text",
+    "label": "Back image path",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   },
+   {
+    "name": "front_audio_path",
+    "type": "text",
+    "label": "Front audio path",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   },
+   {
+    "name": "back_audio_path",
+    "type": "text",
+    "label": "Back audio path",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   },
+   {
+    "name": "interval",
+    "type": "integer",
+    "label": "Interval",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "easiness_factor",
+    "type": "numeric(4,2)",
+    "label": "Easiness factor",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "next_review_date",
+    "type": "timestamptz",
+    "label": "Next review date",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   },
+   {
+    "name": "tags",
+    "type": "text",
+    "label": "Tags",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": true
+   },
+   {
+    "name": "category",
+    "type": "text",
+    "label": "Category",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": true
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "label": "Source",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": true
+   }
+  ],
+  "addRows": true,
+  "deleteRows": true
+ }
+}

@@ -30,7 +30,7 @@ another, a category added and then picked.
 
 | # | Item |
 |---|---|
-| **1** | ⬜ **Long text expanded in place** (AF) in the grid and a child grid of a document |
+| **1** | ✅ DONE **Long text expanded in place** (AF) in the grid and a child grid of a document |
 | **2** | ✅ DONE **The registry's column display** (AC): `PGC_Schema.display` — template, registry seed, `addColumn` (never bootstrap); `household/display.json` and its upsert script; `GET /sources/{source}/schema` returns each column's `label`, `format`, `hidden`; the grid, the document and the record drawer read it, a panel's own an override. Spec first |
 | **3** | ✅ DONE **Number formats** (with 2): `currency` (the row's `currency_column`, or a fixed code), `percent`, a number with fixed `decimals`, `date` — `arch-web-app.md` §6.3 settled at the spec |
 | **4** | ✅ DONE **An entity's grid edits its root table**: an entity's panel (Decks, Spending categories) offers Edit on its grid, saved as its root table's rows, where the policy opens it — needed to move decks and add categories in a grid |
@@ -45,7 +45,7 @@ another, a category added and then picked.
 
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
-| **AC1** | ⬜ | Javear edits a long text in a grid cell, on desktop and on his iPhone, and saves | 1 | Shown live |
+| **AC1** | 🟡 | Javear edits a long text in a grid cell, on desktop and on his iPhone, and saves | 1 | Shown live |
 | **AC2** | ✅ | `household/display.json` gives a column a label, a format and hides another; the grid, the document and the drawer all show it; a rerun of its script writes nothing | 2, 3 | Shown live, and tests |
 | **AC3** | ✅ | A currency, a percent and a fixed-decimal number each show as formatted, in the user's locale | 3 | Shown live, and tests |
 | **AC4** | ✅ | Javear moves a deck under another from the web; making a deck its own ancestor is refused on the server | 4, 5, 6 | Shown live; the refusal tested through the route |
@@ -112,3 +112,5 @@ AC6 shown live (Javear), after the fix deployed: expense 408 *Spanish Property T
 Phone items proposed (Javear: phone items before the rest of item 6). Items 7 and 9 withdrawn (Javear): the scrolling was learned, not broken — the page scrolls from its side, a grid from inside. Order: item 8, then item 1.
 
 Item 8 built: a `multi_select` field is a list of tick boxes (`gates/Input.jsx`, `.picks`), each label wrapping, the list scrolling only downwards past 16rem; the answer is unchanged. Tested by drawing `process_receipt`'s real alias gate (`PGC_UiMessage` 681, `tests/fixtures/gate-process-receipt-aliases.json`) through `Gate`. AC9 awaits Javear's check on desktop and iPhone, at the next receipt.
+
+Item 1 built (decision AF): a `text` column in an edit grid — a table's or a document's child grid — is one text area showing one line; focused, the same element opens over the page anchored to its cell (`records/LongText.jsx`, `longTextPlace` in `edits.mjs`), at least 22rem wide, a phone's full width; Enter a new line, Escape or leaving closes it. One element, so a phone's keyboard stays up; reached by the grid's keys, its text is not selected whole. Tested with the live Cards schema read and the Cards panel. AC1 awaits Javear on desktop and iPhone.

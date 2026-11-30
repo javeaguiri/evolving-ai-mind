@@ -13,7 +13,8 @@ import { readFileSync }         from 'node:fs';
 import * as esbuild             from 'esbuild';
 
 import { editorFor, editsInGrid, withSchema, canEdit, gridTable, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
-         dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions, readReferences } from '../../src/ui/web/app/records/edits.mjs';
+         dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions, readReferences,
+         isLongText, longTextPlace } from '../../src/ui/web/app/records/edits.mjs';
 import { rowsRequest, addPageTo, mergeColumns, shownReferences } from '../../src/ui/web/app/records/query.mjs';
 import { ApiError }    from '../../src/ui/web/app/api/client.mjs';
 
@@ -343,5 +344,50 @@ describe('a foreign key\'s choices, read again at each Edit', () => {
     const api = { get: async path => { asked.push(path); if (path.includes('PGD_B')) throw new Error('gone'); return NOW; } };
     await readReferences(api, ['PGD_A', 'PGD_A', 'PGD_B'], 'en', () => {}, e => refused.push(e.message));
     assert.deepEqual([asked, refused], [['sources/PGD_A/rows', 'sources/PGD_B/rows'], ['gone']]);
+  });
+});
+
+// Long text expanded in place (Sprint 20 item 1, decision AF), fed the live Cards schema read
+// (GET /sources/PGD_Cards/schema as PROC answered it once the policy opened cards, 2026-11-30) and the
+// household's Cards panel.
+describe('a long text in the grid', () => {
+  const CARDS  = readJson('household/pages.json').find(p => p.page_key === 'flashcards').panels.find(p => p.id === 'cards').config;
+  const READ   = readJson('tests/fixtures/source-schema-cards.json').table;
+  const shown  = withSchema(mergeColumns(CARDS, READ.columns, 'en'), READ).filter(c => c.shown);
+
+  it('isLongText: a text column the grid edits — not a key, not a varchar, not a fixed set of values', () => {
+    assert.deepEqual(shown.filter(isLongText).map(c => c.name), ['front', 'back', 'tags', 'category', 'source']);
+    assert.equal(isLongText({ type: 'varchar', editable: true }), false);
+    assert.equal(isLongText({ type: 'text', values: ['a', 'b'] }), false);
+  });
+
+  it('longTextPlace: over its cell, at least 22rem, kept on the screen; a phone\'s full width', () => {
+    const screen = { width: 1280, height: 800 };
+    assert.deepEqual(longTextPlace({ top: 300, left: 400, width: 120 }, screen, false), { top: 300, left: 400, width: 352 });
+    assert.deepEqual(longTextPlace({ top: 300, left: 1200, width: 120 }, screen, false), { top: 300, left: 920, width: 352 }, 'pulled back from the edge');
+    assert.deepEqual(longTextPlace({ top: 760, left: 40, width: 500 }, screen, false), { top: 572, left: 40, width: 500 }, 'lifted to leave it room');
+    assert.deepEqual(longTextPlace({ top: 300, left: 210, width: 120 }, { width: 390, height: 844 }, true), { top: 300, left: 16, width: 358 });
+  });
+
+  it('drawn: a long text is one text area, closed; a key a select; nothing else an input', async () => {
+    const card = { id: 14, deck_id: 2, front: 'La Verja', back: 'Iron gate,\nwrought-iron gate', tags: null, category: null, source: null, _version: V1 };
+    const out = await esbuild.build({
+      stdin: { contents: `export { renderToString } from 'react-dom/server'; export { EditGrid } from './records/EditGrid.jsx';
+                          export { initI18n } from './i18n.mjs'; export { createElement } from 'react';`, resolveDir: APP_DIR, loader: 'jsx' },
+      bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', write: false, logLevel: 'silent',
+      banner: { js: `import { createRequire } from 'module'; const require = createRequire(${JSON.stringify(APP_DIR)});` },
+      define: { 'process.env.NODE_ENV': '"production"' },
+    });
+    const ui = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].contents).toString('base64')}`);
+    await ui.initI18n('en');
+    const html = ui.renderToString(ui.createElement(ui.EditGrid, {
+      columns: shown, rows: [card], edits: noEdits(), problems: {}, options: { deck_id: [{ value: '2', label: 'Nov 19, 2024' }] },
+      allow: { addRows: true, deleteRows: true }, where: { locale: 'en', timeZone: 'Europe/Madrid' },
+      onCell() {}, onAddedCell() {}, onRemove() {}, onDropAdded() {},
+    }));
+    assert.match(html, /<div class="ltwrap"><textarea id="f-14-back" name="14-back" aria-label="#14 — Back" aria-expanded="false" data-cell="0:2" class="cell longtext" rows="1" spellCheck="true">Iron gate,\nwrought-iron gate<\/textarea><\/div>/);
+    assert.equal((html.match(/class="cell longtext"/g) ?? []).length, 5);
+    assert.match(html, /<select[^>]*name="14-deck_id"/);
+    assert.doesNotMatch(html, /<input/);
   });
 });
