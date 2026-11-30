@@ -793,6 +793,13 @@ column the grid shows or lets rows be added or removed, and the save is that tab
 offers Save and Discard only where the policy opens something in it: a column of its root, or a
 child table's column, new rows or removal.
 
+**A record never becomes its own ancestor.** In a table whose foreign key references the table
+itself (`PGD_Decks.parent_id`), both saves refuse a row whose new parent is the row or one of its
+descendants, as the table stands after the save's own writes — so two moves that close a cycle
+together are refused too: `422 ancestor_cycle`, naming each row, nothing written. A save changing
+that key takes a transaction lock on the table first, so two such saves run one after the other.
+The web names the rows and keeps the edits.
+
 #### 6.4.1 A new row's values (Sprint 20)
 
 `PGC_EditPolicy.defaults` — `{ "<column>": <value> }`, a literal per column — gives every row the

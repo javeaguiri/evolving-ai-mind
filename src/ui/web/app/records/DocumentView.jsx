@@ -23,7 +23,7 @@ import { formatValue }     from './format.mjs';
 import { EditGrid }        from './EditGrid.jsx';
 import { editorFor, editsInGrid, cellText, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, referenceOptions } from './edits.mjs';
 import { documentColumns, documentEditable, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
-         problemCount, documentWrites, afterDocumentConflict, documentMoved } from './document.mjs';
+         problemCount, documentWrites, afterDocumentConflict, documentMoved, documentCycleNames } from './document.mjs';
 
 /**
  * The rows each foreign key may name, read once per referenced table, as options by table name.
@@ -162,7 +162,8 @@ export function DocumentView({ api, source, schema, where, onSignInRequired, onN
             setEdits(current => afterDocumentConflict(current, before, after, conflicts, schema));
             setDoc({ status: 'ready', body: after });
           }, () => onNotice({ kind: 'failed' }));
-        } else if (e.code === 'not_editable') onNotice({ kind: 'refused', fields: e.fields ?? [] });
+        } else if (e.code === 'ancestor_cycle') onNotice({ kind: 'cycle', names: documentCycleNames(e.cycles ?? [], before, schema, byTable) });
+        else if (e.code === 'not_editable') onNotice({ kind: 'refused', fields: e.fields ?? [] });
         else if (e.code === 'invalid_writes') onNotice({ kind: 'invalid', message: e.message });
         else if (e.code === 'record_not_found') onNotice({ kind: 'gone' });
         else onNotice({ kind: 'failed' });

@@ -205,6 +205,13 @@ describe('POST /proc/sources/{table}/rows — a grid\'s save', () => {
     assert.deepEqual([r.statusCode, json(r).error, json(r).conflicts], [409, 'version_conflict', conflicts]);
   });
 
+  it('a row made its own ancestor: SERV\'s cycles passed on as ancestor_cycle', async () => {
+    const cycles = [{ table: 'PGD_Things', id: 1, column: 'parent_id' }];
+    answers['table/saveRows'] = { status: 422, body: { error: 'ancestor_cycle', cycles } };
+    const r = await call('POST', 'sources/PGD_Things/rows', GRID);
+    assert.deepEqual([r.statusCode, json(r).success, json(r).error, json(r).cycles], [422, false, 'ancestor_cycle', cycles]);
+  });
+
   it('SERV\'s refusal of the request\'s shape is invalid_writes, its message passed on', async () => {
     answers['table/saveRows'] = { status: 400, body: { error: 'update[0].version must be the version the row was read at' } };
     const r = await call('POST', 'sources/PGD_Things/rows', GRID);
@@ -286,6 +293,9 @@ describe('the document routes', () => {
     answers['entity/saveEntity'] = { status: 409, body: { error: 'version_conflict', conflicts: [{ table: 'PGD_Boxes', id: 7, reason: 'changed' }] } };
     const doc = { version: V1, root: { changes: { label: 'L' } } };
     assert.equal((await call('POST', 'sources/Box/records/7', doc)).statusCode, 409);
+    answers['entity/saveEntity'] = { status: 422, body: { error: 'ancestor_cycle', cycles: [{ table: 'PGD_Boxes', id: 7, column: 'parent_id' }] } };
+    const cycle = await call('POST', 'sources/Box/records/7', doc);
+    assert.deepEqual([cycle.statusCode, json(cycle).cycles], [422, [{ table: 'PGD_Boxes', id: 7, column: 'parent_id' }]]);
     answers['entity/saveEntity'] = { status: 404, body: { error: 'Not rows of Box 7: PGD_BoxItems 4' } };
     const r = await call('POST', 'sources/Box/records/7', doc);
     assert.deepEqual([r.statusCode, json(r).error], [404, 'record_not_found']);
@@ -372,5 +382,10 @@ describe('the web keeps a conflict\'s rows', () => {
     const conflicts = [{ table: 'PGD_Things', id: 1, reason: 'deleted' }];
     assert.deepEqual(new WebError(409, 'version_conflict', undefined, undefined, conflicts).toBody(),
       { error: { code: 'version_conflict', message: 'Someone changed this since you opened it — read it again.', conflicts } });
+  });
+  it('WebError carries cycles into its body', () => {
+    const cycles = [{ table: 'PGD_Decks', id: 1, column: 'parent_id' }];
+    assert.deepEqual(new WebError(422, 'ancestor_cycle', undefined, undefined, undefined, cycles).toBody(),
+      { error: { code: 'ancestor_cycle', message: 'A record can’t be placed under itself or one of its own.', cycles } });
   });
 });

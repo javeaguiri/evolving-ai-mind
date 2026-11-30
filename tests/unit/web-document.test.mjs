@@ -15,7 +15,7 @@ import * as esbuild             from 'esbuild';
 
 import { tableLabel } from '../../src/shared/schema-utils.mjs';
 import { documentColumns, documentEditable, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
-         problemCount, documentWrites, afterDocumentConflict, documentMoved } from '../../src/ui/web/app/records/document.mjs';
+         problemCount, documentWrites, afterDocumentConflict, documentMoved, documentCycleNames } from '../../src/ui/web/app/records/document.mjs';
 import { setCell, addRow, setAddedCell, toggleRemoved } from '../../src/ui/web/app/records/edits.mjs';
 
 const APP_DIR = new URL('../../src/ui/web/app/', import.meta.url).pathname;
@@ -69,6 +69,11 @@ describe('the document\'s shape', () => {
     assert.equal(documentEditable(SCHEMA), true, 'a root column');
     const parentOnly = { ...decks, children: decks.children.map(c => ({ ...c, columns: c.columns.map(k => (k.name === c.parentKey ? { ...k, editable: true } : k)) })) };
     assert.equal(documentEditable(parentOnly), false, 'a child\'s parent key is the server\'s, never the document\'s');
+  });
+  it('documentCycleNames: the root by the document\'s name, a child row by its label', () => {
+    assert.deepEqual(documentCycleNames([{ table: 'PGD_Boxes', id: 7, column: 'parent_id' }], DOC, SCHEMA), ['Winter']);
+    // A note's label column, by the rule every view names a row with (pickLabelColumn), is its position.
+    assert.deepEqual(documentCycleNames([{ table: 'PGD_BoxNotes', id: 31, column: 'above_id' }], DOC, SCHEMA), ['1']);
   });
   it('tableLabel: a table\'s name as a heading', () => {
     assert.deepEqual(['PGD_BoxItems', 'PGD_RecipeSteps', 'PGD_Inventory'].map(tableLabel), ['Box items', 'Recipe steps', 'Inventory']);

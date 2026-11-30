@@ -35,6 +35,7 @@ import { normalizeOrderBy, buildOrderClause, resolveReadLimit, resolveReadOffset
 import {
   resolveEmbedding, getEmbedColumns, checkRowWriteLists, checkChangeLog, writeCount, writtenRows,
   checkWriteColumns, refusedKind, findVersionConflicts, lockRows, writeRows, writeChangeLog, versionConflict,
+  selfKeyMoves, lockHierarchy, findAncestorCycles, ancestorCycle,
 } from './row-writes.mjs';
 
 // ---------------------------------------------------------------------------
@@ -923,7 +924,7 @@ async function saveRows(req) {
 
     // --- Gate: registered, and each kind of write the request carries allowed ---
     const gate = await pgcClient.query(
-      `SELECT tm.allow_insert, tm.allow_update, tm.allow_delete, s.target, s.columns
+      `SELECT tm.allow_insert, tm.allow_update, tm.allow_delete, s.target, s.columns, s.foreign_keys
          FROM "PGC_TableMap" tm
          JOIN "PGC_Schema"   s  ON s.id = tm.schema_id
         WHERE tm.table_name = $1`,
@@ -932,7 +933,7 @@ async function saveRows(req) {
     if (gate.rows.length === 0) {
       return err(404, `Table "${tableName}" not registered in PGC_TableMap`, req.correlationId);
     }
-    const { target, columns: schemaColumns } = gate.rows[0];
+    const { target, columns: schemaColumns, foreign_keys: foreignKeys } = gate.rows[0];
     const refused = refusedKind(req.body, gate.rows[0]);
     if (refused) return err(403, `${refused} not permitted on "${tableName}"`, req.correlationId);
 
@@ -945,6 +946,10 @@ async function saveRows(req) {
 
     try {
       await dbClient.query('BEGIN');
+
+      // --- A save moving rows under new parents in their own table goes one at a time ---
+      const moves = selfKeyMoves(tableName, foreignKeys, req.body);
+      if (moves.length > 0) await lockHierarchy(dbClient, tableName);
 
       // --- Lock the rows to change or remove, and compare their versions ---
       const claimed   = [...update, ...remove];
@@ -959,6 +964,15 @@ async function saveRows(req) {
       const written = await writeRows(dbClient, {
         tableName, schemaColumns, writes: req.body, current, correlationId: req.correlationId,
       });
+
+      // --- No row its own ancestor, as the table stands after the writes ---
+      const cycles = await findAncestorCycles(dbClient, tableName, moves);
+      if (cycles.length > 0) {
+        await dbClient.query('ROLLBACK');
+        console.info(`table saveRows: ancestor cycle on ${tableName}`, { cycles });
+        return ancestorCycle(cycles, req.correlationId);
+      }
+
       const batchId = await writeChangeLog(dbClient, changeLog, written.log);
 
       await dbClient.query('COMMIT');

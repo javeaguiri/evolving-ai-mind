@@ -247,6 +247,16 @@ export function movedRows(conflicts, rows, columns, options = {}) {
 }
 
 /**
+ * The rows a save would have made their own ancestors (ancestor_cycle's `cycles`), named as
+ * movedRows names them.
+ *
+ * @returns {string[]}
+ */
+export function cycleNames(cycles, rows, columns, options = {}) {
+  return movedRows(cycles.map(c => ({ id: c.id, reason: 'changed' })), rows, columns, options).map(r => r.name);
+}
+
+/**
  * A referenced table's rows as a select's options: valued by id, labelled by the table's label
  * column (pickLabelColumn, the rule the list view uses), in label order.
  *

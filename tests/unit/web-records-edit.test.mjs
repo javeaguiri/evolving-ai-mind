@@ -13,7 +13,7 @@ import { readFileSync }         from 'node:fs';
 import * as esbuild             from 'esbuild';
 
 import { editorFor, editsInGrid, withSchema, canEdit, gridTable, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
-         dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, referenceOptions } from '../../src/ui/web/app/records/edits.mjs';
+         dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions } from '../../src/ui/web/app/records/edits.mjs';
 import { rowsRequest, addPageTo, mergeColumns } from '../../src/ui/web/app/records/query.mjs';
 import { ApiError }    from '../../src/ui/web/app/api/client.mjs';
 
@@ -219,6 +219,11 @@ describe('what a save asks, and what it leaves', () => {
   it('ApiError keeps a conflict\'s rows', () => {
     assert.deepEqual(new ApiError(409, 'version_conflict', 'm', undefined, [{ id: 1 }]).conflicts, [{ id: 1 }]);
   });
+  it('ApiError keeps a cycle\'s rows; cycleNames names them by label', () => {
+    const cycles = [{ table: 'PGD_X', id: 1, column: 'parent_id' }, { table: 'PGD_X', id: 99, column: 'parent_id' }];
+    assert.deepEqual(new ApiError(422, 'ancestor_cycle', 'm', undefined, undefined, cycles).cycles, cycles);
+    assert.deepEqual(cycleNames(cycles, ROWS, COLUMNS), ['Shop A', '#99']);
+  });
 });
 
 describe('drawn', () => {
@@ -288,6 +293,7 @@ describe('drawn', () => {
   });
 
   for (const [notice, pattern] of [
+    [{ kind: 'cycle', names: ['Verbs'] }, /role="alert">Not saved — Verbs can’t be placed under itself or one of its own\. Your changes are kept/],
     [{ kind: 'saved' }, /role="status">Saved\./],
     [{ kind: 'moved', rows: [{ name: 'Shop A', reason: 'changed' }, { name: '#9', reason: 'deleted' }] }, /role="alert">Not saved — changed by someone else since you opened it: Shop A was changed; #9 was deleted\./],
     [{ kind: 'refused', fields: [{ name: 'PGD_X.title', problem: 'column_not_editable' }, { name: 'PGD_X', problem: 'add_rows' }] }, /PGD_X\.title can’t be edited; rows can’t be added to PGD_X/],

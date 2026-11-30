@@ -32,6 +32,7 @@ import { childTablesOf } from '../shared/schema-utils.mjs';
 import {
   isRecord, isVersion, checkRowWriteLists, checkChangeLog, writeCount, writtenRows, checkWriteColumns,
   refusedKind, findVersionConflicts, lockRows, writeRows, writeChangeLog, versionConflict,
+  selfKeyMoves, lockHierarchy, findAncestorCycles, ancestorCycle,
 } from './row-writes.mjs';
 
 // System columns never written by callers
@@ -90,7 +91,7 @@ export async function handle(req) {
  */
 async function loadEntity(pgcClient, entityName, correlationId) {
   const result = await pgcClient.query(
-    `SELECT e.*, s.columns AS schema_columns, s.target,
+    `SELECT e.*, s.columns AS schema_columns, s.foreign_keys AS schema_foreign_keys, s.target,
             tm.allow_delete, tm.allow_insert, tm.allow_update
        FROM "PGC_EntitySchema" e
        JOIN "PGC_Schema"  s  ON s.table_name = e.root_table
@@ -745,6 +746,13 @@ async function saveEntity(req) {
     try {
       await pgdClient.query('BEGIN');
 
+      // --- A save moving rows under new parents in their own table goes one at a time ---
+      const moves = new Map([
+        [rootTable, isNew ? [] : selfKeyMoves(rootTable, entity.schema_foreign_keys, { update: [{ id, changes: rootChanges }] })],
+        ...Object.entries(childWrites).map(([table, writes]) => [table, selfKeyMoves(table, byTable.get(table).gate.foreign_keys, writes)]),
+      ].filter(([, m]) => m.length > 0));
+      for (const table of [...moves.keys()].sort()) await lockHierarchy(pgdClient, table);
+
       // --- Lock the root and every child row to change or remove; compare versions ---
       let   rootId      = id;
       const rootCurrent = isNew ? new Map() : await lockRows(pgdClient, rootTable, [id]);
@@ -796,6 +804,15 @@ async function saveEntity(req) {
           setOnInsert: { [parentKey]: rootId }, correlationId: req.correlationId,
         });
         log.push(...written.log);
+      }
+
+      // --- No row its own ancestor, as each table stands after the writes ---
+      const cycles = [];
+      for (const [table, tableMoves] of moves) cycles.push(...await findAncestorCycles(pgdClient, table, tableMoves));
+      if (cycles.length > 0) {
+        await pgdClient.query('ROLLBACK');
+        console.info(`entity saveEntity: ancestor cycle on ${entityName} ${rootId}`, { cycles });
+        return ancestorCycle(cycles, req.correlationId);
       }
 
       const batchId = await writeChangeLog(pgdClient, changeLog, log);

@@ -210,14 +210,15 @@ export async function readSourceSchema(source) {
 }
 
 /**
- * A SERV save's answer as PROC's: the result on 200; the rows that moved on 409; SERV's
- * refusal of the request's shape or a column as invalid_writes; PGC_TableMap's refusal as
- * not_editable; a missing record as record_not_found.
+ * A SERV save's answer as PROC's: the result on 200; the rows that moved on 409; the rows that
+ * would become their own ancestors on 422; SERV's refusal of the request's shape or a column as
+ * invalid_writes; PGC_TableMap's refusal as not_editable; a missing record as record_not_found.
  */
 function fromServSave(result, pick) {
   const { statusCode, error } = result;
   if (statusCode === 200) return { status: 200, body: pick(result) };
   if (statusCode === 409) return { status: 409, body: { error: 'version_conflict', conflicts: result.conflicts ?? [] } };
+  if (statusCode === 422) return { status: 422, body: { error: 'ancestor_cycle', cycles: result.cycles ?? [] } };
   if (statusCode === 400) return { status: 400, body: { error: 'invalid_writes', message: error } };
   if (statusCode === 403) return { status: 403, body: { error: 'not_editable', message: error } };
   if (statusCode === 404) return { status: 404, body: { error: 'record_not_found', message: error } };

@@ -34,7 +34,7 @@ import { Drawer }              from '../shell/Drawer.jsx';
 import { formatValue, isNumericColumn } from '../records/format.mjs';
 import { rowsRequest, addPageTo, mergeColumns, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
 import { withSchema, canEdit, gridTable, noEdits, hasEdits, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, editProblems,
-         writesOf, applySaved, afterConflict, movedRows, referenceOptions } from '../records/edits.mjs';
+         writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions } from '../records/edits.mjs';
 import { EditGrid }            from '../records/EditGrid.jsx';
 import { DocumentView }        from '../records/DocumentView.jsx';
 import { ColumnMenu, FilterChips } from '../records/SortFilter.jsx';
@@ -338,7 +338,8 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
           setNotice({ kind: 'moved', rows: movedRows(conflicts, rows, columns, options) });
           setEdits(current => afterConflict(current, conflicts));
           state.reload();
-        } else if (e.code === 'not_editable') setNotice({ kind: 'refused', fields: e.fields ?? [] });
+        } else if (e.code === 'ancestor_cycle') setNotice({ kind: 'cycle', names: cycleNames(e.cycles ?? [], rows, columns, options) });
+        else if (e.code === 'not_editable') setNotice({ kind: 'refused', fields: e.fields ?? [] });
         else if (e.code === 'invalid_writes') setNotice({ kind: 'invalid', message: e.message });
         else setNotice({ kind: 'failed' });
       },
@@ -451,8 +452,9 @@ function refusedPart(t, { name, problem }) {
 
 /**
  * What became of a save: saved; refused, naming each part the policy does not open; refused by
- * the server for another reason; or rows that moved since they were read, named, their edits
- * dropped and the rows read again.
+ * the server for another reason; rows that moved since they were read, named, their edits
+ * dropped and the rows read again; or rows the save would have made their own ancestors, named,
+ * the edits kept.
  */
 export function EditNotice({ notice, onClose }) {
   const { t } = useTranslation();
@@ -463,7 +465,8 @@ export function EditNotice({ notice, onClose }) {
       ? t('records.movedDeleted', { name: r.name }) : t('records.movedChanged', { name: r.name }))).join('; ') });
   } else if (notice.kind === 'refused') {
     text = t('records.refused', { parts: notice.fields.map(f => refusedPart(t, f)).join('; ') });
-  } else if (notice.kind === 'invalid') text = t('records.invalid', { message: notice.message });
+  } else if (notice.kind === 'cycle') text = t('records.cycle', { rows: notice.names.join(', ') });
+  else if (notice.kind === 'invalid') text = t('records.invalid', { message: notice.message });
   else if (notice.kind === 'gone') text = t('records.recordGone');
   else text = t('records.saveFailed');
   return (

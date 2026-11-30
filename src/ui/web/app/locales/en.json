@@ -58,6 +58,7 @@
     "moved": "Not saved — changed by someone else since you opened it: {rows}. Your changes to those rows were dropped; the rest are kept. Save again.",
     "movedChanged": "{name} was changed",
     "movedDeleted": "{name} was deleted",
+    "cycle": "Not saved — {rows} can’t be placed under itself or one of its own. Your changes are kept: choose another and save again.",
     "noMatch": "Nothing matches these filters",
     "filters": "Filters",
     "clearFilters": "Clear filters",

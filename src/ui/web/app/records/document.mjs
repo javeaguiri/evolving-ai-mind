@@ -11,7 +11,7 @@
 // child's parent, is the source's schema (GET /sources/{entity}/schema).
 
 import { pickLabelColumn, tableLabel } from '../../../../shared/schema-utils.mjs';
-import { editsInGrid, noEdits, hasEdits, editProblems, writesOf, afterConflict, movedRows } from './edits.mjs';
+import { editsInGrid, noEdits, hasEdits, editProblems, writesOf, afterConflict, movedRows, cycleNames } from './edits.mjs';
 
 const SYSTEM = new Set(['id', 'created_at', 'updated_at']);
 
@@ -124,4 +124,24 @@ export function documentMoved(before, after, conflicts, schema, byTable = {}) {
   });
   const root = movedFields(before.entity, after.entity, rootColumns).length ? [{ name, reason: 'changed' }] : [];
   return root.length || rows.length ? [...root, ...rows] : [{ name, reason: 'changed' }];
+}
+
+/**
+ * The rows a document's save would have made their own ancestors (ancestor_cycle's `cycles`):
+ * the root by the document's name, a child row by its label.
+ *
+ * @param {Record<string, {value: string, label: string}[]>} [byTable]  A referenced table's rows as options
+ * @returns {string[]}
+ */
+export function documentCycleNames(cycles, doc, schema, byTable = {}) {
+  const rootColumns = documentColumns(schema.table);
+  const label       = pickLabelColumn(rootColumns);
+  const root        = cycles.some(c => c.table === schema.table.table && c.id === doc.entity.id)
+    ? [String((label && doc.entity[label]) || `#${doc.entity.id}`)] : [];
+  const rows = (schema.children ?? []).flatMap(child => {
+    const columns = documentColumns(child);
+    const options = Object.fromEntries(columns.filter(c => c.references).map(c => [c.name, byTable[c.references.table] ?? []]));
+    return cycleNames(cycles.filter(c => c.table === child.table), doc.children?.[child.table] ?? [], columns, options);
+  });
+  return [...root, ...rows];
 }
