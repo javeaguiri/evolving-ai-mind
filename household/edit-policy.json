@@ -149,5 +149,13 @@
     },
     "add_rows": true,
     "delete_rows": true
+  },
+  {
+    "table_name": "PGD_Ingredients",
+    "columns": {
+      "name": true
+    },
+    "add_rows": true,
+    "delete_rows": false
   }
 ]
