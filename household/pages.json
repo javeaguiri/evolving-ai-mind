@@ -48,5 +48,23 @@
         "config": { "source": "PGD_Inventory", "order_by": "name ASC",
                     "columns": ["name", "quantity", "unit", { "name": "target_quantity", "label": "Target" }, "item_type"] } }
     ]
+  },
+  {
+    "page_key": "flashcards",
+    "title": "Flashcards",
+    "position": 30,
+    "panels": [
+      { "id": "flashcard-flows", "kind": "workflow", "width": "full", "title": "Flashcard workflows",
+        "config": { "domain": "flashcards" } },
+      { "id": "decks",           "kind": "records",  "width": "full", "title": "Decks",
+        "config": { "entity": "Flashcard", "order_by": "title ASC",
+                    "columns": ["title", { "name": "parent_id", "label": "Parent deck" }, "description",
+                                { "name": "card_count", "label": "Cards" }, { "name": "due_count", "label": "Due" }],
+                    "title_column": "title" } },
+      { "id": "cards",           "kind": "records",  "width": "full", "title": "Cards",
+        "config": { "source": "PGD_Cards", "order_by": "deck_id ASC, id ASC",
+                    "columns": [{ "name": "deck_id", "label": "Deck" }, "front", "back", "tags", "category", "source"],
+                    "title_column": "front" } }
+    ]
   }
 ]

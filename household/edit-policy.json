@@ -54,5 +54,28 @@
     },
     "add_rows": true,
     "delete_rows": true
+  },
+  {
+    "table_name": "PGD_Decks",
+    "columns": {
+      "title": true,
+      "description": true,
+      "parent_id": true
+    },
+    "add_rows": true,
+    "delete_rows": true
+  },
+  {
+    "table_name": "PGD_Cards",
+    "columns": {
+      "deck_id": true,
+      "front": true,
+      "back": true,
+      "tags": true,
+      "category": true,
+      "source": true
+    },
+    "add_rows": true,
+    "delete_rows": true
   }
 ]
