@@ -1,7 +1,8 @@
 # Sprint 20 — Website usability
 
-**Status: ACTIVE — started 2026-11-22.** Scope and ACs agreed with Javear at "start sprint", from his
-usability list after Sprint 19. The prior sprint's retro is `docs/sprints/sprint-19.md`.
+**Status: CLOSED — 2026-11-22 to 2026-11-30, four sessions.** Scope and ACs agreed with Javear at
+"start sprint", from his usability list after Sprint 19. The prior sprint's retro is
+`docs/sprints/sprint-19.md`.
 
 **Branch:** `sprint/20-web-usability`
 
@@ -52,8 +53,8 @@ another, a category added and then picked.
 | **AC5** | ✅ | Javear edits cards' front and back, adds a card and moves one to another deck; no schedule column is offered | 6 | Shown live |
 | **AC6** | ✅ | Javear adds a spending category in its grid, then picks it in an expense's Category drop-down | 4, 6 | Shown live |
 | **AC7** | ~~withdrawn~~ | ~~On his iPhone, scrolling a grid never fights the page~~ — with item 7 | ~~7~~ | ~~Shown live~~ |
-| **AC8** | 🟡 | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every refusal is tested through its route; every view test is fed a read shaped by a real panel config | all | Review as each lands, and tests |
-| **AC9** | 🟡 | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | 8 | Shown live, and tests |
+| **AC8** | ✅ | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every refusal is tested through its route; every view test is fed a read shaped by a real panel config | all | Review as each lands, and tests |
+| **AC9** | 🟡 built, live check pending | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | 8 | Shown live, and tests |
 | **AC10** | ~~withdrawn~~ | ~~On the Inventory domain page Javear reaches and starts every inventory workflow, on desktop and on his iPhone~~ — with item 9 | ~~9, 7~~ | ~~Shown live~~ |
 | **AC11** | ✅ | Javear sorts the expenses grid by amount and filters it to one category and a date range; the rows shown are every matching row, across pages | 10 | Shown live, and tests |
 
@@ -124,3 +125,81 @@ The stamp shown live (Javear): popcorn (#13) quantity 0 → 1 in the Items grid,
 Ingredients (Javear): `PGD_Ingredients.name` open, add — no delete (recipe lines cascade on it), no household page (a grid on Domains › Recipes). Written, rerun "no changes", live schema confirms. Item 6 done: flashcards, spending categories, budgets, recurring expenses, inventory with its aliases and categories, ingredients.
 
 AC1 confirmed on the PC (Javear), with the iPhone edit (`PGC_ChangeLog` 38) before it; the log holds no text change from the PC — its only save since, 42–48, set seven inventory items untracked — so the desktop check rests on Javear's word.
+
+## Outcome — closed 2026-11-30
+
+**The web is comfortable for everyday editing.** Javear edits his flashcards, money tables and
+inventory from the browser, on his PC and his iPhone. A long text opens larger where he taps it. Each
+column shows the label and format the household set once for every view. A grid sorts and filters on
+the server across every page. A deck moves under another, and a deck made its own ancestor is refused.
+A category added in its own grid is offered at once in an expense's drop-down. An inventory quantity
+corrected on the web keeps the stock decay counting from the correction.
+
+**ACs:** AC1–AC6, AC8, AC11 met, every live one shown by Javear and read back from `PGC_ChangeLog`
+(AC1's desktop half on his word). **AC9 is built and tested against a real alias gate, its live check
+waiting for the next receipt.** AC7 and AC10 withdrawn with items 7 and 9: no defect, the scrolling
+learned rather than broken.
+
+**Built:** `PGC_Schema.display` and `PGC_EditPolicy.defaults` (`addColumn`), `household/display.json`
+and its upsert script, `describeColumn` behind both source reads, and the formats (currency with its
+row's currency column, percent, number, date). Sort and filter from a grid's column menus, on the
+server (`ilike`, `NULLS FIRST/LAST`, a column's check `values`). An entity's grid edits its root
+table. SERV refuses a row made its own ancestor in a self-referencing table (`422 ancestor_cycle`, a
+table lock and a walk after the writes). A foreign key's choices are read again at each Edit and each
+document opened. A pick-several field is a list of tick boxes. A long text is one line that opens over
+its cell (`LongText.jsx`). The edit policy's **stamp**: a column opened as
+`{ "stamp": "<timestamptz column>" }` has that column set to the save's time by PROC (§6.4.2). Save
+and Discard drawn only where a document opens something. The household's policy now opens decks,
+cards, spending categories, budgets, recurring expenses, inventory items with their aliases and
+categories, and ingredients; Flashcards page v1, Money v9, Inventory v4. Spec 3.14.2 → 3.18.0. Unit
+tests 2178 → 2350.
+
+**Stays out:** the registry's `Spendingcategorie` entity (Slack's generic CRUD takes a domain's first
+entity row as its record type; changing it is a deliberate artifact change, not this sprint's);
+`create_domain`'s reference-table-as-entity (Novia takes over domain creation); budgets added on the
+web (their year/month/category key has no unique constraint behind it).
+
+## Retro
+
+**What went right.**
+
+*Every live check was read back from the change log, not taken from the screen.* Twice that caught
+what the screen did not say: the "moved card" that was a deck moving twice inside one document save,
+and an IBI expense picked but never saved. The second exposed a real defect (below).
+
+*Decisions came with their cost, and the costs moved them.* Items 7 and 9 were dropped rather than
+built once the change was shown to cost the phone grid its sticky headings and Javear found nothing
+broken. Quantity was opened only after reading `review_inventory`'s decay, which showed a web edit
+would have silently corrupted the next decay; the stamp exists because that was checked first.
+
+*Last sprint's lesson on tests held.* View tests were fed live reads — the Money panel's config, the
+Flashcard, Expenses, Cards and Inventory schema reads, the spending categories rows, `process_receipt`'s
+real alias gate. Every refusal (`ancestor_cycle`, the stamp sent by the browser) was tested through
+its route.
+
+*The page contract's validator was right.* A Decks panel written with `source` for an entity was
+refused by `upsert-page.mjs --check`, and the fix was the config, not the check.
+
+**What went wrong, and what it says.**
+
+*A decision promised behaviour across two panels that nothing checked.* Decision AD said a reference
+row added in its own grid "is then offered" in another panel's drop-down; each panel read its
+foreign keys' rows once, when it loaded, so AC6's first try failed. Sprint 19's lesson was to test
+"the order of events a person can cause" — applied within a panel, not across two.
+**When a decision promises an effect in another panel, the test is the sequence across both: add here,
+then choose there.**
+
+*A registry change was recommended before its readers were listed.* Removing the `Spendingcategorie`
+entity was recommended, then withdrawn once `classify-intent.mjs` was found taking a domain's first
+entity row as Slack's record type. **Before recommending a change to a registry row, list everything
+that reads it, in code and in live data.**
+
+*A scope item named a mechanism instead of the symptom.* Item 9 stated that a workflow panel's buttons
+shared a capped `.pbody`; the code had no such box, and the symptom was a scrolling habit.
+**A scope item records what the person saw; the mechanism is confirmed in the code before it is written
+down.**
+
+*A fixture captured before the state it models went stale.* The Cards schema was captured before the
+policy opened any card column, and the first long-text test drew no editors. **Capture a live read for
+a test after the state it is meant to show exists.**
+
