@@ -10,10 +10,11 @@
 
 import { describe, it, before } from 'node:test';
 import assert                   from 'node:assert/strict';
+import { readFileSync }         from 'node:fs';
 import * as esbuild             from 'esbuild';
 
 import { tableLabel } from '../../src/shared/schema-utils.mjs';
-import { documentColumns, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
+import { documentColumns, documentEditable, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
          problemCount, documentWrites, afterDocumentConflict, documentMoved } from '../../src/ui/web/app/records/document.mjs';
 import { setCell, addRow, setAddedCell, toggleRemoved } from '../../src/ui/web/app/records/edits.mjs';
 
@@ -54,6 +55,20 @@ describe('the document\'s shape', () => {
   it('documentColumns: not the system\'s columns, nor a child\'s parent key', () => {
     assert.deepEqual(documentColumns(SCHEMA.table).map(c => c.name), ['label', 'notes', 'size', 'shelf_id', 'origin']);
     assert.deepEqual(documentColumns(SCHEMA.children[0]).map(c => c.name), ['thing_id', 'count']);
+  });
+  it('documentEditable: a document offers Save only where the policy opens something in it', () => {
+    // GET /sources/{entity}/schema as PROC answered them live (2026-11-30): the decks open nothing;
+    // a spending category opens nothing on its root, but its expenses may be edited, added, removed.
+    const read = path => JSON.parse(readFileSync(new URL(`../fixtures/${path}`, import.meta.url), 'utf8'));
+    const decks = read('source-schema-flashcard.json');
+    assert.equal(documentEditable(decks), false);
+    assert.equal(documentEditable(read('source-schema-spendingcategorie.json')), true);
+    const front = { ...decks, children: decks.children.map(c => ({ ...c, columns: c.columns.map(k => (k.name === 'front' ? { ...k, editable: true } : k)) })) };
+    assert.equal(documentEditable(front), true, 'a child\'s column');
+    assert.equal(documentEditable({ ...decks, children: decks.children.map(c => ({ ...c, addRows: true })) }), true, 'a child\'s new rows');
+    assert.equal(documentEditable(SCHEMA), true, 'a root column');
+    const parentOnly = { ...decks, children: decks.children.map(c => ({ ...c, columns: c.columns.map(k => (k.name === c.parentKey ? { ...k, editable: true } : k)) })) };
+    assert.equal(documentEditable(parentOnly), false, 'a child\'s parent key is the server\'s, never the document\'s');
   });
   it('tableLabel: a table\'s name as a heading', () => {
     assert.deepEqual(['PGD_BoxItems', 'PGD_RecipeSteps', 'PGD_Inventory'].map(tableLabel), ['Box items', 'Recipe steps', 'Inventory']);

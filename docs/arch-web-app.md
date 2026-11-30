@@ -787,6 +787,12 @@ removed is checked against the version it was read at, and any that moved fails 
 A document's children are read by `getEntity` with `withVersion` (`children`, by table name). PROC's
 record routes call these after checking the edit policy; the web never reaches SERV.
 
+An entity's grid edits its root table: Edit is offered where the root table's policy opens a
+column the grid shows or lets rows be added or removed, and the save is that table's rows —
+`POST /sources/{root table}/rows`, under that table's policy — never the entity's. A document
+offers Save and Discard only where the policy opens something in it: a column of its root, or a
+child table's column, new rows or removal.
+
 #### 6.4.1 A new row's values (Sprint 20)
 
 `PGC_EditPolicy.defaults` — `{ "<column>": <value> }`, a literal per column — gives every row the

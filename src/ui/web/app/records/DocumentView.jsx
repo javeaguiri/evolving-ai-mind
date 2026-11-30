@@ -8,7 +8,8 @@
 // field, so it is not read as one — read whole (GET /sources/{entity}/records/{id}), its root record a form
 // and each child table beneath it a grid (EditGrid). What the edit policy opens is editable; a
 // foreign key is a drop-down of the rows it may name, by their label — never a typed id. Save
-// writes the whole document at once (POST /sources/{entity}/records/{id}). A refusal is named; a
+// writes the whole document at once (POST /sources/{entity}/records/{id}), and is offered only where
+// the policy opens something in the document. A refusal is named; a
 // change someone else made since it was read is named, the document read again, and the edits it
 // did not touch kept. Every child collection is a grid until the registry says which column
 // orders one (display.order_by).
@@ -21,7 +22,7 @@ import { Input }           from '../gates/Input.jsx';
 import { formatValue }     from './format.mjs';
 import { EditGrid }        from './EditGrid.jsx';
 import { editorFor, editsInGrid, cellText, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, referenceOptions } from './edits.mjs';
-import { documentColumns, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
+import { documentColumns, documentEditable, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
          problemCount, documentWrites, afterDocumentConflict, documentMoved } from './document.mjs';
 
 /**
@@ -208,12 +209,14 @@ export function DocumentView({ api, source, schema, where, onSignInRequired, onN
             </section>
           );
         })}
-        <div className="docsave">
-          <button type="button" className="btn sm" disabled={saving || !hasDocumentEdits(edits)} onClick={discard}>{t('records.discardButton')}</button>
-          <button type="button" className="btn sm primary" disabled={saving || !hasDocumentEdits(edits)} onClick={save}>
-            {saving ? t('records.saving') : t('records.save')}
-          </button>
-        </div>
+        {documentEditable(schema) && (
+          <div className="docsave">
+            <button type="button" className="btn sm" disabled={saving || !hasDocumentEdits(edits)} onClick={discard}>{t('records.discardButton')}</button>
+            <button type="button" className="btn sm primary" disabled={saving || !hasDocumentEdits(edits)} onClick={save}>
+              {saving ? t('records.saving') : t('records.save')}
+            </button>
+          </div>
+        )}
       </>
     );
   }

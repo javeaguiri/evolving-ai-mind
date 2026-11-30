@@ -11,9 +11,10 @@
 // naming it, and the rest of the page draws normally.
 //
 // Edit (§6.1, §6.4): a table whose edit policy opens a column the panel shows, or lets rows be
-// added or removed, offers Edit — the source's schema says so (GET /sources/{source}/schema). In
-// edit mode the grid re-reads its rows with their versions and edits them in place
-// (records/EditGrid.jsx); Save sends every edit at once (POST /sources/{source}/rows). A refusal
+// added or removed, offers Edit — the source's schema says so (GET /sources/{source}/schema); an
+// entity's grid edits its root table the same way. In edit mode the grid re-reads its rows with
+// their versions and edits them in place (records/EditGrid.jsx); Save sends every edit at once
+// (POST /sources/{table}/rows — an entity's root table, saved as that table's rows). A refusal
 // names what was refused; a row that moved since it was read is named, its edits dropped, and
 // the rows read again. A foreign key shows the row it names, by its label column, in either mode.
 // An entity's panel also offers Document — one record and its child tables, edited and saved
@@ -32,7 +33,7 @@ import { SignInRequired }      from '../auth/session.mjs';
 import { Drawer }              from '../shell/Drawer.jsx';
 import { formatValue, isNumericColumn } from '../records/format.mjs';
 import { rowsRequest, addPageTo, mergeColumns, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
-import { withSchema, canEdit, noEdits, hasEdits, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, editProblems,
+import { withSchema, canEdit, gridTable, noEdits, hasEdits, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, editProblems,
          writesOf, applySaved, afterConflict, movedRows, referenceOptions } from '../records/edits.mjs';
 import { EditGrid }            from '../records/EditGrid.jsx';
 import { DocumentView }        from '../records/DocumentView.jsx';
@@ -324,7 +325,7 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
     const rows = state.body.rows;
     setSaving(true);
     setNotice(null);
-    api.post(`sources/${encodeURIComponent(source)}/rows`, writesOf(edits, rows, shown)).then(
+    api.post(`sources/${encodeURIComponent(gridTable(schema))}/rows`, writesOf(edits, rows, shown)).then(
       result => {
         state.replaceRows(read => applySaved(read, result));
         setEdits(noEdits()); setEditing(false); setTried(false);

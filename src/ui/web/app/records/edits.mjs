@@ -63,14 +63,20 @@ export function withSchema(columns, table) {
 }
 
 /**
- * Whether a panel offers Edit: a table with versions that opens a column the panel shows, or
- * lets rows be added or removed.
+ * Whether a panel offers Edit: a table with versions — a table's own, or an entity's root — that
+ * opens a column the panel shows, or lets rows be added or removed. Never a view.
  */
 export function canEdit(schema, shown) {
   const table = schema?.table;
-  if (schema?.kind !== 'table' || !table?.versioned) return false;
+  if (!['table', 'entity'].includes(schema?.kind) || !table?.versioned) return false;
   return table.addRows || table.deleteRows || shown.some(editsInGrid);
 }
+
+/**
+ * The table a grid's save is sent to, as a source: the source's own table — for an entity, its
+ * root table, saved as that table's rows under that table's policy.
+ */
+export const gridTable = schema => schema.table.table;
 
 /** A cell's value as the text its editor holds. */
 export function cellText(value, column) {

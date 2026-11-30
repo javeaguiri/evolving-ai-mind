@@ -9,14 +9,16 @@
 
 import { describe, it, before } from 'node:test';
 import assert                   from 'node:assert/strict';
+import { readFileSync }         from 'node:fs';
 import * as esbuild             from 'esbuild';
 
-import { editorFor, editsInGrid, withSchema, canEdit, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
+import { editorFor, editsInGrid, withSchema, canEdit, gridTable, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
          dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, referenceOptions } from '../../src/ui/web/app/records/edits.mjs';
-import { rowsRequest, addPageTo } from '../../src/ui/web/app/records/query.mjs';
+import { rowsRequest, addPageTo, mergeColumns } from '../../src/ui/web/app/records/query.mjs';
 import { ApiError }    from '../../src/ui/web/app/api/client.mjs';
 
 const APP_DIR = new URL('../../src/ui/web/app/', import.meta.url).pathname;
+const readJson = path => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'));
 const V1 = '2026-11-21 10:02:11.120391+00';
 const V2 = '2026-11-22 09:14:03.551210+00';
 
@@ -58,14 +60,49 @@ describe('which cells take an editor', () => {
   it('withSchema: a column the schema does not name is read-only', () => {
     assert.deepEqual(withSchema([{ name: 'x', type: 'text' }], { columns: [] })[0], { name: 'x', type: 'text', editable: false, nullable: true });
   });
-  it('canEdit: a versioned table opening something the panel shows; never a view or entity', () => {
+  it('canEdit: a versioned table or entity root opening something the panel shows; never a view', () => {
     const table = { versioned: true, addRows: false, deleteRows: false };
     assert.equal(canEdit({ kind: 'table', table }, [by('title')]), true);
     assert.equal(canEdit({ kind: 'table', table }, [by('id'), by('stamp')]), false);
     assert.equal(canEdit({ kind: 'table', table: { ...table, addRows: true } }, []), true);
     assert.equal(canEdit({ kind: 'table', table: { ...table, versioned: false } }, [by('title')]), false);
-    assert.equal(canEdit({ kind: 'entity', table }, [by('title')]), false);
+    assert.equal(canEdit({ kind: 'entity', table }, [by('title')]), true);
+    assert.equal(canEdit({ kind: 'view', table }, [by('title')]), false);
     assert.equal(canEdit(null, [by('title')]), false);
+  });
+});
+
+// Sprint 20 item 4: an entity's grid edits its root table. The reads are GET /sources/{entity}/schema
+// as PROC answered them live (2026-11-30); the decks' policy then opened nothing, and is opened here
+// as decision AE opens it.
+describe('an entity\'s grid edits its root table', () => {
+  const DECKS  = readJson('tests/fixtures/source-schema-flashcard.json');
+  const SPEND  = readJson('tests/fixtures/source-schema-spendingcategorie.json');
+  const AE     = new Set(['title', 'description', 'parent_id']);
+  const OPENED = { ...DECKS, table: { ...DECKS.table, addRows: true, deleteRows: true,
+    columns: DECKS.table.columns.map(c => (AE.has(c.name) ? { ...c, editable: true } : c)) } };
+  const shownOf = schema => withSchema(mergeColumns({ source: schema.source }, schema.table.columns, 'en'), schema.table).filter(c => c.shown);
+
+  it('no Edit while the root table\'s policy opens nothing — a child\'s policy is not the grid\'s', () => {
+    assert.equal(canEdit(DECKS, shownOf(DECKS)), false);
+    assert.equal(SPEND.children.find(c => c.table === 'PGD_Expenses').addRows, true);
+    assert.equal(canEdit(SPEND, shownOf(SPEND)), false);
+  });
+  it('Edit once the root table\'s policy opens a column the grid shows', () => {
+    assert.equal(canEdit(OPENED, shownOf(OPENED)), true);
+    assert.deepEqual(shownOf(OPENED).filter(editsInGrid).map(c => c.name), ['title', 'description', 'parent_id']);
+  });
+  it('the save goes to the root table, as its rows; a table\'s to itself', () => {
+    assert.equal(gridTable(OPENED), 'PGD_Decks');
+    assert.equal(gridTable(SPEND), 'PGD_SpendingCategories');
+    assert.equal(gridTable({ kind: 'table', table: { table: 'PGD_Expenses' } }), 'PGD_Expenses');
+  });
+  it('a new deck under another is the root table\'s insert', () => {
+    const shown = shownOf(OPENED);
+    let e = addRow(noEdits(), 'new-1', shown);
+    e = setAddedCell(e, 'new-1', shown.find(c => c.name === 'title'), 'Verbs');
+    e = setAddedCell(e, 'new-1', shown.find(c => c.name === 'parent_id'), '3');
+    assert.deepEqual(writesOf(e, [], shown).insert, [{ title: 'Verbs', parent_id: 3 }]);
   });
 });
 

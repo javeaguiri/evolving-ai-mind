@@ -11,7 +11,7 @@
 // child's parent, is the source's schema (GET /sources/{entity}/schema).
 
 import { pickLabelColumn, tableLabel } from '../../../../shared/schema-utils.mjs';
-import { noEdits, hasEdits, editProblems, writesOf, afterConflict, movedRows } from './edits.mjs';
+import { editsInGrid, noEdits, hasEdits, editProblems, writesOf, afterConflict, movedRows } from './edits.mjs';
 
 const SYSTEM = new Set(['id', 'created_at', 'updated_at']);
 
@@ -23,6 +23,17 @@ const SYSTEM = new Set(['id', 'created_at', 'updated_at']);
  */
 export function documentColumns(table) {
   return table.columns.filter(c => !SYSTEM.has(c.name) && c.name !== table.parentKey && !c.hidden).map(c => ({ ...c, shown: true }));
+}
+
+/**
+ * Whether the edit policy opens anything in a document: a column of its root, or a child table's
+ * column, new rows or removal. A document that opens nothing has nothing to save.
+ *
+ * @param {object} schema  SourceSchema of an entity
+ */
+export function documentEditable(schema) {
+  return documentColumns(schema.table).some(editsInGrid)
+    || (schema.children ?? []).some(child => child.addRows || child.deleteRows || documentColumns(child).some(editsInGrid));
 }
 
 /** No edits to the root or any child table. */
