@@ -36,25 +36,25 @@ another, a category added and then picked.
 | **4** | ✅ DONE **An entity's grid edits its root table**: an entity's panel (Decks, Spending categories) offers Edit on its grid, saved as its root table's rows, where the policy opens it — needed to move decks and add categories in a grid |
 | **5** | ✅ DONE **A record never becomes its own ancestor**: a table whose foreign key references itself (`PGD_Decks.parent_id`) refuses a parent that is the row or one of its descendants — on the server, for any such table, tested through the route |
 | **6** | 🟡 **Most tables editable** (AE): `household/edit-policy.json` extended — flashcards (AE), spending categories, budgets, recurring expenses, inventory and its categories and aliases, ingredients — each table's columns confirmed with Javear at the build. Cards moved between decks from a Cards grid on a household Flashcards page (`household/pages.json`) |
-| **7** | ⬜ **Phone scrolling**: on a phone a panel has one vertical scroll — the page's — and a grid scrolls only sideways, so a finger never catches the wrong one |
+| **7** | ~~**Phone scrolling**: on a phone a panel has one vertical scroll — the page's — and a grid scrolls only sideways, so a finger never catches the wrong one~~ — withdrawn 2026-11-30 (Javear): no defect; the side of the page scrolls the page and a grid scrolls itself, and the change would have cost a grid its sticky headings on a phone |
 | **8** | ⬜ **A pick-several field shows each choice whole** (added 2026-11-28, Javear): on the web a `multi_select` gate field is a list of tick boxes, each label wrapping, the list scrolling only vertically — not a native `<select multiple>`, which cuts a long label with no way to scroll to it (`process_receipt`'s alias picker: `T.VERANO LIMON PACK6 →…`). Web renderer only (`gates/Input.jsx`); no workflow or `/proc` change |
-| **9** | ⬜ **Every workflow of a domain within reach** (added 2026-11-28, Javear): on a domain page (Inventory), a workflow panel's *Start* buttons and its runs share one inner scroll box capped at 28rem (`.pbody`), so workflows past it are hard or impossible to reach. Every workflow button reachable on desktop and phone — the page's own scroll, not a box inside it (with item 7) |
+| **9** | ~~**Every workflow of a domain within reach** (added 2026-11-28, Javear): on a domain page (Inventory), a workflow panel's *Start* buttons and its runs share one inner scroll box capped at 28rem (`.pbody`), so workflows past it are hard or impossible to reach. Every workflow button reachable on desktop and phone — the page's own scroll, not a box inside it (with item 7)~~ — withdrawn 2026-11-30 (Javear): no defect; every workflow is reached once the page is scrolled from its side, not from inside a grid (Inventory has two) |
 | **10** | ✅ DONE **Sort and filter a grid** (added 2026-11-28, Javear): the person sorts a records panel's grid by a column and filters it to a subset (`arch-web-app.md` §6.2 already gives the grid sort and filter). Done on the server, through the rows read's existing `order_by` and `filter`, never in the browser — a grid holds one page of rows, so sorting what is loaded would misstate the rest. The viewer's choice, not the page's: it writes no page version, and the panel's own `order_by`/`filter` is where it starts. Which filters each column type offers — settled at its spec |
 
 ## Acceptance Criteria
 
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
-| **AC1** | ⬜ | Javear edits a long text in a grid cell, on desktop and on his iPhone, and saves | 1, 7 | Shown live |
+| **AC1** | ⬜ | Javear edits a long text in a grid cell, on desktop and on his iPhone, and saves | 1 | Shown live |
 | **AC2** | ✅ | `household/display.json` gives a column a label, a format and hides another; the grid, the document and the drawer all show it; a rerun of its script writes nothing | 2, 3 | Shown live, and tests |
 | **AC3** | ✅ | A currency, a percent and a fixed-decimal number each show as formatted, in the user's locale | 3 | Shown live, and tests |
 | **AC4** | ✅ | Javear moves a deck under another from the web; making a deck its own ancestor is refused on the server | 4, 5, 6 | Shown live; the refusal tested through the route |
 | **AC5** | ✅ | Javear edits cards' front and back, adds a card and moves one to another deck; no schedule column is offered | 6 | Shown live |
 | **AC6** | ✅ | Javear adds a spending category in its grid, then picks it in an expense's Category drop-down | 4, 6 | Shown live |
-| **AC7** | ⬜ | On his iPhone, scrolling a grid never fights the page | 7 | Shown live |
+| **AC7** | ~~withdrawn~~ | ~~On his iPhone, scrolling a grid never fights the page~~ — with item 7 | ~~7~~ | ~~Shown live~~ |
 | **AC8** | 🟡 | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every refusal is tested through its route; every view test is fed a read shaped by a real panel config | all | Review as each lands, and tests |
 | **AC9** | ⬜ | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | 8 | Shown live, and tests |
-| **AC10** | ⬜ | On the Inventory domain page Javear reaches and starts every inventory workflow, on desktop and on his iPhone | 9, 7 | Shown live |
+| **AC10** | ~~withdrawn~~ | ~~On the Inventory domain page Javear reaches and starts every inventory workflow, on desktop and on his iPhone~~ — with item 9 | ~~9, 7~~ | ~~Shown live~~ |
 | **AC11** | ✅ | Javear sorts the expenses grid by amount and filters it to one category and a date range; the rows shown are every matching row, across pages | 10 | Shown live, and tests |
 
 ## Retro lessons to apply (sprint-19)
@@ -108,3 +108,5 @@ Spending categories (Javear chose A): the registry's `Spendingcategorie` entity 
 
 AC6's first try (Javear): *IBI* (#29, non-discretionary, `PGC_ChangeLog` 36) added in the categories grid, but not offered in the Expenses panel's Category drop-down — a records panel read its foreign keys' rows once, when it loaded (Execution, web page). Fixed for every foreign key, never one table: the choices are read again at each Edit, and a document's each time it opens a record (`readReferences` in `edits.mjs`, `shownReferences` in `query.mjs`); the options shown stay while read again. Tested with the Money › Expenses config and the live schema and categories reads.
 AC6 shown live (Javear), after the fix deployed: expense 408 *Spanish Property Tax*, 2 Nov, €68, category *IBI* (29) picked in the Expenses grid — `PGC_ChangeLog` 37; `EUR` and `cash` from the policy's defaults.
+
+Phone items proposed (Javear: phone items before the rest of item 6). Items 7 and 9 withdrawn (Javear): the scrolling was learned, not broken — the page scrolls from its side, a grid from inside. Order: item 8, then item 1.
