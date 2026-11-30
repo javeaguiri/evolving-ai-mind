@@ -87,5 +87,31 @@
     },
     "add_rows": true,
     "delete_rows": false
+  },
+  {
+    "table_name": "PGD_Budgets",
+    "columns": {
+      "planned_amount": true,
+      "notes": true
+    },
+    "add_rows": false,
+    "delete_rows": false
+  },
+  {
+    "table_name": "PGD_RecurringExpenses",
+    "columns": {
+      "title": true,
+      "amount": true,
+      "category_id": true,
+      "frequency": true,
+      "next_due_date": true,
+      "payment_method": true,
+      "description": true
+    },
+    "defaults": {
+      "currency": "EUR"
+    },
+    "add_rows": true,
+    "delete_rows": true
   }
 ]

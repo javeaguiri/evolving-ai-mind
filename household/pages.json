@@ -38,7 +38,16 @@
       { "id": "categories",     "kind": "records",  "width": "1/2",  "title": "Spending categories",
         "config": { "source": "PGD_SpendingCategories", "order_by": "name ASC",
                     "filter": [{ "column": "deleted_at", "op": "is_null" }],
-                    "columns": ["name", "type", "description"], "title_column": "name" } }
+                    "columns": ["name", "type", "description"], "title_column": "name" } },
+      { "id": "recurring",      "kind": "records",  "width": "full", "title": "Recurring expenses",
+        "config": { "source": "PGD_RecurringExpenses", "order_by": "next_due_date ASC, title ASC",
+                    "filter": [{ "column": "deleted_at", "op": "is_null" }],
+                    "columns": ["title", "amount", "category_id", "frequency", "next_due_date", "payment_method", "description"],
+                    "title_column": "title" } },
+      { "id": "budgets",        "kind": "records",  "width": "full", "title": "Budgets",
+        "config": { "source": "PGD_Budgets", "order_by": "year DESC, month DESC",
+                    "filter": [{ "column": "deleted_at", "op": "is_null" }],
+                    "columns": ["year", "month", "category_id", "planned_amount", "notes"] } }
     ]
   },
   {
