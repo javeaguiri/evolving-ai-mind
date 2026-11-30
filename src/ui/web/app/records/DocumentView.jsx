@@ -8,7 +8,8 @@
 // field, so it is not read as one — read whole (GET /sources/{entity}/records/{id}), its root record a form
 // and each child table beneath it a grid (EditGrid). What the edit policy opens is editable; a
 // foreign key is a drop-down of the rows it may name, by their label — never a typed id. Save
-// writes the whole document at once (POST /sources/{entity}/records/{id}). A refusal is named; a
+// writes the whole document at once (POST /sources/{entity}/records/{id}), and is offered only where
+// the policy opens something in the document. A refusal is named; a
 // change someone else made since it was read is named, the document read again, and the edits it
 // did not touch kept. Every child collection is a grid until the registry says which column
 // orders one (display.order_by).
@@ -20,27 +21,26 @@ import { tableLabel }      from '../../../../shared/schema-utils.mjs';
 import { Input }           from '../gates/Input.jsx';
 import { formatValue }     from './format.mjs';
 import { EditGrid }        from './EditGrid.jsx';
-import { editorFor, editsInGrid, cellText, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, referenceOptions } from './edits.mjs';
-import { documentColumns, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
-         problemCount, documentWrites, afterDocumentConflict, documentMoved } from './document.mjs';
+import { editorFor, editsInGrid, cellText, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, referenceOptions, readReferences } from './edits.mjs';
+import { documentColumns, documentEditable, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
+         problemCount, documentWrites, afterDocumentConflict, documentMoved, documentCycleNames } from './document.mjs';
 
 /**
- * The rows each foreign key may name, read once per referenced table, as options by table name.
+ * The rows each foreign key may name, as options by table name: read when the view opens and
+ * again each time a record is opened — the document is always editable, so opening one is when
+ * its choices are made — so a row added since is offered. The options shown stay while they are
+ * read again.
  */
-function useReferences(api, schema, locale, onSignInRequired) {
+function useReferences(api, schema, locale, onSignInRequired, recordId) {
   const [byTable, setByTable] = useState({});
   useEffect(() => {
     let live = true;
-    const tables = new Set([schema.table, ...(schema.children ?? [])]
-      .flatMap(t => t.columns.filter(c => c.references).map(c => c.references.table)));
-    for (const table of tables) {
-      api.get(`sources/${encodeURIComponent(table)}/rows`, { limit: 500 }).then(
-        body => { if (live) setByTable(o => ({ ...o, [table]: referenceOptions(body, locale) })); },
-        e => { if (e instanceof SignInRequired) onSignInRequired(); },
-      );
-    }
+    const tables = [schema.table, ...(schema.children ?? [])].flatMap(t => t.columns.filter(c => c.references).map(c => c.references.table));
+    readReferences(api, tables, locale,
+      (table, found) => { if (live) setByTable(o => ({ ...o, [table]: found })); },
+      e => { if (e instanceof SignInRequired) onSignInRequired(); });
     return () => { live = false; };
-  }, [api, schema, locale, onSignInRequired]);
+  }, [api, schema, locale, onSignInRequired, recordId]);
   return byTable;
 }
 
@@ -71,6 +71,7 @@ export function RootForm({ columns, entity, edits, problems, options, where, onC
           name: `root-${column.name}`, label: column.label, optional: column.nullable !== false, ...editor,
           ...(String(column.type).toLowerCase() === 'text' ? { input_type: 'textarea' } : {}),
           ...(column.references ? { options: options[column.name] ?? [] } : {}),
+          ...(column.values ? { options: column.values.map(v => ({ value: v, label: v })) } : {}),
         };
         const changed = column.name in cells;
         return (
@@ -105,7 +106,7 @@ export function DocumentView({ api, source, schema, where, onSignInRequired, onN
   const [tried, setTried]   = useState(false);
   const [saving, setSaving] = useState(false);
   const added   = useRef(0);
-  const byTable = useReferences(api, schema, i18n.language, onSignInRequired);
+  const byTable = useReferences(api, schema, i18n.language, onSignInRequired, id);
 
   useEffect(() => {
     let live = true;
@@ -160,7 +161,8 @@ export function DocumentView({ api, source, schema, where, onSignInRequired, onN
             setEdits(current => afterDocumentConflict(current, before, after, conflicts, schema));
             setDoc({ status: 'ready', body: after });
           }, () => onNotice({ kind: 'failed' }));
-        } else if (e.code === 'not_editable') onNotice({ kind: 'refused', fields: e.fields ?? [] });
+        } else if (e.code === 'ancestor_cycle') onNotice({ kind: 'cycle', names: documentCycleNames(e.cycles ?? [], before, schema, byTable) });
+        else if (e.code === 'not_editable') onNotice({ kind: 'refused', fields: e.fields ?? [] });
         else if (e.code === 'invalid_writes') onNotice({ kind: 'invalid', message: e.message });
         else if (e.code === 'record_not_found') onNotice({ kind: 'gone' });
         else onNotice({ kind: 'failed' });
@@ -194,7 +196,7 @@ export function DocumentView({ api, source, schema, where, onSignInRequired, onN
                 <h3>{tableLabel(child.table)}</h3>
                 {child.addRows && (
                   <button type="button" className="btn sm" disabled={saving}
-                    onClick={() => change(c => addRow(c, `new-${++added.current}`))}>{t('records.addRow')}</button>
+                    onClick={() => change(c => addRow(c, `new-${++added.current}`, columns))}>{t('records.addRow')}</button>
                 )}
               </div>
               <EditGrid columns={columns} rows={children?.[child.table] ?? []} edits={childEdits(edits, child.table)}
@@ -207,12 +209,14 @@ export function DocumentView({ api, source, schema, where, onSignInRequired, onN
             </section>
           );
         })}
-        <div className="docsave">
-          <button type="button" className="btn sm" disabled={saving || !hasDocumentEdits(edits)} onClick={discard}>{t('records.discardButton')}</button>
-          <button type="button" className="btn sm primary" disabled={saving || !hasDocumentEdits(edits)} onClick={save}>
-            {saving ? t('records.saving') : t('records.save')}
-          </button>
-        </div>
+        {documentEditable(schema) && (
+          <div className="docsave">
+            <button type="button" className="btn sm" disabled={saving || !hasDocumentEdits(edits)} onClick={discard}>{t('records.discardButton')}</button>
+            <button type="button" className="btn sm primary" disabled={saving || !hasDocumentEdits(edits)} onClick={save}>
+              {saving ? t('records.saving') : t('records.save')}
+            </button>
+          </div>
+        )}
       </>
     );
   }

@@ -43,6 +43,23 @@ let flags;     // table → PGC_TableMap flags
 let calls;
 let failOn;
 
+const walkUp = (rows, sql, starts) => {   // the recursive CTE: every row above the starts, with its parent
+  const column = sql.match(/t\."(\w+)" FROM/)[1];
+  const out = [], seen = new Set();
+  for (let frontier = starts.map(Number); frontier.length;) {
+    const next = [];
+    for (const id of frontier) {
+      if (seen.has(id) || !rows.has(id)) continue;
+      seen.add(id);
+      const parent = rows.get(id)[column] ?? null;
+      out.push({ id, parent });
+      if (parent !== null) next.push(Number(parent));
+    }
+    frontier = next;
+  }
+  return { rows: out };
+};
+
 const proto = pg.Client.prototype;
 const real  = { connect: proto.connect, query: proto.query, end: proto.end };
 
@@ -78,6 +95,7 @@ beforeEach(() => {
     const table = sql.match(/"(PGD_\w+)"/)?.[1];
     const rows  = db[table];
     const back  = row => ({ ...row, _version: row.updated_at, _json: { ...row } });
+    if (/WITH RECURSIVE up/.test(sql)) return walkUp(rows, sql, params[0]);
     if (/FOR UPDATE/.test(sql)) {
       return { rows: params[0].filter(id => rows.has(id)).map(id => ({ row: { ...rows.get(id) }, version: rows.get(id).updated_at })) };
     }
@@ -322,5 +340,35 @@ describe('saveEntity — refusals', () => {
 describe('checkEntityWrites', () => {
   it('accepts the spec example', () => {
     assert.equal(checkEntityWrites({ ...DOCUMENT, changeLog: LOG }), null);
+  });
+});
+
+// A root whose foreign key references its own table (as PGD_Decks.parent_id): moving the document
+// under one of its own descendants is refused whole.
+describe('saveEntity — a root never becomes its own ancestor', () => {
+  const SELF = [{ column: 'above_id', references: { table: 'PGD_Roots', column: 'id' } }];
+  beforeEach(() => {
+    entityRow = { ...entityRow, schema_foreign_keys: SELF };
+    ROOT_COLUMNS.push(col('above_id', 'integer'));
+    db.PGD_Roots.set(8, { ...db.PGD_Roots.get(8), above_id: 3 });   // B under A
+  });
+  afterEach(() => ROOT_COLUMNS.pop());
+
+  it('A under B, its own child: 422 naming it, nothing kept', async () => {
+    const resp = await save({ entityName: 'Root', id: 3, version: V1, root: { changes: { above_id: 8 } },
+      children: { PGD_Parts: { update: [{ id: 14, version: V1, changes: { quantity: 2 } }] } }, changeLog: LOG });
+    assert.equal(resp.statusCode, 422);
+    assert.deepEqual(json(resp), { success: false, error: 'ancestor_cycle', correlationId: 'c',
+      cycles: [{ table: 'PGD_Roots', id: 3, column: 'above_id' }] });
+    assert.deepEqual(txn(), ['BEGIN', 'ROLLBACK']);
+    assert.equal(sent(/PGC_ChangeLog/).length, 0);
+    assert.ok(sent(/pg_advisory_xact_lock/).length === 1);
+  });
+
+  it('B to the top, or a save of children only: saved, no walk', async () => {
+    assert.equal((await save({ entityName: 'Root', id: 8, version: V1, root: { changes: { above_id: null } } })).statusCode, 200);
+    assert.equal((await save({ entityName: 'Root', id: 3, version: V1,
+      children: { PGD_Steps: { update: [{ id: 31, version: V1, changes: { text: 'Stir.' } }] } } })).statusCode, 200);
+    assert.equal(sent(/pg_advisory_xact_lock|WITH RECURSIVE/).length, 0);
   });
 });

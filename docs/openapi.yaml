@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.14.2
+  version: 3.18.0
   description: >
     Self-evolving cognitive automation system.
     Slack → Lambda → PostgreSQL → LLM pipeline.
@@ -243,6 +243,17 @@ components:
                   table:  { type: string }
                   id:     { type: integer }
                   reason: { type: string, enum: [changed, deleted] }
+            cycles:
+              type: array
+              description: >
+                With ancestor_cycle (422): each row the save would make its own ancestor —
+                AncestorCycle's items, passed through from PROC.
+              items:
+                type: object
+                properties:
+                  table:  { type: string }
+                  id:     { type: integer }
+                  column: { type: string }
 
     CorrelationResponse:
       type: object
@@ -618,26 +629,86 @@ components:
         conflicts:
           - { table: PGD_Expenses, id: 381, reason: changed }
 
-    SourceColumn:
+    AncestorCycle:
       type: object
       description: >
-        A column as the web lays it out and edits it. `editable` is the edit policy's answer for
-        the direct path (docs/arch-home-brain.md §4.8): false for every column of a table without
-        a policy row or without versions, and always false for a column the system maintains.
-      required: [name, type, label, labelFallback, nullable, editable]
+        `422` — the save would make a row its own ancestor: in a table whose foreign key
+        references the table itself (PGC_Schema.foreign_keys), a row's new parent is the row
+        or one of its descendants, as the table stands after the save's own writes. Nothing
+        was written: the whole save is rolled back.
       properties:
-        name:          { type: string }
-        type:          { type: string }
-        label:         { type: string }
-        labelFallback: { type: boolean, description: "true while the label is the humanised name (docs/arch-web-app.md §13)" }
-        nullable:      { type: boolean }
-        editable:      { type: boolean }
-        references:
-          type: object
-          description: The registered foreign key's target — what a picker offers (existing rows only)
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          enum: [ancestor_cycle]
+        cycles:
+          type: array
+          items:
+            type: object
+            properties:
+              table:
+                type: string
+              id:
+                type: integer
+              column:
+                type: string
+                description: The foreign key that would close the cycle
+      example:
+        success: false
+        error: ancestor_cycle
+        cycles:
+          - { table: PGD_Decks, id: 12, column: parent_id }
+
+    ColumnDisplay:
+      type: object
+      description: >
+        How a column is shown (docs/arch-web-app.md §6.3.1, §6.3.2), from its table's
+        PGC_Schema.display — one description for every view, carried by both the schema and the
+        rows reads. `label` is the registry's, resolved to the caller's language, else the
+        humanised name with `labelFallback: true`. A hidden column is still read and still given
+        its value on a new row; no view shows it. A records panel's own column entry overrides
+        these key by key. The format keys are present only when the registry sets them.
+      required: [name, type, label, labelFallback]
+      properties:
+        name:            { type: string }
+        type:            { type: string }
+        label:           { type: string }
+        labelFallback:   { type: boolean, description: "true while the label is the humanised name (docs/arch-web-app.md §13)" }
+        hidden:          { type: boolean, description: Shown by no view — grid, document, drawer }
+        format:          { type: string, enum: [currency, percent, number, date] }
+        currency:        { type: string, pattern: '^[A-Z]{3}$', description: "format currency — a fixed ISO 4217 code; never with currency_column" }
+        currency_column: { type: string, description: "format currency — the same table's text column holding each row's ISO 4217 code" }
+        decimals:        { type: integer, minimum: 0, maximum: 6, description: "Digits after the point: exactly for number (required), at most for percent (default 1), instead of the currency's own for currency" }
+      example: { name: amount, type: numeric, label: Amount, labelFallback: true, format: currency, currency_column: currency }
+
+    SourceColumn:
+      description: >
+        A column as the web lays it out and edits it: its display, and the edit policy's answers
+        for the direct path (docs/arch-home-brain.md §4.8). `editable` is false for every column
+        of a table without a policy row or without versions, and always false for a column the
+        system maintains. `initial` is the policy's default — the value a new row is given when
+        the save does not send the column, and an open column's editor opens new rows with
+        (docs/arch-web-app.md §6.4.1).
+      allOf:
+        - $ref: '#/components/schemas/ColumnDisplay'
+        - type: object
+          required: [nullable, editable]
           properties:
-            table:  { type: string }
-            column: { type: string }
+            nullable: { type: boolean }
+            editable: { type: boolean }
+            initial:  { description: "The edit policy's default for the column — a string, number or boolean; absent without one" }
+            values:
+              type: array
+              items: { type: string }
+              description: "The values a registered `col IN (…)` check allows, in its order: the editor's drop-down (docs/arch-web-app.md §6.1) and the filter's ticks (§6.2.1). Absent without one"
+            references:
+              type: object
+              description: The registered foreign key's target — what a picker offers (existing rows only)
+              properties:
+                table:  { type: string }
+                column: { type: string }
 
     SourceTable:
       type: object
@@ -706,7 +777,7 @@ components:
           example: status
         op:
           type: string
-          enum: [eq, neq, gt, gte, lt, lte, like, in, is_null, not_null, jsonb_contains]
+          enum: [eq, neq, gt, gte, lt, lte, like, ilike, in, is_null, not_null, jsonb_contains, jsonb_contained_by]
           example: eq
         value:
           description: >
@@ -2006,7 +2077,7 @@ paths:
         - { name: offset,   in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: with_version, in: query, required: false, schema: { type: boolean, default: false } }
       responses:
-        '200': { description: "{ columns: [{ name, type, label, labelFallback }], rows, more, totalMatching? } — as GET /proc/sources/{source}/rows" }
+        '200': { description: "{ columns: [ColumnDisplay], rows, more, totalMatching? } — as GET /proc/sources/{source}/rows" }
         '400': { description: invalid_query, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '401': { description: The Cognito authorizer refused the token. }
         '502': { $ref: '#/components/responses/WebUpstreamUnavailable' }
@@ -2029,6 +2100,7 @@ paths:
         '403': { description: "household_required; not_editable, its fields naming each refusal", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '404': { description: source_not_found, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '409': { description: "version_conflict, its conflicts naming what moved", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '422': { description: "ancestor_cycle, its cycles naming each row that would become its own ancestor", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
 
   /api/v1/ui/web/domains/{domain}:
     get:
@@ -2114,6 +2186,7 @@ paths:
         '403': { description: "household_required; not_editable, its fields naming each refusal", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '404': { description: "source_not_found, record_not_found", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '409': { description: "version_conflict, its conflicts naming what moved", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '422': { description: "ancestor_cycle, its cycles naming each row that would become its own ancestor", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
 
   /api/v1/ui/web/outputs/{workflow}:
     get:
@@ -2908,10 +2981,10 @@ paths:
         a source. Read-only in Phase 0. Columns default to every non-vector column; a named
         column, or one a filter names, must be registered. The page is bounded and says so:
         `more` is true when SERV withheld rows past `limit`, with `totalMatching`; `offset` reads the next page. Each column
-        carries the `label` a person reads (docs/arch-web-app.md §13): the registry's, once it
-        holds column labels (§6.3, Phase 1); until then the humanised name, marked
-        `labelFallback: true`. The household role is required — domain data belongs to the
-        household.
+        is described as ColumnDisplay — its label (the registry's, else the humanised name with
+        `labelFallback: true`), `hidden` and format (docs/arch-web-app.md §6.3) — the same
+        description the schema read gives. A hidden column is read like any other. The household
+        role is required — domain data belongs to the household.
       operationId: readSourceRows
       tags: [PROC]
       parameters:
@@ -2919,15 +2992,15 @@ paths:
         - $ref: '#/components/parameters/CorrelationId'
         - { name: source,   in: path,  required: true,  schema: { type: string } }
         - { name: columns,  in: query, required: false, schema: { type: string }, description: Comma-separated column names. }
-        - { name: filter,   in: query, required: false, schema: { type: string }, description: "JSON array of { column, op, value } — SERV's getRows filters." }
-        - { name: order_by, in: query, required: false, schema: { type: string }, description: "SQL ORDER BY terms, e.g. \"date DESC\"." }
+        - { name: filter,   in: query, required: false, schema: { type: string }, description: "JSON array of { column, op, value } — SERV's getRows filters (FilterItem), ilike among them; every condition must hold." }
+        - { name: order_by, in: query, required: false, schema: { type: string }, description: "SQL ORDER BY terms, e.g. \"date DESC NULLS LAST\" — each term's column registered, NULLS FIRST or NULLS LAST accepted. A table's id ends the order." }
         - { name: limit,    in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
         - { name: offset,   in: query, required: false, schema: { type: integer, minimum: 0, default: 0 }, description: "Rows skipped — the next page is offset plus the rows read. A table's `id` ends the order, so pages neither repeat nor skip a row." }
         - { name: with_version, in: query, required: false, schema: { type: boolean, default: false }, description: "Each row also carries `_version` (RowVersion), what a save sends back. invalid_query on a source without updated_at." }
       responses:
         '200':
-          description: "{ columns: [{ name, type, label, labelFallback }], rows, more, totalMatching? } — `more` is true while rows remain past this page"
-        '400': { description: "invalid_query — a malformed filter, an unregistered column, limit out of range, or with_version on a source without versions." }
+          description: "{ columns: [ColumnDisplay], rows, more, totalMatching? } — `more` is true while rows remain past this page"
+        '400': { description: "invalid_query — a malformed filter, an unregistered column (selected, filtered or ordered by), an unknown operator, limit out of range, or with_version on a source without versions." }
         '401': { description: principal_required }
         '403': { description: household_required }
         '404': { description: source_not_found }
@@ -2937,8 +3010,9 @@ paths:
         The direct path (docs/arch-home-brain.md §4.8). `source` is a registered PGD_ table. Every
         part of the request is checked against the table's edit policy before anything is
         written, and the request is refused whole if any part is not open: each update's and
-        insert's columns must be open, an insert needs `add_rows`, a delete `delete_rows`. Then
-        SERV `saveRows`, logged to PGC_ChangeLog with the principal as `actor`, `via: web`, and
+        insert's columns must be open, an insert needs `add_rows`, a delete `delete_rows`. Each
+        insert is then given the edit policy's `defaults` for every column it does not send
+        (docs/arch-web-app.md §6.4.1) — a defaulted column needs no opening. Then SERV `saveRows`, logged to PGC_ChangeLog with the principal as `actor`, `via: web`, and
         the table's domain from the registry. A row that moved since it was read fails the save
         whole (409). The household role is required.
       operationId: saveSourceRows
@@ -2959,6 +3033,7 @@ paths:
         '403': { description: "household_required; not_editable — `fields` names each refusal: { name: '<table>.<column>', problem: column_not_editable } or { name: '<table>', problem: table_not_editable | add_rows | delete_rows }" }
         '404': { description: source_not_found }
         '409': { description: "version_conflict — `conflicts` as SERV's VersionConflict; nothing written" }
+        '422': { description: "ancestor_cycle — `cycles` as SERV's AncestorCycle; nothing written" }
 
   /api/v1/proc/domains/{domain}:
     get:
@@ -2986,8 +3061,10 @@ paths:
       summary: How a source is laid out, and what the edit policy lets the web change
       description: >
         A table's or view's columns, or an entity's root and child tables, each column with its
-        label, nullability, registered foreign key target and `editable` — the edit policy's
-        answer (docs/arch-home-brain.md §4.8) — and each table's `addRows`, `deleteRows`. The web
+        display (ColumnDisplay — label, `hidden`, format; docs/arch-web-app.md §6.3), nullability,
+        registered foreign key target, `editable` and `initial` — the edit policy's answers
+        (docs/arch-home-brain.md §4.8, docs/arch-web-app.md §6.4.1) — and each table's `addRows`,
+        `deleteRows`. The web
         offers edit controls only where this allows them; the saves check the policy again.
         Vector columns are left out. The household role is required.
       operationId: readSourceSchema
@@ -3009,7 +3086,9 @@ paths:
         `source` is an entity name. Body `{ root: { changes }, children? }` as SERV saveEntity
         without `id` and `version`. The root table's policy must allow `add_rows` and open each
         root column; each child table's writes are checked as a grid's. Refused whole if any part
-        is not open. Logged as the grid's save is. The household role is required.
+        is not open. The root and each child insert are then given their table's `defaults` for
+        every column they do not send (docs/arch-web-app.md §6.4.1). Logged as the grid's save is.
+        The household role is required.
       operationId: createSourceRecord
       tags: [PROC]
       parameters:
@@ -3058,7 +3137,9 @@ paths:
         Body `{ version, root?: { changes }, children? }` as SERV saveEntity, `id` from the path.
         Each root column must be open on the root table; each child table's writes are checked
         as a grid's. A save of children only needs nothing open on the root — SERV touches it so
-        its version is the document's. Refused whole if any part is not open. The root or a
+        its version is the document's. Refused whole if any part is not open. Each child insert is
+        then given its table's `defaults` for every column it does not send (docs/arch-web-app.md
+        §6.4.1). The root or a
         child row that moved since it was read fails the save whole (409). Logged as the grid's
         save is. The household role is required.
       operationId: saveSourceRecord
@@ -3086,6 +3167,7 @@ paths:
         '403': { description: "household_required; not_editable, as for the grid's save" }
         '404': { description: "source_not_found; record_not_found — the root, or a child row not this document's" }
         '409': { description: "version_conflict — `conflicts` as SERV's VersionConflict; nothing written" }
+        '422': { description: "ancestor_cycle — `cycles` as SERV's AncestorCycle; nothing written" }
 
   /api/v1/proc/minds-eye/sessions:
     get:
@@ -5997,7 +6079,8 @@ paths:
       description: >
         Parameterised SELECT gated by PGC_TableMap. Supports filters, orderBy,
         and limit. Column names in filters are validated against PGC_Schema.
-        Filter operators — eq, neq, gt, gte, lt, lte, like, in, is_null, not_null, jsonb_contains (PostgreSQL @> containment — value must be a JSON object or array).
+        Filter operators — eq, neq, gt, gte, lt, lte, like, ilike (PostgreSQL ILIKE — LIKE with case ignored), in, is_null, not_null, jsonb_contains (PostgreSQL @> containment — value must be a JSON object or array), jsonb_contained_by (<@).
+        orderBy is a term object, a string of SQL ORDER BY terms ("date DESC NULLS LAST, id ASC"), or an array of either; each term may name NULLS FIRST or NULLS LAST, and its column must be registered.
 
         **pgvector semantic search (vectorSearch)**
 
@@ -6038,6 +6121,10 @@ paths:
                       type: string
                       enum: [asc, desc]
                       default: asc
+                    nulls:
+                      type: string
+                      enum: [first, last]
+                      description: Where rows with no value go — PostgreSQL's NULLS FIRST / NULLS LAST. Absent, PostgreSQL's default (last ascending, first descending).
                 limit:
                   type: integer
                   minimum: 1
@@ -6505,6 +6592,10 @@ paths:
         `embed_source` are recomputed server-side, as for insertRow and updateRows. A table
         without `updated_at` is refused. The edit policy is not checked here — it governs
         the direct path and is PROC's to enforce.
+
+        In a table whose foreign key references the table itself, a save that changes that
+        key takes a transaction lock on the table, and after its writes no changed row may
+        be its own ancestor (`422 ancestor_cycle`).
       tags: [SERV-Table]
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -6566,6 +6657,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VersionConflict'
+        '422':
+          description: The save would make a row its own ancestor — nothing written
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AncestorCycle'
         '500':
           description: Save failed — transaction rolled back
 
@@ -6730,6 +6827,10 @@ paths:
                       type: string
                       enum: [asc, desc]
                       default: asc
+                    nulls:
+                      type: string
+                      enum: [first, last]
+                      description: Where rows with no value go — PostgreSQL's NULLS FIRST / NULLS LAST. Absent, PostgreSQL's default (last ascending, first descending).
                 limit:
                   type: integer
                   minimum: 1
@@ -7066,7 +7167,8 @@ paths:
         children. With `changeLog`, every written row is logged to `PGC_ChangeLog` in the
         transaction, under one `batchId`. Gated by PGC_TableMap per table and kind of write;
         system and vector columns refused; vector columns with `embed_source` recomputed. The
-        edit policy is PROC's to enforce.
+        edit policy is PROC's to enforce. A row never becomes its own ancestor, as for
+        saveRows (`422 ancestor_cycle`).
       tags: [SERV-Entity]
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -7148,5 +7250,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VersionConflict'
+        '422':
+          description: The save would make a row its own ancestor — nothing written
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AncestorCycle'
         '500':
           description: Save failed — transaction rolled back

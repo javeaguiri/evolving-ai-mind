@@ -1,0 +1,176 @@
+{
+ "table_name": "PGD_Inventory",
+ "columns": [
+  {
+   "name": "id",
+   "type": "serial",
+   "primaryKey": true
+  },
+  {
+   "name": "created_at",
+   "type": "timestamptz",
+   "default": "now()",
+   "nullable": false
+  },
+  {
+   "name": "updated_at",
+   "type": "timestamptz",
+   "default": "now()",
+   "nullable": false
+  },
+  {
+   "name": "name",
+   "type": "varchar",
+   "nullable": false
+  },
+  {
+   "name": "name_embedding",
+   "type": "vector(2560)",
+   "nullable": true,
+   "embed_source": [
+    "name"
+   ]
+  },
+  {
+   "name": "description",
+   "type": "text",
+   "nullable": true
+  },
+  {
+   "name": "quantity",
+   "type": "numeric",
+   "default": "0",
+   "nullable": false
+  },
+  {
+   "name": "unit",
+   "type": "varchar",
+   "nullable": true
+  },
+  {
+   "name": "location",
+   "type": "varchar",
+   "nullable": true
+  },
+  {
+   "name": "purchase_date",
+   "type": "date",
+   "nullable": true
+  },
+  {
+   "name": "expiry_date",
+   "type": "date",
+   "nullable": true
+  },
+  {
+   "name": "value",
+   "type": "numeric",
+   "nullable": true
+  },
+  {
+   "name": "condition",
+   "type": "varchar",
+   "nullable": true
+  },
+  {
+   "name": "notes",
+   "type": "text",
+   "nullable": true
+  },
+  {
+   "name": "category_id",
+   "type": "integer",
+   "nullable": true
+  },
+  {
+   "name": "consumption_rate_per_day",
+   "type": "numeric",
+   "nullable": true
+  },
+  {
+   "name": "quantity_as_of",
+   "type": "timestamptz",
+   "nullable": true
+  },
+  {
+   "name": "last_purchase_qty",
+   "type": "numeric",
+   "nullable": true
+  },
+  {
+   "name": "consumption_rate_source",
+   "type": "text",
+   "nullable": true
+  },
+  {
+   "name": "item_type",
+   "type": "text",
+   "default": "'regular'",
+   "nullable": false
+  },
+  {
+   "name": "target_quantity",
+   "type": "numeric",
+   "nullable": true
+  },
+  {
+   "name": "unit_weight_kg",
+   "type": "numeric",
+   "nullable": true
+  }
+ ],
+ "foreign_keys": [
+  {
+   "name": "fk_inventory_category",
+   "column": "category_id",
+   "onDelete": "SET NULL",
+   "references": {
+    "table": "PGD_InventoryCategory",
+    "column": "id"
+   }
+  }
+ ],
+ "constraints": [
+  {
+   "name": "chk_inventory_quantity",
+   "type": "check",
+   "columns": [
+    "quantity"
+   ],
+   "expression": "quantity >= 0"
+  },
+  {
+   "name": "chk_inventory_value",
+   "type": "check",
+   "columns": [
+    "value"
+   ],
+   "expression": "value >= 0"
+  },
+  {
+   "name": "chk_pgd_inventory_consumption_rate_source",
+   "type": "check",
+   "columns": [
+    "consumption_rate_source"
+   ],
+   "expression": "consumption_rate_source IS NULL OR consumption_rate_source IN ('manual','learned')"
+  },
+  {
+   "name": "chk_pgd_inventory_item_type",
+   "type": "check",
+   "columns": [
+    "item_type"
+   ],
+   "expression": "item_type IN ('regular', 'emergency', 'untracked')"
+  },
+  {
+   "name": "chk_pgd_inventory_target_quantity",
+   "type": "check",
+   "columns": [
+    "target_quantity"
+   ],
+   "expression": "target_quantity IS NULL OR target_quantity >= 0"
+  }
+ ],
+ "display": null
+}

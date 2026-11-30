@@ -7,15 +7,18 @@
 // cell the policy opens an input (gates/Input.jsx) — a foreign key a select of the rows it may
 // name — the rest shown as read. A changed cell is marked; new rows come first; a removed row is
 // struck through and can be put back. Enter and the up and down arrows move between rows, left
-// and right between cells at the text's edge, as in a gate's grid (moveCell). Nothing is saved
-// here: the panel saves every edit at once.
+// and right between cells at the text's edge, as in a gate's grid (moveCell). A long text is one
+// line that opens larger when focused (LongText.jsx); reached by the keys, its text is not
+// selected, so a key pressed cannot replace it whole. Nothing is saved here: the panel saves
+// every edit at once.
 
 import { useRef }         from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input }          from '../gates/Input.jsx';
 import { moveCell }       from '../gates/gate.mjs';
 import { formatValue, isNumericColumn } from './format.mjs';
-import { editorFor, editsInGrid, cellText } from './edits.mjs';
+import { editorFor, editsInGrid, cellText, isLongText } from './edits.mjs';
+import { LongText }       from './LongText.jsx';
 
 /**
  * @param {object} props
@@ -52,7 +55,7 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
       if (target.tagName === 'SELECT' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;
       const to   = moveCell({ r, c }, e.key, size);
       const next = holder.current?.querySelector(`[data-cell="${to.r}:${to.c}"]`);
-      if (next) { e.preventDefault(); next.focus(); next.select?.(); }
+      if (next) { e.preventDefault(); next.focus(); if (next.tagName !== 'TEXTAREA') next.select?.(); }
     };
   }
 
@@ -60,6 +63,7 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
     name: `${key}-${column.name}`, label, optional: column.nullable !== false,
     ...editorFor(column),
     ...(column.references ? { options: options[column.name] ?? [] } : {}),
+    ...(column.values ? { options: column.values.map(v => ({ value: v, label: v })) } : {}),
     ...(String(column.type).toLowerCase() === 'boolean' ? { options: [{ value: 'true', label: t('records.yes') }, { value: 'false', label: t('records.no') }] } : {}),
   });
 
@@ -96,12 +100,15 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
                   const changed = column.name in cells;
                   const text    = changed ? cells[column.name] : line.row ? cellText(line.row[column.name], column) : '';
                   const problem = problems[`${line.key}:${column.name}`];
+                  const field    = fieldOf(column, line.key, `${lineLabel(line)} — ${column.label}`);
+                  const onChange = v => (line.added ? onAddedCell(line.key, column, v) : onCell(line.row, column, v));
+                  const keys     = { 'data-cell': `${r}:${c}`, onKeyDown: onKeyDown(r, c) };
                   return (
                     <td key={column.name} className={[changed && line.row && 'changed', problem && 'bad'].filter(Boolean).join(' ') || undefined}>
-                      <Input bare field={fieldOf(column, line.key, `${lineLabel(line)} — ${column.label}`)} value={text} problem={problem}
-                        disabled={disabled || removed}
-                        onChange={v => (line.added ? onAddedCell(line.key, column, v) : onCell(line.row, column, v))}
-                        inputProps={{ 'data-cell': `${r}:${c}`, onKeyDown: onKeyDown(r, c), className: 'cell' }} />
+                      {isLongText(column)
+                        ? <LongText field={field} value={text} problem={problem} disabled={disabled || removed} onChange={onChange} inputProps={keys} />
+                        : <Input bare field={field} value={text} problem={problem} disabled={disabled || removed} onChange={onChange}
+                            inputProps={{ ...keys, className: 'cell' }} />}
                     </td>
                   );
                 })}

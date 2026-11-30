@@ -20,13 +20,15 @@ export class ApiError extends Error {
    * @param {string} message
    * @param {object[]} [fields]
    * @param {object[]} [conflicts]  version_conflict's rows that moved
+   * @param {object[]} [cycles]     ancestor_cycle's rows that would become their own ancestors
    */
-  constructor(status, code, message, fields, conflicts) {
+  constructor(status, code, message, fields, conflicts, cycles) {
     super(message);
     this.status    = status;
     this.code      = code;
     this.fields    = fields;
     this.conflicts = conflicts;
+    this.cycles    = cycles;
   }
 }
 
@@ -66,7 +68,7 @@ export function createApiClient({ session, fetch }) {
     if (res.ok) return parsed;
     const error = parsed?.error;
     if (res.status === 502 || !error?.code) throw new ApiError(res.status, 'upstream_unavailable', error?.message ?? "Can't reach the home brain.");
-    throw new ApiError(res.status, error.code, error.message, error.fields, error.conflicts);
+    throw new ApiError(res.status, error.code, error.message, error.fields, error.conflicts, error.cycles);
   }
 
   return {

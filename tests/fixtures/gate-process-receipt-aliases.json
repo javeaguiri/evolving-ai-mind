@@ -1,0 +1,279 @@
+{
+ "step": "11",
+ "type": "HUMAN_GATE",
+ "dialog": {
+  "title": "Show the three-tier inventory match plan before writing anything, with a checklist of the LLM-decided matches the user may choose to save as aliases",
+  "fields": [
+   {
+    "type": "typography",
+    "value": "**Inventory update plan** — review before applying.\n\n✅ **Auto-matched** (18 items — 16 by exact alias, the rest by the LLM)\n🔍 **LLM-resolved** (1 items — review reasons in panel)\n🆕 **New items** (2 items will be created)\n\n**Aliases:** the list below holds the 3 matches the LLM decided. Tick only the ones that are right; each ticked match is saved as an alias and will auto-match on future receipts without the LLM. Leave it empty to save none.\n\nApply to update inventory."
+   },
+   {
+    "name": "save_aliases",
+    "type": "input",
+    "label": "Save as aliases (tick only correct matches)",
+    "options": [
+     {
+      "label": "T.VERANO LIMON PACK6 → Tinto de Verano Lemon Don Simon",
+      "value": "0"
+     },
+     {
+      "label": "CERVEZA NEGRA LATA → Beer",
+      "value": "1"
+     },
+     {
+      "label": "CHICLE HIERBABUENA → Orbit Mint Gum 22 Units",
+      "value": "2"
+     }
+    ],
+    "optional": true,
+    "input_type": "multi_select"
+   },
+   {
+    "type": "reveal",
+    "content": [
+     {
+      "unit": "each",
+      "name_en": "Raffia Bag",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 256,
+      "name_original": "BOLSA RAFIA",
+      "inventory_name": "Raffia Bag",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Orange Isotonic Drink",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 110,
+      "name_original": "ISOTÓNICO NARANJA",
+      "inventory_name": "Sports Drink",
+      "quantity_delta": 2
+     },
+     {
+      "unit": "each",
+      "name_en": "Basil Sauce",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 8,
+      "name_original": "SALSA ALBAHACA",
+      "inventory_name": "Pasta Sauce",
+      "quantity_delta": 2
+     },
+     {
+      "unit": "each",
+      "name_en": "Pistachio Roasted 0% Salt",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 45,
+      "name_original": "PISTACHO TOST 0% SAL",
+      "inventory_name": "Roasted Unsalted Pistachios",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Pistachio Roasted Salted",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 16,
+      "name_original": "PISTACHO TOSTADO SAL",
+      "inventory_name": "Salted Roasted Pistachios",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Beer",
+      "item_type": "untracked",
+      "confidence": "HIGH",
+      "inventory_id": 107,
+      "name_original": "CERVEZA",
+      "inventory_name": "Beer",
+      "quantity_delta": 4
+     },
+     {
+      "unit": "each",
+      "name_en": "Cooked Red Beans",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 29,
+      "name_original": "ALUBIA ROJA COCIDA",
+      "inventory_name": "Cooked White Beans",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Classic Potato Chips",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 189,
+      "name_original": "PAT. CLASSICAS",
+      "inventory_name": "Classic Chips",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Vegetable Sticks",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 126,
+      "name_original": "STICKS CON VEGETALES",
+      "inventory_name": "Vegetable Sticks",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Shortcrust Pastry Dough",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 222,
+      "name_original": "MASA QUEBRADA BRISA",
+      "inventory_name": "Pizza Base",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Oat Flakes",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 228,
+      "name_original": "COPOS DE AVENA",
+      "inventory_name": "Oat Flakes",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Toilet Paper 4-Pack",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 70,
+      "name_original": "PAPEL HIGIÊNICO 4 CA",
+      "inventory_name": "Toilet Paper 4-Pack",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "kg",
+      "name_en": "Red Seedless Grapes",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 42,
+      "name_original": "UVA ROJA S/S",
+      "inventory_name": "Grapes",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Sweet & Sour Red Apple Bag",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 224,
+      "name_original": "ROJA ACIDULCE BOLSA",
+      "inventory_name": "Sweet Red Pepper Bag",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "each",
+      "name_en": "Sweet Red Apple Bag",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 224,
+      "name_original": "ROJA DULCE BOLSA",
+      "inventory_name": "Sweet Red Pepper Bag",
+      "quantity_delta": 1
+     },
+     {
+      "unit": "kg",
+      "name_en": "Banana",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 139,
+      "name_original": "BANANA",
+      "inventory_name": "Banana",
+      "quantity_delta": 1.054
+     },
+     {
+      "unit": "can",
+      "name_en": "Dark Beer Can",
+      "item_type": "untracked",
+      "confidence": "HIGH",
+      "inventory_id": 107,
+      "name_original": "CERVEZA NEGRA LATA",
+      "inventory_name": "Beer",
+      "quantity_delta": 2
+     },
+     {
+      "unit": "pack",
+      "name_en": "Mint Gum",
+      "item_type": "regular",
+      "confidence": "HIGH",
+      "inventory_id": 124,
+      "name_original": "CHICLE HIERBABUENA",
+      "inventory_name": "Orbit Mint Gum 22 Units",
+      "quantity_delta": 1
+     }
+    ],
+    "button_label": "✅ Auto-matched"
+   },
+   {
+    "type": "reveal",
+    "content": [
+     {
+      "unit": "pack",
+      "name_en": "Summer Lemon Tea 6-Pack",
+      "item_type": "unknown",
+      "confidence": "MEDIUM",
+      "inventory_id": 120,
+      "match_reason": "Alias 'TINTO VERANO LIMON' (similarity 0.600) matches the receipt item, referring to the same summer lemon beverage product",
+      "name_original": "T.VERANO LIMON PACK6",
+      "inventory_name": "Tinto de Verano Lemon Don Simon",
+      "quantity_delta": 1
+     }
+    ],
+    "button_label": "🔍 LLM-resolved"
+   },
+   {
+    "type": "reveal",
+    "content": [
+     {
+      "unit": "each",
+      "name_en": "Nachos",
+      "quantity": 1,
+      "item_type": "regular",
+      "name_original": "NACHOS",
+      "inferred_category": "snacks"
+     },
+     {
+      "unit": "each",
+      "name_en": "Traditional",
+      "quantity": 1,
+      "item_type": "regular",
+      "name_original": "TRADICIONAL",
+      "inferred_category": "bakery"
+     }
+    ],
+    "button_label": "🆕 New items"
+   },
+   {
+    "type": "actions",
+    "buttons": [
+     {
+      "label": "Apply",
+      "style": "primary",
+      "action": "confirm"
+     },
+     {
+      "label": "Skip inventory",
+      "style": "default",
+      "action": "cancel"
+     }
+    ]
+   }
+  ],
+  "gate_id": "715f6917-a651-47b0-a2de-f08103f84e26",
+  "option_source": "static"
+ },
+ "traceId": "d69fbf36-4308-4038-aed7-59f70081bd61",
+ "gate_type": "form",
+ "workflowRunId": 1103
+}

@@ -325,8 +325,9 @@ artifact beside the table's `PGC_Schema` row:
 
 | Level | Declares | Where |
 |---|---|---|
-| **Field** | Open to direct edits, or not | `PGC_EditPolicy.columns` — a column named `true` is open |
+| **Field** | Open to direct edits, or not | `PGC_EditPolicy.columns` — a column named `true` is open; `{ "stamp": "<column>" }` opens it and stamps a timestamp column with each direct save's time (`arch-web-app.md` §6.4.2) |
 | **Table** | Whether direct add and direct delete are allowed | `PGC_EditPolicy.add_rows`, `.delete_rows` |
+| **New row** | The value a row added directly is given for a column it does not send | `PGC_EditPolicy.defaults` (`arch-web-app.md` §6.4.1) |
 
 Illustrations: flashcard front and back are editable while session results are read-only; a
 portfolio's holdings are editable, with add and delete allowed; a session table allows neither.

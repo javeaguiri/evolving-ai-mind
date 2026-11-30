@@ -58,6 +58,47 @@
     "moved": "Not saved — changed by someone else since you opened it: {rows}. Your changes to those rows were dropped; the rest are kept. Save again.",
     "movedChanged": "{name} was changed",
     "movedDeleted": "{name} was deleted",
+    "cycle": "Not saved — {rows} can’t be placed under itself or one of its own. Your changes are kept: choose another and save again.",
+    "noMatch": "Nothing matches these filters",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "filtered": "filtered",
+    "sorted": { "asc": "sorted ascending", "desc": "sorted descending" },
+    "sort": {
+      "oldest": "Oldest first",
+      "newest": "Newest first",
+      "smallest": "Smallest first",
+      "largest": "Largest first",
+      "az": "A to Z",
+      "za": "Z to A"
+    },
+    "menu": {
+      "label": "{column}: sort and filter",
+      "sort": "Sort",
+      "filter": "Filter",
+      "apply": "Apply",
+      "clear": "Clear",
+      "noSort": "{column} can’t be sorted.",
+      "noSortKey": "{column} can’t be sorted: it holds a row of another table, not the name you read.",
+      "from": "From",
+      "to": "To",
+      "atLeast": "At least",
+      "atMost": "At most",
+      "contains": "Contains",
+      "any": "Either",
+      "problem": {
+        "date": "Must be a date",
+        "number": "Must be a number",
+        "order": "The first must not be after the second"
+      }
+    },
+    "chip": {
+      "range": "{column}: {from} – {to}",
+      "contains": "{column} contains “{text}”",
+      "any": "{column}: {values}",
+      "is": "{column}: {value}",
+      "remove": "Remove filter: {filter}"
+    },
     "problem": {
       "column_not_editable": "{name} can’t be edited",
       "table_not_editable": "{name} can’t be edited here",

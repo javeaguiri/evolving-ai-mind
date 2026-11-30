@@ -188,7 +188,8 @@ No linter or formatter is configured. Code review is done against `docs/code-rev
 | `node dev_scripts/deploy-web.mjs [--check]` | Ship the web app (`sam deploy` does not): `npm audit` gate, esbuild into `dist/web/`, upload what changed, refresh CloudFront's `/index.html`; `--check` uploads nothing. A rerun prints "no changes — already current" |
 | `node dev_scripts/upsert-page.mjs [household/pages.json] [--check]` | Push web app pages to `PGC_Page`: no file = the generic Home seed (only created, never overwrites); a file = the household's pages, a new version when changed. Each panel checked against the live registry first; `--check` writes nothing |
 | `node dev_scripts/upsert-domain-display.mjs [household/domains.json] [--check]` | Push `PGC_DomainHelp.display` (a domain's label and menu visibility): no file = the seed's rows, a file = the household's domains. Existing domains only; compared by value, so a rerun prints "no changes" |
-| `node dev_scripts/upsert-edit-policy.mjs household/edit-policy.json [--check]` | Push `PGC_EditPolicy` (what the web may edit directly, per table). No system seed; every entry checked against the live registry first, system columns never opened; compared by value, so a rerun prints "no changes" |
+| `node dev_scripts/upsert-edit-policy.mjs household/edit-policy.json [--check]` | Push `PGC_EditPolicy` (what the web may edit directly, per table, and a new row's `defaults`). No system seed; every entry checked against the live registry first, system columns never opened; compared by value, so a rerun prints "no changes" |
+| `node dev_scripts/upsert-table-display.mjs household/display.json [--check]` | Push `PGC_Schema.display` (a column's label, `hidden`, format) for the household's tables. No system seed; every entry checked against the live registry and edit policy (a hidden column must leave every new row completable); compared by value, so a rerun prints "no changes" |
 | `node dev_scripts/upsert-schema-registry.mjs [--check]` | Push PGC tables' `PGC_Schema` registry rows from `seed_PGC_Schema.json`; refuses any row the live database disagrees with |
 | `node dev_scripts/pull-prompt.mjs` | Pull prompts from DB to seed file |
 | `node dev_scripts/backfill-embeddings.mjs` | Embed PGC_DomainHelp rows |
@@ -248,7 +249,9 @@ Full data/SERV API + curl cookbook: `docs/arch-data.md` — PGC schema, SERV end
 
 ## Current State
 
-Sprints 7–19: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-19.md` (outcome, validation, retro).
+Sprints 7–20: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-20.md` (outcome, validation, retro).
+
+**Sprint 20 closed 2026-11-30 → 8 days, branch `sprint/20-web-usability`. 2178 → 2350 unit tests. AC1–AC6, AC8, AC11 met; AC9 built, its live check at the next receipt; AC7, AC10 withdrawn (no defect).** **The web is comfortable for everyday editing.** A column's display in the registry — `PGC_Schema.display` (label, `hidden`, format) from `household/display.json`, read by every view; currency in its row's currency, percent, number, date. A grid sorted and filtered on the server from its column menus. An entity's grid edits its root table. A row never its own ancestor in a self-referencing table (SERV `422 ancestor_cycle`). The edit policy's `defaults` and a column's **stamp** — `{ "stamp": "<timestamptz column>" }`, set by PROC to the save's time on every direct save that sets the column (an inventory quantity keeps `quantity_as_of`, the decay's anchor). A foreign key's choices read again at each Edit. A pick-several field as tick boxes; a long text opening over its cell. The household's policy opens flashcards, spending categories, budgets (no adds), recurring expenses, inventory with aliases and categories, ingredients; Flashcards page, Money v9, Inventory v4. Spec 3.18.0.
 
 **Sprint 19 closed 2026-11-22 → 1 day, branch `sprint/19-web-records`. 1976 → 2178 unit tests. All 8 ACs met, seven live, AC7 by review and tests.** **The household views and edits records on the web.** A table is edited in a grid and an entity — a recipe — as one document, each saved at once in one transaction, checked against the version every row was read at (`updated_at::text`; `409 version_conflict` names what moved and nothing is written). SERV `saveRows`/`saveEntity` on the shared `row-writes.mjs`; `PGC_ChangeLog` written in the same transaction through the save's own connection (PGC and PGD are one database). The edit policy, `PGC_EditPolicy` (`add_rows`, `delete_rows`), from `household/edit-policy.json`, checked in PROC on the direct path only, a request refused whole (`403 not_editable`). PROC's record routes on `/sources/{source}/…` (schema with `editable` and `references`, `with_version`, the grid's and the document's saves) and `GET /domains/{domain}` — an entity with child tables is one panel, its children inside its documents unless themselves an entity's root. A foreign key is a drop-down of existing rows by label, never a typed id, and shown by label. Each panel in an error boundary. The `list` view retired.
 
@@ -256,11 +259,11 @@ Sprints 7–19: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-19.
 
 **Sprint 17 closed 2026-11-17 → 3 days, branch `sprint/17-web-front`. 1571 → 1774 unit tests.** The household uses the brain from a web page — Phase 0's front end: the SPA on S3 + CloudFront (`dxghnv4qmxz62.cloudfront.net`), Cognito sign-in with TOTP, `WebApiFunction` an allow-list calling PROC as the token's `sub`; shipped by `dev_scripts/deploy-web.mjs`, not `sam deploy`. Pages of panels from `PGC_Page`; every gate type answered in the browser.
 
-Read `docs/sprints/sprint-19.md` (outcome, retro) before scoping Sprint 20.
+Read `docs/sprints/sprint-20.md` (outcome, retro) before scoping Sprint 21.
 
 ### Open Work
 
-None — Sprint 20 not yet scoped. Candidates: the registry's `display` metadata (a column's label and format, `order_by` for an ordered child list) — the page editor's prerequisite (backlog); the page editor itself; *Ask Novia about this*; `chart`/`metric` panels; Novia's domain procedure setting the edit policy and display (backlog); the backlog's web items (custom domain, managing a session's topic).
+None — Sprint 21 not yet scoped. Carried: AC9's live check (the alias picker as tick boxes) at the next receipt. Candidates: the page editor (its prerequisite, the registry's `display`, is built); *Ask Novia about this*; `chart`/`metric` panels; Novia's domain procedure setting the edit policy, display and stamps (backlog); a person's view presets (backlog); the registry's `Spendingcategorie` entity, deliberately (Slack's generic CRUD reads a domain's first entity row); the backlog's web items (custom domain, managing a session's topic).
 
 ### Deferred
 

@@ -77,6 +77,26 @@ export function childTablesOf(entity, tables) {
 }
 
 /**
+ * The values a `col IN ('a', 'b')` check constraint allows, by column. Other checks say nothing
+ * here. Shared by step-executor (a reference table's allowed values) and PROC's edit policy (a
+ * default must be one of them).
+ *
+ * @param {object[]} constraints  PGC_Schema.constraints
+ * @returns {Record<string, string[]>}
+ */
+export function checkInValues(constraints = []) {
+  const result = {};
+  for (const c of constraints ?? []) {
+    if (c.type !== 'check' || !c.expression) continue;
+    const m = c.expression.match(/^(\w+)\s+IN\s+\((.+)\)$/i);
+    if (!m) continue;
+    const vals = m[2].match(/'([^']+)'/g)?.map(v => v.slice(1, -1)) ?? [];
+    if (vals.length > 0) result[m[1]] = vals;
+  }
+  return result;
+}
+
+/**
  * A table's name as a person reads it, until the registry holds table labels: `PGD_RecipeSteps`
  * is "Recipe steps". Shared by PROC (a domain's sources) and the web app (a document's headings).
  *

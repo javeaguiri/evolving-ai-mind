@@ -51,7 +51,7 @@ import {
 } from './template-resolver.mjs';
 import { runSimulation, runLevel1StaticAnalysis } from './simulation-engine.mjs';
 import { loadStepTypeContracts } from './step-type-registry.mjs';
-import { pickLabelColumn }              from '../shared/schema-utils.mjs';
+import { pickLabelColumn, checkInValues } from '../shared/schema-utils.mjs';
 
 // ---------------------------------------------------------------------------
 // Public dispatch — routes to the correct handler by step.type
@@ -1198,15 +1198,7 @@ async function executeServEntitySchema({ step, localState, traceId }) {
   // Returns { colName: ['val1', ...] } for CHECK IN constraints on a ref table.
   function refCheckAllowedValues(tableName) {
     const row = (schemaResp.rows ?? []).find(r => r.table_name === tableName);
-    const result = {};
-    for (const c of (row?.constraints ?? [])) {
-      if (c.type !== 'check' || !c.expression) continue;
-      const m = c.expression.match(/^(\w+)\s+IN\s+\((.+)\)$/i);
-      if (!m) continue;
-      const vals = m[2].match(/'([^']+)'/g)?.map(v => v.slice(1, -1)) ?? [];
-      if (vals.length > 0) result[m[1]] = vals;
-    }
-    return result;
+    return checkInValues(row?.constraints);
   }
 
   const rootColumns    = userColumns(rootTable);

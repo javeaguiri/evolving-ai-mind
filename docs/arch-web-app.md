@@ -3,11 +3,13 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 0.10
+Version: 0.12
 Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
-Last updated: 2026-11-17 (v0.10 — Phase 0 built, Sprint 17: a grid split at each `group`, a subheading over its own table (§5.2, decision K); `followup_prompt` drawn as Slack draws it (§5.2); a records column's `label` and `format` (§4.2); menus from data (§13); §7.2's code layout as built)
+Last updated: 2026-11-29 (v0.12, proposed for Sprint 20 — a grid sorted and filtered by the viewer, on the server (§6.2.1))
+Previously: 2026-11-28 (v0.11, Sprint 20 — a column's display in the registry: `label`, `hidden` and the formats, from `household/display.json` (§6.3.1–§6.3.3); a new row's values from the edit policy's `defaults` (§6.4.1))
+Previously: 2026-11-17 (v0.10 — Phase 0 built, Sprint 17: a grid split at each `group`, a subheading over its own table (§5.2, decision K); `followup_prompt` drawn as Slack draws it (§5.2); a records column's `label` and `format` (§4.2); menus from data (§13); §7.2's code layout as built)
 Previously: 2026-11-15 (v0.6 — a records panel names its source, not a widget: grid, list and document are views the viewer switches between without changing the panel's config; chart, metric and report stay widgets, on a summary panel. §2.3, §4.2, §4.4, §6.2, §6.3, §10)
 Previously: 2026-10-31 (v0.5, on Javear's review of v0.4 — the navigator becomes Pages, Domains and Activity menus across the top bar; Novia moves to the left; 🏠 always goes Home; Phase 0 draws the household's own pages read-only, with every widget but `form`; a session's topic is set only from its panel)
 Previously: 2026-10-31 (v0.4 — console layout, pages of panels, widgets as data views, renderer-owned ceilings)
@@ -476,6 +478,7 @@ Each entry is a form; none is a page of data.
 | **Language** | The user's language (§13) | 1 |
 | **Dates & numbers** | Date format, timezone, number and currency format; the household currency | 1 |
 | **Appearance** | Wallpaper, light or dark | 1 |
+| **Views** | The person's own presets for a records panel — its sort, filters, hidden columns and column formats — over the panel's config and each column's description (§6.2.1, §6.3.1) | 1 |
 
 ### 4.8 Routes
 
@@ -567,7 +570,7 @@ is the workflow's, in the message.
 |---|---|
 | `text`, `textarea` | Text box, text area |
 | `number` | A text box with numeric keyboard; validated by the shared rule (decimal comma accepted, `decimal: false` for whole numbers, `min`/`max`) on blur and again by `WebApiFunction` |
-| `select`, `multi_select`, `radio`, `checkbox` | Native select, multi-select list, radio group, checkbox group; `''` is "none" |
+| `select`, `multi_select`, `radio`, `checkbox` | Native select; a list of tick boxes, each choice's label whole on as many lines as it needs, the list scrolling only downwards (never a native multiple select, which cuts a long label on a phone); radio group; checkbox group; `''` is "none" |
 | `date`, `time`, `datetime` | Native date, time, date-time inputs |
 
 `optional: false` is enforced before sending; `resumeGate`'s own check stays the authority.
@@ -613,9 +616,9 @@ follows for step types.
 | `date`, `timestamptz` | Date picker |
 | `numeric`, `integer`, `real` | Number box — the shared rule, decimal comma accepted |
 | A `check` constraint of the form `col IN (…)` | Dropdown of those values |
-| An entry in `foreign_keys` | Dropdown showing the referenced table's label column (`pickLabelColumn`), saving the id |
+| An entry in `foreign_keys` | Dropdown showing the referenced table's label column (`pickLabelColumn`), saving the id; its rows read again at each Edit, and each time a document opens a record, so a row added since — in its own grid or anywhere — is offered |
 | `boolean` | Checkbox |
-| `varchar`, `text` | Text box; text area for `text` |
+| `varchar`, `text` | Text box; for `text`, a long text — in a grid one line that, focused, opens larger over the page anchored to its cell, at least 22rem wide (a phone's full width); Enter a new line, Escape or leaving it closes it (decision AF, `records/LongText.jsx`); in a document's root form a text area |
 | `id`, `created_at`, `updated_at`, `*_embedding`, the soft-delete column | Not shown |
 
 `nullable: false` makes a cell required. A foreign key declared `ON DELETE SET NULL` on a NOT NULL
@@ -636,12 +639,62 @@ switch wherever its source fits; a specialised summary — a portfolio chart —
 Computed values (market value = quantity × price) come from a database view registered like a
 table and shown read-only, never from arithmetic in the app.
 
+#### 6.2.1 Sort and filter a grid (Sprint 20)
+
+**Mock-up:** `docs/web-app-mockup/grid-sort-filter-v0.12.html`, published as an artifact for review.
+
+A person sorts a grid by one column and filters it by any of its shown columns. Both are done by
+the server, through the rows read's own `order_by` and `filter` (§3.2), never in the browser: a grid
+holds one page of rows, and sorting or filtering what is loaded would misstate the rest. A changed
+sort or filter reads the rows again from the first page; reading on (§4.2) continues in the same
+order and under the same filter, so every matching row is reached and none twice — the order always
+ends on `id`.
+
+**Where it starts and what it keeps.** The viewer's choice, not the page's: it writes no page
+version. A panel's own `order_by` is where the grid starts and what clearing the sort returns to; a
+panel's own `filter` (`deleted_at is_null`) is always applied beneath the viewer's and is never
+shown or offered for removal. The choice is remembered per panel on the device, as the view is
+(§4.2), and every filter in force is shown above the grid as a chip, so rows a filter leaves out
+are never a mystery. Once a person's preferences are stored (Settings › Views, §4.7), the same choices are
+kept there, for that person on every device, with hidden columns and formats beside them; each
+layer is applied key by key over the one beneath — the column's description, the panel's config,
+the person's presets, the choice of the moment.
+
+**The column menu.** Each shown column's heading is a button opening its menu (on a phone, a sheet
+from the bottom): the sort its type offers, then its filter, then *Apply* and *Clear*. A sorted
+heading shows ▲ or ▼; a filtered one a mark. A chip's × removes its filter; *Clear filters* removes
+them all. While the grid is being edited the menus are closed to it — a re-read would drop edits to
+rows it no longer shows — and the edit grid edits the rows as sorted and filtered.
+
+| Column (registry type) | Sort | Filter | Sent as |
+|---|---|---|---|
+| `date` | Oldest first · Newest first | From, to — either may be left open | `gte`, `lte` on `YYYY-MM-DD` |
+| `timestamptz` | Oldest first · Newest first | From, to — days in the user's timezone | `gte` the first day's start, `lt` the day after the last, as instants |
+| A number | Smallest first · Largest first | At least, at most — read as an edited cell is (§6.1): decimal comma, a currency sign dropped | `gte`, `lte` |
+| `varchar`, `text` | A to Z · Z to A | Contains — case ignored | `ilike` `%…%`, the text's `%`, `_` and `\` escaped |
+| A `col IN (…)` check | A to Z · Z to A | Any of its values, ticked | `in` |
+| A foreign key | — | Any of the rows it may name, ticked, by label (§6.1) | `in` the ids |
+| `boolean` | — | Yes · No | `eq` |
+| Anything else (`jsonb`, arrays) | — | — | — |
+
+A foreign key is not sorted: its value is an id, and the label a person reads is another table's.
+Rows with no value come last in either direction (`NULLS LAST`). Text sorts by the database's
+collation, which is linguistic — `Ajolote` beside `AJOLOTE`, `Barcelo` beside `Barceló`. A
+column's filter combines with every other column's (all must hold); within a column, the ticked
+values are any of them.
+
+**What the server gains.** Two standard SQL forms SERV's read does not yet accept: `ilike`
+(PostgreSQL's case-ignoring `LIKE`) among the filter operators, and `NULLS FIRST` / `NULLS LAST`
+on an `order_by` term (`query-utils.mjs` `normalizeOrderBy`). PROC passes both through and checks
+each column named is registered, as it does now.
+
 ### 6.3 Display metadata — in the registry
 
-A `display` object, on the table (`PGC_Schema`) and on the entity (`PGC_EntitySchema`). Every key
-is optional; absent keys fall back to the defaults above. It is an evolving artifact: Novia proposes
-it with a domain's tables, the domain-confirming gate shows it, and it is changed like any other
-registry fact.
+A `display` object, on the table (`PGC_Schema.display`) and on the entity (`PGC_EntitySchema`). Every
+key is optional; absent keys fall back to the defaults above. It is an evolving artifact, changed like
+any other registry fact: the household's is written from `household/display.json` by
+`dev_scripts/upsert-table-display.mjs` (§6.3.3); Novia will propose it with a domain's tables, and the
+page editor will change it.
 
 | Key | Level | Meaning |
 |---|---|---|
@@ -651,15 +704,72 @@ registry fact.
 | `icon` | Domain, workflow | A name from the app's own icon set; an unknown name draws the default |
 | `order`, `menu` | Domain, workflow | Position in the *Domains* menu and in workflow panels; `menu: false` keeps a workflow out of them |
 | `run_label` | Workflow | How one run is named in lists — a `{{…}}` template over the run's `local_state` (§2.4) |
-| `columns` | Table | Order, and per column: `label` (string or language map), `hidden`, `width` |
-| `format` | Column | `currency` with `currency_column` (the row's own currency column) or a fixed code; `percent`; `date` |
+| `columns` | Table | Per column, by name: `label`, `hidden`, a format (§6.3.1, §6.3.2); later `width`, and the order |
 | `total` | Column | `sum` — a totals row on a grid |
 | `soft_delete` | Table | The column a delete sets (`deleted_at`); rows with it set are hidden |
 | `order_by` | Table, child collection | Default sort; a child list ordered by it can be reordered by dragging |
 | `default_filter` | Table | The filter a grid opens on — e.g. the current month |
 
 The edit policy (`arch-home-brain.md` §4.8) sits beside it, in `PGC_EditPolicy`: the columns open
-to direct edits, and `add_rows` and `delete_rows`, per table.
+to direct edits, `add_rows` and `delete_rows`, and the values a new row is given (§6.4.1), per table.
+Display changes no value and opens nothing.
+
+#### 6.3.1 A column's display (Sprint 20)
+
+`display.columns` is an object keyed by column name:
+
+```json
+{ "columns": {
+    "amount":      { "format": "currency", "currency_column": "currency" },
+    "currency":    { "hidden": true },
+    "category_id": { "label": { "en": "Category", "es": "Categoría" } }
+} }
+```
+
+| Key | Value | Meaning |
+|---|---|---|
+| `label` | A string or a language map (§13) | What a person reads instead of the name. Without one, the humanised name, marked `labelFallback` |
+| `hidden` | `true` or `false` | Shown by no view: grid, edit grid, document, drawer. Still read — a format may need it (`currency_column`) — and a new row still gets its value (§6.4.1) |
+| `format`, `currency`, `currency_column`, `decimals` | §6.3.2 | How the value is shown |
+
+**One description of a column, everywhere.** PROC describes each column once, from the registry and
+the edit policy, and `GET /sources/{source}/schema` and `GET /sources/{source}/rows` both carry it —
+each child table of an entity from its own `PGC_Schema.display`. Every view reads it; none reads the
+registry. A records panel's own column entry (§4.2) overrides it key by key, and a panel that names
+a hidden column shows it.
+
+#### 6.3.2 Formats
+
+Every format is drawn through `Intl` in the user's locale (§13), never a literal symbol.
+
+| `format` | Column types | Shows (`es-ES`) | Options |
+|---|---|---|---|
+| `currency` | numeric | `5,30 €` | Exactly one of `currency_column` — a text column of the same table holding the row's ISO 4217 code — or `currency`, a fixed code. The currency's own decimals unless `decimals` |
+| `percent` | numeric | `12,5 %` | The value stored is a fraction: `0.125` shows as `12,5 %`. `decimals`, at most, default 1 |
+| `number` | numeric | `1.234,50` | `decimals` — exactly that many, required |
+| `date` | `date`, `timestamptz` | `13 nov 2026` | A timestamp shown as its day in the user's timezone |
+
+`decimals` is a whole number from 0 to 6. Without a format, a number is grouped with its own
+decimals, a `date` is a day and a timestamp a day and time. A row whose `currency_column` holds no
+ISO code shows a plain number, never a guessed symbol. A format shows a value; an editor shows the
+value itself, decimal comma accepted (§6.1).
+
+#### 6.3.3 Written from the household's file
+
+`household/display.json` is an array of `{ "table_name": "PGD_…", "columns": { … } }`; each entry is
+that table's whole `display`. `node dev_scripts/upsert-table-display.mjs household/display.json
+[--check]` checks every entry against the live registry and edit policy, and writes nothing if any
+fails:
+
+- a registered `PGD_` table; each column one of its own, not a vector column; no key but those of §6.3.1;
+- a format the column's type takes (§6.3.2), `currency` with exactly one of its options, a code of
+  three capital letters, a `currency_column` of text type;
+- a hidden column a new row can still fill (§6.4.1).
+
+It then compares each entry with `PGC_Schema.display` by value and writes only what differs, through
+SERV `updateRows` (`PGC_TableMap` allows `PGC_Schema` updates, not inserts or deletes); a rerun prints
+"no changes". A table the file does not name keeps its `display`. A column named in a live `display`
+that its table no longer has is reported, and ignored by the views.
 
 ### 6.4 Saving
 
@@ -676,6 +786,68 @@ removed is checked against the version it was read at, and any that moved fails 
 
 A document's children are read by `getEntity` with `withVersion` (`children`, by table name). PROC's
 record routes call these after checking the edit policy; the web never reaches SERV.
+
+An entity's grid edits its root table: Edit is offered where the root table's policy opens a
+column the grid shows or lets rows be added or removed, and the save is that table's rows —
+`POST /sources/{root table}/rows`, under that table's policy — never the entity's. A document
+offers Save and Discard only where the policy opens something in it: a column of its root, or a
+child table's column, new rows or removal.
+
+**A record never becomes its own ancestor.** In a table whose foreign key references the table
+itself (`PGD_Decks.parent_id`), both saves refuse a row whose new parent is the row or one of its
+descendants, as the table stands after the save's own writes — so two moves that close a cycle
+together are refused too: `422 ancestor_cycle`, naming each row, nothing written. A save changing
+that key takes a transaction lock on the table first, so two such saves run one after the other.
+The web names the rows and keeps the edits.
+
+#### 6.4.1 A new row's values (Sprint 20)
+
+`PGC_EditPolicy.defaults` — `{ "<column>": <value> }`, a literal per column — gives every row the
+direct path adds a value for each column it does not send: a grid's new row, a new document's root,
+a document's new child row. PROC fills them after the policy check and before SERV, so the value
+is the household's whatever the browser sent. A column needs no opening to carry a default; an
+open column's default is the value its editor opens new rows with (`initial` on the schema's
+column), and the person may change it. Workflows never meet the defaults: any writer but the
+direct path gets the database's own column default.
+
+```json
+{ "table_name": "PGD_Expenses",
+  "columns":  { "date": true, "title": true, "amount": true, "category_id": true },
+  "defaults": { "currency": "EUR", "payment_method": "debit" },
+  "add_rows": true, "delete_rows": true }
+```
+
+`dev_scripts/upsert-edit-policy.mjs` checks each default against the live registry: a column of
+the table, not one the system maintains; a value of the column's type — text a string, a number a
+number (whole for an integer), a `date` `YYYY-MM-DD`, a boolean `true` or `false`; one of the values
+of a `col IN (…)` check where there is one; for a foreign key, the id of an existing row.
+
+**Every new row can be completed.** On a table whose policy allows `add_rows`, each column that is
+required (`nullable: false`) and has no database default must be one a new row is given: open and
+shown, or with a default. Both scripts check it — `upsert-table-display.mjs` when it hides a column,
+`upsert-edit-policy.mjs` when it opens `add_rows`, closes a column or removes a default — each
+against the other's live rows, through one pure function.
+
+#### 6.4.2 A column's stamp (Sprint 20)
+
+A column the policy opens may name a **stamp** — a timestamp column set to the save's time whenever
+a direct save sets the opened column. It keeps a value that is only meaningful with its moment
+true when the person changes it on the web: an item's `quantity` counts from `quantity_as_of`, and a
+workflow that decays the quantity measures the days since it.
+
+```json
+{ "table_name": "PGD_Inventory",
+  "columns": { "quantity": { "stamp": "quantity_as_of" }, "name": true },
+  "add_rows": true, "delete_rows": true }
+```
+
+A column's entry is `true` (open) or `{ "stamp": "<column>" }` (open, and stamped). PROC sets the
+stamp after the policy check, with the defaults, on every update that changes the column and every
+new row that carries it — the grid's save, a document's root and its child rows — so the time is the
+server's whatever the browser sent; the stamped column needs no opening. Workflows never meet it:
+any writer but the direct path sets its own. `upsert-edit-policy.mjs` checks each stamp against the
+live registry: a `timestamptz` (or `timestamp`) column of the table, not the system's, not itself
+open, not the opened column, and not a child row's parent key.
 
 ---
 

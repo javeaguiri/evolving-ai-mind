@@ -1,0 +1,294 @@
+<title>Grid Sort and Filter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: the app's shell — one records panel on the ground, its column menus as popovers (a sheet on a phone), the read it sends beneath. Tokens from src/ui/web/app/styles.css. */
+:root {
+  --ink: #15191e; --muted: #586170; --line: #dce0e5; --soft: #eef1f4; --paper: #ffffff; --ground: #f4f5f7;
+  --control: #c9cfd6; --accent: #0d6a6a; --accent-ink: #0a5555; --accent-soft: #e3f1f0; --warn-soft: #fff3c4;
+  --scrim: rgba(21, 25, 30, .35); --shadow: rgba(0, 0, 0, .14); --on-accent: #ffffff;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --ink: #e8eaed; --muted: #a0a7b1; --line: #353b43; --soft: #262b31; --paper: #1b1f24; --ground: #121519;
+  --control: #4a525b; --accent: #4fb3a9; --accent-ink: #7fd1c8; --accent-soft: #173634; --warn-soft: #3d2c12;
+  --scrim: rgba(0, 0, 0, .55); --shadow: rgba(0, 0, 0, .45); --on-accent: #0b1f1e; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --ink: #e8eaed; --muted: #a0a7b1; --line: #353b43; --soft: #262b31; --paper: #1b1f24; --ground: #121519;
+  --control: #4a525b; --accent: #4fb3a9; --accent-ink: #7fd1c8; --accent-soft: #173634; --warn-soft: #3d2c12;
+  --scrim: rgba(0, 0, 0, .55); --shadow: rgba(0, 0, 0, .45); --on-accent: #0b1f1e; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--ink); font: 14px/1.45 var(--sans); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+.wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+.intro h1 { font-size: 18px; margin: 0 0 4px; text-wrap: balance; }
+.intro p { margin: 0; color: var(--muted); max-width: 70ch; }
+.example { display: inline-block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; background: var(--warn-soft); padding: 1px 6px; border-radius: 4px; margin-inline-start: 6px; vertical-align: 2px; }
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.how div { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.how b { display: block; font-size: 13px; margin-bottom: 2px; }
+.how span { color: var(--muted); font-size: 13px; }
+
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; min-width: 0; }
+.phead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.phead h2 { font-size: 15px; font-weight: 600; margin: 0; flex: 1 1 auto; }
+.btn { font: inherit; font-size: 13px; min-height: 30px; padding-inline: 10px; border: 1px solid var(--control); border-radius: 6px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.btn:hover { background: var(--soft); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.link { border-color: transparent; color: var(--accent-ink); padding-inline: 4px; }
+.btn:focus-visible, .th:focus-visible, .chip button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vsw { display: inline-flex; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; }
+.vsw button { font: inherit; font-size: 13px; border: 0; background: var(--paper); color: var(--ink); padding: 4px 10px; }
+.vsw button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 28px; }
+.chips .none { color: var(--muted); font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); color: var(--accent-ink); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 13px; }
+.chip button { border: 0; background: transparent; color: inherit; font-size: 15px; line-height: 1; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; }
+.chip button:hover { background: var(--paper); }
+
+.tablewrap { overflow-x: auto; max-height: 420px; overflow-y: auto; border-top: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; }
+th { position: sticky; top: 0; background: var(--paper); text-align: start; padding: 0; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 1; }
+th.num { text-align: end; }
+.th { font: inherit; font-size: 12px; font-weight: 500; color: var(--muted); background: transparent; border: 0; width: 100%; text-align: inherit; padding: 7px 16px 7px 8px; cursor: pointer; display: flex; gap: 4px; align-items: center; }
+th.num .th { justify-content: flex-end; }
+.th:hover, .th[aria-expanded="true"] { background: var(--soft); color: var(--ink); }
+.th .mark { font-size: 10px; color: var(--accent); }
+.th .caret { opacity: .5; font-size: 10px; }
+.th.active { color: var(--ink); font-weight: 600; }
+td { padding: 6px 16px 6px 8px; border-bottom: 1px solid var(--soft); }
+td.num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tbody tr:hover { background: var(--ground); }
+.pfoot { margin: 0; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+.menu { position: absolute; z-index: 20; width: 280px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px var(--shadow); padding: 10px; display: grid; gap: 10px; }
+.menu h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+.sorts { display: grid; gap: 4px; }
+.sorts button { font: inherit; text-align: start; border: 1px solid transparent; background: transparent; color: var(--ink); padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; }
+.sorts button:hover { background: var(--soft); }
+.sorts button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.nosort { color: var(--muted); font-size: 13px; margin: 0; }
+.fields { display: grid; gap: 6px; }
+.fields label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.fields input[type="text"], .fields input[type="date"] { font: inherit; font-size: 14px; color: var(--ink); background: var(--paper); border: 1px solid var(--control); border-radius: 6px; padding: 6px 8px; width: 100%; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ticks { display: grid; gap: 2px; max-height: 180px; overflow-y: auto; }
+.ticks label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink); padding: 3px 2px; }
+.mfoot { display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid var(--soft); padding-top: 8px; }
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 19; }
+.menu.sheet { position: fixed; left: 0; right: 0; bottom: 0; width: auto; border-radius: 14px 14px 0 0;
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); max-height: 80vh; overflow-y: auto; }
+
+.wire { background: var(--paper); border: 1px dashed var(--control); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; min-width: 0; }
+.wire b { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.wire code { font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+.wire .base { color: var(--muted); }
+
+@media (max-width: 560px) { .hide-sm { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .menu { animation: pop .12s ease-out; } @keyframes pop { from { opacity: .6; transform: translateY(-4px); } } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Sort and filter a grid <span class="example">example rows</span></h1>
+    <p>Mock-up for <code>arch-web-app.md</code> §6.2.1. Click any column heading: its menu sorts the grid or filters it. Filters in force show as chips above the grid. Below the panel is the rows read the web would send.</p>
+  </header>
+
+  <div class="how">
+    <div><b>Sort</b><span>Heading → <i>Newest first</i>, <i>Smallest first</i>, <i>A to Z</i>… The heading shows ▲ or ▼. Category, a foreign key, filters only.</span></div>
+    <div><b>Filter</b><span>Heading → a date range, an amount range, text it contains, or categories ticked → <i>Apply</i>. The heading gets a mark, a chip appears.</span></div>
+    <div><b>Clear</b><span>A chip's × drops that filter; <i>Clear filters</i> drops all. <i>Clear</i> in a menu drops that column's sort and filter.</span></div>
+  </div>
+
+  <section class="panel" aria-labelledby="ptitle">
+    <div class="phead">
+      <h2 id="ptitle">Expenses</h2>
+      <span class="vsw" role="group" aria-label="View"><button type="button" aria-pressed="true">Grid</button></span>
+      <button type="button" class="btn">Edit</button>
+    </div>
+    <div class="chips" id="chips" aria-live="polite"></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr id="heads"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="pfoot"><span id="count"></span><span class="hide-sm">Reads on as you scroll, in the same order and under the same filter.</span></p>
+  </section>
+
+  <section class="wire" aria-label="The rows read">
+    <b>GET /sources/PGD_Expenses/rows</b>
+    <code id="wire"></code>
+  </section>
+</div>
+
+<div id="layer"></div>
+
+<script>
+const COLUMNS = [
+  { name: 'date', label: 'Date', kind: 'date' },
+  { name: 'title', label: 'Title', kind: 'text' },
+  { name: 'amount', label: 'Amount', kind: 'number' },
+  { name: 'category_id', label: 'Category', kind: 'fk' },
+];
+const CATEGORIES = { 8: 'Groceries', 10: 'Transport', 12: 'Eating out', 18: 'Health', 26: 'Shopping', 31: 'Home' };
+const RAW = [
+  ['2026-11-28', 'Mercadona', 46.70, 8], ['2026-11-27', 'Bar Mercat', 18.40, 12], ['2026-11-26', 'ALDI', 32.15, 8],
+  ['2026-11-25', 'Farmacia Ldo. Antonio Marin Lluch', 12.90, 18], ['2026-11-24', 'Leroy Merlin', 64.99, 31],
+  ['2026-11-22', 'LIDL', 27.35, 8], ['2026-11-21', 'ALSA', 9.80, 10], ['2026-11-19', 'Amazon', 179.00, 26],
+  ['2026-11-18', 'Geisha Coffee', 6.20, 12], ['2026-11-17', 'Amazon', 22.88, 26], ['2026-11-16', 'Amazon.es', 172.31, 26],
+  ['2026-11-15', 'Mercadona', 58.04, 8], ['2026-11-13', 'Dénia. Us', 5.30, 10], ['2026-11-12', 'El Corte Inglés', 89.50, 26],
+  ['2026-11-11', 'Burger King', 14.75, 12], ['2026-11-09', 'JYSK', 39.00, 31], ['2026-11-08', 'ALDI', 21.60, 8],
+  ['2026-11-06', 'Correos España', 4.10, 26], ['2026-11-04', 'La Tasca Rebotica', 41.00, 12], ['2026-11-02', 'Family Cash', 36.85, 8],
+  ['2026-10-30', 'Amazon EU', 15.99, 26], ['2026-10-28', 'Mercadona', 61.12, 8], ['2026-10-25', 'Hotel Preciados', 132.00, 10],
+  ['2026-10-22', 'Farmacia', 8.45, 18], ['2026-10-19', 'Gambrinus', 23.30, 12],
+];
+const ROWS = RAW.map(([date, title, amount, category_id], i) => ({ id: 400 - i, date, title, amount, category_id }));
+const PANEL = { order_by: 'date DESC', filter: [{ column: 'deleted_at', op: 'is_null' }] };
+const SORTS = { date: ['Oldest first', 'Newest first'], number: ['Smallest first', 'Largest first'], text: ['A to Z', 'Z to A'] };
+
+const state = { sort: null, filters: {} };   // sort: { column, dir }; filters: { [column]: value }
+let openMenu = null;
+
+const eur  = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+const day  = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: 'UTC' });
+const showDay = d => day.format(new Date(d + 'T00:00:00Z'));
+const readNum = t => { const s = String(t).replace(/\p{Sc}/gu, '').trim().replace(/^([+-]?\d+),(\d+)$/, '$1.$2'); return s === '' ? null : (Number.isFinite(Number(s)) ? Number(s) : NaN); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function matches(row) {
+  return Object.entries(state.filters).every(([col, f]) => {
+    const v = row[col];
+    if (col === 'date') return (!f.from || v >= f.from) && (!f.to || v <= f.to);
+    if (col === 'amount') return (f.min === null || v >= f.min) && (f.max === null || v <= f.max);
+    if (col === 'title') return v.toLocaleLowerCase('es').includes(f.text.toLocaleLowerCase('es'));
+    if (col === 'category_id') return f.ids.includes(v);
+    return true;
+  });
+}
+const collator = new Intl.Collator('es', { sensitivity: 'base' });
+function ordered(rows) {
+  const s = state.sort ?? { column: 'date', dir: 'desc' };
+  const cmp = s.column === 'title' ? (a, b) => collator.compare(a.title, b.title) : (a, b) => (a[s.column] < b[s.column] ? -1 : a[s.column] > b[s.column] ? 1 : 0);
+  return [...rows].sort((a, b) => (s.dir === 'desc' ? -cmp(a, b) : cmp(a, b)) || a.id - b.id);
+}
+
+function chipText(col, f) {
+  if (col === 'date') return `Date: ${f.from ? showDay(f.from) : '…'} – ${f.to ? showDay(f.to) : '…'}`;
+  if (col === 'amount') return `Amount: ${f.min !== null ? eur.format(f.min) : '…'} – ${f.max !== null ? eur.format(f.max) : '…'}`;
+  if (col === 'title') return `Title contains “${f.text}”`;
+  if (col === 'category_id') return `Category: ${f.ids.map(id => CATEGORIES[id]).join(', ')}`;
+}
+
+function wireFilter() {
+  const out = [];
+  for (const [col, f] of Object.entries(state.filters)) {
+    if (col === 'date') { if (f.from) out.push({ column: 'date', op: 'gte', value: f.from }); if (f.to) out.push({ column: 'date', op: 'lte', value: f.to }); }
+    if (col === 'amount') { if (f.min !== null) out.push({ column: 'amount', op: 'gte', value: f.min }); if (f.max !== null) out.push({ column: 'amount', op: 'lte', value: f.max }); }
+    if (col === 'title') out.push({ column: 'title', op: 'ilike', value: `%${f.text.replace(/[\\%_]/g, '\\$&')}%` });
+    if (col === 'category_id') out.push({ column: 'category_id', op: 'in', value: f.ids });
+  }
+  return out;
+}
+
+function render() {
+  const heads = document.getElementById('heads');
+  heads.innerHTML = COLUMNS.map(c => {
+    const sorted = state.sort?.column === c.name ? (state.sort.dir === 'asc' ? '▲' : '▼') : '';
+    const filtered = state.filters[c.name] ? '●' : '';
+    const active = sorted || filtered ? ' active' : '';
+    return `<th class="${c.kind === 'number' ? 'num' : ''}" scope="col"><button type="button" class="th${active}" data-col="${c.name}" aria-haspopup="dialog" aria-expanded="${openMenu === c.name}">
+      ${esc(c.label)}${sorted ? `<span class="mark" aria-label="sorted">${sorted}</span>` : ''}${filtered ? `<span class="mark" aria-label="filtered">${filtered}</span>` : ''}<span class="caret" aria-hidden="true">▾</span></button></th>`;
+  }).join('');
+  heads.querySelectorAll('.th').forEach(b => b.addEventListener('click', () => toggleMenu(b.dataset.col, b)));
+
+  const shown = ordered(ROWS.filter(matches));
+  document.getElementById('rows').innerHTML = shown.length
+    ? shown.map(r => `<tr><td>${showDay(r.date)}</td><td>${esc(r.title)}</td><td class="num">${eur.format(r.amount)}</td><td>${CATEGORIES[r.category_id]}</td></tr>`).join('')
+    : `<tr><td colspan="4" style="color:var(--muted);padding:16px 8px">No expenses match these filters.</td></tr>`;
+  document.getElementById('count').textContent = `${shown.length} of ${ROWS.length} expenses match`;
+
+  const chips = document.getElementById('chips');
+  const entries = Object.entries(state.filters);
+  chips.innerHTML = entries.length
+    ? entries.map(([col, f]) => `<span class="chip">${esc(chipText(col, f))}<button type="button" data-col="${col}" aria-label="Remove filter: ${esc(chipText(col, f))}">×</button></span>`).join('')
+      + `<button type="button" class="btn link" id="clearall">Clear filters</button>`
+    : `<span class="none">No filters — every expense</span>`;
+  chips.querySelectorAll('.chip button').forEach(b => b.addEventListener('click', () => { delete state.filters[b.dataset.col]; render(); }));
+  document.getElementById('clearall')?.addEventListener('click', () => { state.filters = {}; render(); });
+
+  const order = state.sort ? `${state.sort.column} ${state.sort.dir.toUpperCase()} NULLS LAST, id ASC` : `${PANEL.order_by}, id ASC`;
+  const filter = JSON.stringify([...PANEL.filter, ...wireFilter()]);
+  document.getElementById('wire').innerHTML =
+    `order_by = ${esc(order)}${state.sort ? '' : '  <span class="base">(the panel\'s own)</span>'}\nfilter   = ${esc(filter)}\n<span class="base">deleted_at is_null is the panel's own: always applied, never shown as a chip</span>`;
+}
+
+function menuBody(col) {
+  const c = COLUMNS.find(x => x.name === col);
+  const f = state.filters[col];
+  const sorts = SORTS[c.kind]
+    ? `<div class="sorts">${SORTS[c.kind].map((label, i) => {
+        const dir = i ? 'desc' : 'asc';
+        const on = state.sort?.column === col && state.sort.dir === dir;
+        return `<button type="button" data-dir="${dir}" aria-pressed="${on}">${label}<span aria-hidden="true">${i ? '▼' : '▲'}</span></button>`;
+      }).join('')}</div>`
+    : `<p class="nosort">Category can't be sorted: it holds an id, and the name you read lives in another table.</p>`;
+  let fields = '';
+  if (c.kind === 'date') fields = `<div class="pair"><label for="f-from">From<input id="f-from" type="date" value="${f?.from ?? ''}"></label><label for="f-to">To<input id="f-to" type="date" value="${f?.to ?? ''}"></label></div>`;
+  if (c.kind === 'number') fields = `<div class="pair"><label for="f-min">At least<input id="f-min" type="text" inputmode="decimal" placeholder="0,00" value="${f?.min ?? ''}"></label><label for="f-max">At most<input id="f-max" type="text" inputmode="decimal" placeholder="€ allowed" value="${f?.max ?? ''}"></label></div>`;
+  if (c.kind === 'text') fields = `<label for="f-text">Contains<input id="f-text" type="text" placeholder="amazon" value="${esc(f?.text ?? '')}"></label>`;
+  if (c.kind === 'fk') fields = `<div class="ticks">${Object.entries(CATEGORIES).map(([id, name]) => `<label><input type="checkbox" value="${id}" ${f?.ids.includes(Number(id)) ? 'checked' : ''}> ${name}</label>`).join('')}</div>`;
+  return `<h3>Sort</h3>${sorts}<h3>Filter</h3><div class="fields">${fields}</div>
+    <div class="mfoot"><button type="button" class="btn" data-act="clear">Clear</button><button type="button" class="btn primary" data-act="apply">Apply</button></div>`;
+}
+
+function readFilter(col, menu) {
+  if (col === 'date') { const from = menu.querySelector('#f-from').value, to = menu.querySelector('#f-to').value; return from || to ? { from, to } : null; }
+  if (col === 'amount') {
+    const min = readNum(menu.querySelector('#f-min').value), max = readNum(menu.querySelector('#f-max').value);
+    if (Number.isNaN(min) || Number.isNaN(max)) return 'bad';
+    return min !== null || max !== null ? { min, max } : null;
+  }
+  if (col === 'title') { const text = menu.querySelector('#f-text').value.trim(); return text ? { text } : null; }
+  if (col === 'category_id') { const ids = [...menu.querySelectorAll('input:checked')].map(i => Number(i.value)); return ids.length ? { ids } : null; }
+}
+
+function closeMenu() { openMenu = null; document.getElementById('layer').innerHTML = ''; render(); }
+
+function toggleMenu(col, anchor) {
+  if (openMenu === col) { closeMenu(); return; }
+  openMenu = col;
+  render();
+  const phone = window.matchMedia('(max-width: 560px)').matches;
+  const layer = document.getElementById('layer');
+  layer.innerHTML = `<div class="scrim" style="${phone ? '' : 'background:transparent'}"></div><div class="menu${phone ? ' sheet' : ''}" role="dialog" aria-label="${COLUMNS.find(c => c.name === col).label}: sort and filter">${menuBody(col)}</div>`;
+  const menu = layer.querySelector('.menu');
+  if (!phone) {
+    const r = document.querySelector(`.th[data-col="${col}"]`).getBoundingClientRect();
+    const left = Math.min(Math.max(8, r.left + window.scrollX), window.scrollX + document.documentElement.clientWidth - 288);
+    menu.style.left = `${left}px`; menu.style.top = `${r.bottom + window.scrollY + 4}px`;
+  }
+  layer.querySelector('.scrim').addEventListener('click', closeMenu);
+  menu.querySelectorAll('.sorts button').forEach(b => b.addEventListener('click', () => {
+    state.sort = state.sort?.column === col && state.sort.dir === b.dataset.dir ? null : { column: col, dir: b.dataset.dir };
+    closeMenu();
+  }));
+  menu.querySelector('[data-act="apply"]').addEventListener('click', () => {
+    const f = readFilter(col, menu);
+    if (f === 'bad') { menu.querySelector('.fields').insertAdjacentHTML('beforeend', '<p class="nosort" role="alert">Must be a number.</p>'); return; }
+    if (f) state.filters[col] = f; else delete state.filters[col];
+    closeMenu();
+  });
+  menu.querySelector('[data-act="clear"]').addEventListener('click', () => {
+    delete state.filters[col]; if (state.sort?.column === col) state.sort = null; closeMenu();
+  });
+  menu.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); document.querySelector(`.th[data-col="${col}"]`)?.focus(); } });
+  (menu.querySelector('input') ?? menu.querySelector('button')).focus();
+}
+
+window.addEventListener('resize', () => { if (openMenu) closeMenu(); });
+state.filters.category_id = { ids: [26] };   // opens with one filter in force, so a chip shows
+render();
+</script>

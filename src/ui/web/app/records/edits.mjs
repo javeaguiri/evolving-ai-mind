@@ -18,6 +18,8 @@ const typeOf  = column => String(column.type ?? '').toLowerCase();
 const INTEGER = /^(integer|int[248]?|smallint|bigint|serial|bigserial)\b/;
 const DECIMAL = /^(numeric|decimal|real|double precision|float[48]?)\b/;
 const TEXT    = /^(text|varchar|character varying|char|character)\b/;
+/** A currency sign typed with an amount — `€5,30`, `5.30 $` — is not part of the number. */
+const CURRENCY_SIGN = /\p{Sc}/gu;
 
 /**
  * The input a cell is edited with — a form field's input_type (gates/Input.jsx) — or null when
@@ -30,6 +32,7 @@ const TEXT    = /^(text|varchar|character varying|char|character)\b/;
 export function editorFor(column) {
   const type = typeOf(column);
   if (column.references) return { input_type: 'select' };
+  if (Array.isArray(column.values) && column.values.length) return { input_type: 'select' };
   if (type === 'boolean')  return { input_type: 'select' };
   if (INTEGER.test(type))  return { input_type: 'number', decimal: false };
   if (DECIMAL.test(type))  return { input_type: 'number', decimal: true };
@@ -38,12 +41,40 @@ export function editorFor(column) {
   return null;
 }
 
+/**
+ * A long text — a `text` column without a fixed set of values — edited in a grid as one line that
+ * opens larger when focused (LongText.jsx, decision AF). A `varchar` stays a one-line box.
+ */
+export const isLongText = column => typeOf(column) === 'text' && editorFor(column)?.input_type === 'text';
+
+export const LONG_TEXT_WIDTH  = 352;   // 22rem: an open long text is at least this wide
+export const LONG_TEXT_HEIGHT = 220;   // room it needs below its top
+const MARGIN = 8;
+
+/**
+ * Where an open long text sits, in the viewport: over its cell, at least LONG_TEXT_WIDTH wide and
+ * kept on the screen; on a phone, the screen's width less its gutters. Pure.
+ *
+ * @param {{ top: number, left: number, width: number }} cell  The cell's bounding rectangle
+ * @param {{ width: number, height: number }} viewport
+ * @param {boolean} phone
+ * @returns {{ top: number, left: number, width: number }}
+ */
+export function longTextPlace(cell, viewport, phone) {
+  const top = Math.max(MARGIN, Math.min(cell.top, viewport.height - LONG_TEXT_HEIGHT - MARGIN));
+  if (phone) return { top, left: 16, width: Math.max(0, viewport.width - 32) };
+  const width = Math.min(Math.max(cell.width, LONG_TEXT_WIDTH), viewport.width - 2 * MARGIN);
+  const left  = Math.max(MARGIN, Math.min(cell.left, viewport.width - width - MARGIN));
+  return { top, left, width };
+}
+
 /** The policy opens it and the grid has an editor for it. */
 export const editsInGrid = column => column.editable === true && editorFor(column) !== null;
 
 /**
  * The columns read, each with what the source's schema says of it: `editable`, `references`,
- * `nullable`. A column the schema does not name is read-only.
+ * `nullable`, `initial` (the value a new row opens with), `values` (a `col IN (…)` check's). A
+ * column the schema does not name is read-only.
  *
  * @param {object[]} columns       mergeColumns' result
  * @param {object|null} table      GET …/schema's `table`
@@ -52,19 +83,27 @@ export function withSchema(columns, table) {
   const byName = new Map((table?.columns ?? []).map(c => [c.name, c]));
   return columns.map(c => {
     const s = byName.get(c.name);
-    return { ...c, editable: s?.editable === true, nullable: s ? s.nullable : true, ...(s?.references ? { references: s.references } : {}) };
+    return { ...c, editable: s?.editable === true, nullable: s ? s.nullable : true,
+      ...(s?.references ? { references: s.references } : {}), ...(s?.initial !== undefined ? { initial: s.initial } : {}),
+      ...(s?.values ? { values: s.values } : {}) };
   });
 }
 
 /**
- * Whether a panel offers Edit: a table with versions that opens a column the panel shows, or
- * lets rows be added or removed.
+ * Whether a panel offers Edit: a table with versions — a table's own, or an entity's root — that
+ * opens a column the panel shows, or lets rows be added or removed. Never a view.
  */
 export function canEdit(schema, shown) {
   const table = schema?.table;
-  if (schema?.kind !== 'table' || !table?.versioned) return false;
+  if (!['table', 'entity'].includes(schema?.kind) || !table?.versioned) return false;
   return table.addRows || table.deleteRows || shown.some(editsInGrid);
 }
+
+/**
+ * The table a grid's save is sent to, as a source: the source's own table — for an entity, its
+ * root table, saved as that table's rows under that table's policy.
+ */
+export const gridTable = schema => schema.table.table;
 
 /** A cell's value as the text its editor holds. */
 export function cellText(value, column) {
@@ -76,7 +115,8 @@ export function cellText(value, column) {
 /**
  * A cell's text read as the value saved, or the problem with it. Empty is null where the column
  * allows it. Text is saved without its leading and trailing spaces, as a form input is — a code
- * typed `EUR ` is `EUR`.
+ * typed `EUR ` is `EUR`. An amount in a currency is edited as the number alone: a currency sign
+ * typed with it is dropped.
  *
  * @returns {{ value: any } | { problem: string }}
  */
@@ -88,7 +128,8 @@ export function readCell(text, column) {
   if (type === 'boolean') return { value: raw === 'true' };
   const editor = editorFor(column);
   if (editor?.input_type === 'number') {
-    const read = readNumber(raw, numberRule({ decimal: editor.decimal }));
+    const typed = column.format === 'currency' ? raw.replace(CURRENCY_SIGN, '') : raw;
+    const read  = readNumber(typed, numberRule({ decimal: editor.decimal }));
     return read.problem ? { problem: read.problem } : { value: read.value };
   }
   if (type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(raw.trim()) ? { value: raw.trim() } : { problem: 'must be a date' };
@@ -114,8 +155,16 @@ export function setCell(edits, row, column, text) {
   return { ...edits, changes };
 }
 
-/** A new row, empty, first in the grid. `key` names it until it is saved. */
-export const addRow = (edits, key) => ({ ...edits, added: [{ key, cells: {} }, ...edits.added] });
+/**
+ * A new row, first in the grid, each column it edits holding the value the edit policy opens new
+ * rows with (`initial`, §6.4.1), the rest empty. `key` names it until it is saved.
+ *
+ * @param {object[]} [columns]  The grid's columns, withSchema's
+ */
+export function addRow(edits, key, columns = []) {
+  const cells = Object.fromEntries(columns.filter(c => editsInGrid(c) && c.initial !== undefined).map(c => [c.name, cellText(c.initial, c)]));
+  return { ...edits, added: [{ key, cells }, ...edits.added] };
+}
 
 export const setAddedCell = (edits, key, column, text) => ({
   ...edits, added: edits.added.map(a => (a.key === key ? { ...a, cells: { ...a.cells, [column.name]: text } } : a)),
@@ -225,6 +274,16 @@ export function movedRows(conflicts, rows, columns, options = {}) {
 }
 
 /**
+ * The rows a save would have made their own ancestors (ancestor_cycle's `cycles`), named as
+ * movedRows names them.
+ *
+ * @returns {string[]}
+ */
+export function cycleNames(cycles, rows, columns, options = {}) {
+  return movedRows(cycles.map(c => ({ id: c.id, reason: 'changed' })), rows, columns, options).map(r => r.name);
+}
+
+/**
  * A referenced table's rows as a select's options: valued by id, labelled by the table's label
  * column (pickLabelColumn, the rule the list view uses), in label order.
  *
@@ -236,4 +295,20 @@ export function referenceOptions(body, locale) {
   return (body.rows ?? [])
     .map(r => ({ value: String(r.id), label: String((label && r[label]) ?? r.id) }))
     .sort((a, b) => a.label.localeCompare(b.label, locale));
+}
+
+/**
+ * Read the rows each referenced table may offer, one read per table, as it stands now: each
+ * table's options handed to `onTable` as they arrive, a refusal to `onError`. Called again
+ * whenever the choices are about to be made — a row added elsewhere since is offered.
+ *
+ * @param {{ get: (path: string, query: object) => Promise<object> }} api
+ * @param {string[]} tables  The referenced tables, by name
+ * @returns {Promise<void>}  Settled once every read has
+ */
+export function readReferences(api, tables, locale, onTable, onError) {
+  return Promise.all([...new Set(tables)].map(table => api.get(`sources/${encodeURIComponent(table)}/rows`, { limit: 500 }).then(
+    body => onTable(table, referenceOptions(body, locale)),
+    onError,
+  ))).then(() => undefined);
 }

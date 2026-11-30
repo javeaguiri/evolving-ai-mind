@@ -6,7 +6,9 @@
 // What SERV's writes share: the embeddings a vector column with embed_source is kept by (every
 // table write), and the versioned save — rows locked and checked against the version they were
 // read at, written, and logged to PGC_ChangeLog in one transaction — behind saveRows
-// (table.mjs) and saveEntity (entity.mjs). Called inside a route's transaction; opens nothing.
+// (table.mjs) and saveEntity (entity.mjs); and, in a table whose foreign key references the table
+// itself, the rule that no save makes a row its own ancestor. Called inside a route's
+// transaction; opens nothing.
 
 import { randomUUID } from 'node:crypto';
 import { respond }    from '../shared/lambda-utils.mjs';
@@ -362,6 +364,83 @@ export async function writeChangeLog(dbClient, changeLog, entries) {
     values
   );
   return batchId;
+}
+
+// ---------------------------------------------------------------------------
+// A row never becomes its own ancestor — a table whose foreign key references itself
+// ---------------------------------------------------------------------------
+
+/**
+ * The rows a save moves under a new parent in its own table: each update setting a column whose
+ * registered foreign key references the table itself to a parent (a move to the top, null, can
+ * close no cycle; a new row has no descendants). Pure.
+ *
+ * @param {string}   tableName
+ * @param {object[]} foreignKeys  PGC_Schema.foreign_keys
+ * @param {{ update?: object[] }} writes
+ * @returns {{ id: number, column: string, parent: * }[]}
+ */
+export function selfKeyMoves(tableName, foreignKeys, writes) {
+  const columns = (foreignKeys ?? []).filter(f => f.references?.table === tableName).map(f => f.column);
+  return (writes.update ?? []).flatMap(({ id, changes }) => columns
+    .filter(column => changes[column] !== undefined && changes[column] !== null)
+    .map(column => ({ id, column, parent: changes[column] })));
+}
+
+/**
+ * The moves that would make a row its own ancestor: walking up from its new parent through
+ * `edges` — each row's parent as the table stands after the save — reaches the row. A walk ends at
+ * the top, at a row the edges do not hold, or at a row it has passed. Pure.
+ *
+ * @param {string} tableName
+ * @param {{ id: number, column: string, parent: * }[]} moves  One column's
+ * @param {{ id: *, parent: * }[]} edges
+ * @returns {{ table: string, id: number, column: string }[]}
+ */
+export function ancestorCycles(tableName, moves, edges) {
+  const parentOf = new Map(edges.map(e => [String(e.id), e.parent === null || e.parent === undefined ? null : String(e.parent)]));
+  return moves.filter(({ id, parent }) => {
+    const seen = new Set();
+    for (let at = String(parent); at !== null && !seen.has(at); at = parentOf.get(at) ?? null) {
+      if (at === String(id)) return true;
+      seen.add(at);
+    }
+    return false;
+  }).map(({ id, column }) => ({ table: tableName, id, column }));
+}
+
+/**
+ * Taken before a save that moves rows under new parents locks anything: two such saves on one
+ * table run one after the other, so neither can close a cycle the other's check did not see.
+ */
+export async function lockHierarchy(dbClient, tableName) {
+  await dbClient.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`ancestry:${tableName}`]);
+}
+
+/**
+ * After a save's writes, inside its transaction: the moves that would make a row its own
+ * ancestor. Reads, per column, only the rows above the new parents.
+ */
+export async function findAncestorCycles(dbClient, tableName, moves) {
+  const cycles = [];
+  for (const column of [...new Set(moves.map(m => m.column))]) {
+    const mine   = moves.filter(m => m.column === column);
+    const result = await dbClient.query(
+      `WITH RECURSIVE up(id, parent) AS (
+         SELECT t."id", t."${column}" FROM "${tableName}" t WHERE t."id" = ANY($1)
+         UNION
+         SELECT t."id", t."${column}" FROM "${tableName}" t JOIN up ON t."id" = up.parent
+       ) SELECT id, parent FROM up`,
+      [mine.map(m => m.parent)]
+    );
+    cycles.push(...ancestorCycles(tableName, mine, result.rows));
+  }
+  return cycles;
+}
+
+/** A 422 naming each row the save would make its own ancestor. */
+export function ancestorCycle(cycles, correlationId) {
+  return respond(422, { success: false, error: 'ancestor_cycle', cycles, correlationId }, correlationId);
 }
 
 /** A 409 naming the rows that moved. */

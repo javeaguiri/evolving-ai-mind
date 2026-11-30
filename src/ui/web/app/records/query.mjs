@@ -24,28 +24,36 @@ function columnSpecs(config) {
 
 /**
  * The query for GET /sources/{source}/rows. With `columns` named, only those are read — and any a
- * currency or a record's title needs besides; with none, the read's own default (every readable column).
- * Read for editing, each row also carries its `id` and version: an edit addresses a row by both.
+ * currency or a record's title needs besides, the currency column from the panel's own format or
+ * the column's description (§6.3.1), hidden or not: the view formats with it, so the view asks for
+ * it. With none, the read's own default (every readable column). Read for editing, each row also
+ * carries its `id` and version: an edit addresses a row by both.
  *
  * @param {object} config  A records panel's config
  * @param {number} [offset] Rows already read — the next page starts after them
  * @param {boolean} [withVersion] Each row with its version — the grid is being edited
+ * @param {object[]} [described] The source's columns as its schema describes them
+ * @param {{ order_by?: string, filter?: object[] }|null} [viewer]  The viewer's sort and filters
+ *   over the panel's own (sort-filter.mjs viewerQuery) — in place of the panel's order and filter
  * @returns {{ source: string, query: Record<string, string|number|undefined> }}
  */
-export function rowsRequest(config, offset = 0, withVersion = false) {
-  const specs = columnSpecs(config);
-  const names = specs && [...new Set([
+export function rowsRequest(config, offset = 0, withVersion = false, described = [], viewer = null) {
+  const order  = viewer ? viewer.order_by : config.order_by;
+  const filter = viewer ? viewer.filter : config.filter;
+  const specs  = columnSpecs(config);
+  const byName = new Map(described.map(c => [c.name, c]));
+  const names  = specs && [...new Set([
     ...(withVersion ? ['id'] : []),
     ...specs.map(s => s.name),
-    ...specs.map(s => s.currency_column).filter(Boolean),
+    ...specs.map(s => s.currency_column ?? (s.currency === undefined ? byName.get(s.name)?.currency_column : undefined)).filter(Boolean),
     ...[config.title_column].filter(Boolean),
   ])];
   return {
     source: config.source ?? config.entity,
     query:  {
       columns:  names ? names.join(',') : undefined,
-      filter:   config.filter ? JSON.stringify(config.filter) : undefined,
-      order_by: config.order_by,
+      filter:   filter?.length ? JSON.stringify(filter) : undefined,
+      order_by: order,
       limit:    config.limit,
       offset:   offset || undefined,
       ...(withVersion ? { with_version: 'true' } : {}),
@@ -83,9 +91,10 @@ export function addPageTo(state, page, read) {
 }
 
 /**
- * Every column read, each with the panel's own label and format where it gives them, in the
- * panel's order, then the rest. `shown`: the grid draws it — those the panel names, or, when it
- * names none, every one but the system's (§6.1: a key and timestamps are not shown).
+ * Every column read, as its description gives it (§6.3.1) with the panel's own keys over it, in
+ * the panel's order, then the rest. `shown`: the grid draws it — those the panel names, a hidden
+ * one too, or, when it names none, every one but the system's (§6.1: a key and timestamps are not
+ * shown) and those hidden.
  *
  * @param {object} config
  * @param {{ name: string, type: string, label: string }[]} read  The read's `columns`
@@ -96,11 +105,12 @@ export function mergeColumns(config, read, language) {
   const byName = new Map(read.map(c => [c.name, c]));
   const named  = (specs ?? []).filter(s => byName.has(s.name)).map(s => ({
     ...byName.get(s.name),
+    hidden: false,
     ...s,
     label: s.label !== undefined ? resolveLanguageMap(s.label, language) : byName.get(s.name).label,
     shown: true,
   }));
-  const rest = read.filter(c => !named.some(n => n.name === c.name)).map(c => ({ ...c, shown: !specs && !SYSTEM_COLUMNS.has(c.name) }));
+  const rest = read.filter(c => !named.some(n => n.name === c.name)).map(c => ({ ...c, shown: !specs && !SYSTEM_COLUMNS.has(c.name) && !c.hidden }));
   return [...named, ...rest];
 }
 
@@ -141,3 +151,16 @@ export function domainPanels(sources) {
 
 /** Where the viewer's choice is kept, per panel, in this browser (§4.2). */
 export const viewKey = (pageKey, panelId) => `evomind.view.${pageKey}.${panelId}`;
+
+/**
+ * The foreign keys a panel shows — the columns whose choices its grid offers, each naming the
+ * table its rows come from.
+ *
+ * @param {object}   config   The records panel's config
+ * @param {object[]} columns  The source schema's table columns
+ * @returns {object[]}
+ */
+export function shownReferences(config, columns, locale) {
+  const shown = new Set(mergeColumns(config, columns, locale).filter(c => c.shown).map(c => c.name));
+  return columns.filter(c => c.references && shown.has(c.name));
+}

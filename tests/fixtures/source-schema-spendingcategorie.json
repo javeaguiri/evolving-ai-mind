@@ -1,0 +1,393 @@
+{
+ "source": "Spendingcategorie",
+ "kind": "entity",
+ "domain": "budgets_expenses",
+ "table": {
+  "table": "PGD_SpendingCategories",
+  "versioned": true,
+  "columns": [
+   {
+    "name": "id",
+    "type": "serial",
+    "label": "Id",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "created_at",
+    "type": "timestamptz",
+    "label": "Created at",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamptz",
+    "label": "Updated at",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "name",
+    "type": "varchar",
+    "label": "Name",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Description",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   },
+   {
+    "name": "deleted_at",
+    "type": "timestamptz",
+    "label": "Deleted at",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   },
+   {
+    "name": "type",
+    "type": "varchar(50)",
+    "label": "Type",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false,
+    "values": [
+     "income",
+     "discretionary",
+     "non_discretionary",
+     "savings"
+    ]
+   }
+  ],
+  "addRows": false,
+  "deleteRows": false
+ },
+ "children": [
+  {
+   "table": "PGD_Budgets",
+   "versioned": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "serial",
+     "label": "Id",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamptz",
+     "label": "Created at",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamptz",
+     "label": "Updated at",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "year",
+     "type": "integer",
+     "label": "Year",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "month",
+     "type": "integer",
+     "label": "Month",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "category_id",
+     "type": "integer",
+     "label": "Category id",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false,
+     "references": {
+      "table": "PGD_SpendingCategories",
+      "column": "id"
+     }
+    },
+    {
+     "name": "planned_amount",
+     "type": "numeric",
+     "label": "Planned amount",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "currency",
+     "type": "varchar",
+     "label": "Currency",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "label": "Notes",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "deleted_at",
+     "type": "timestamptz",
+     "label": "Deleted at",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    }
+   ],
+   "addRows": false,
+   "deleteRows": false,
+   "parentKey": "category_id"
+  },
+  {
+   "table": "PGD_Expenses",
+   "versioned": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "serial",
+     "label": "Id",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamptz",
+     "label": "Created at",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamptz",
+     "label": "Updated at",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "date",
+     "type": "date",
+     "label": "Date",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": true
+    },
+    {
+     "name": "title",
+     "type": "varchar",
+     "label": "Title",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": true
+    },
+    {
+     "name": "amount",
+     "type": "numeric",
+     "label": "Amount",
+     "labelFallback": true,
+     "format": "currency",
+     "currency_column": "currency",
+     "nullable": false,
+     "editable": true
+    },
+    {
+     "name": "currency",
+     "type": "varchar",
+     "label": "Currency",
+     "labelFallback": true,
+     "hidden": true,
+     "nullable": false,
+     "editable": false,
+     "initial": "EUR"
+    },
+    {
+     "name": "category_id",
+     "type": "integer",
+     "label": "Category id",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false,
+     "references": {
+      "table": "PGD_SpendingCategories",
+      "column": "id"
+     }
+    },
+    {
+     "name": "payment_method",
+     "type": "varchar",
+     "label": "Payment method",
+     "labelFallback": true,
+     "hidden": true,
+     "nullable": true,
+     "editable": false,
+     "initial": "cash"
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "label": "Description",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": true
+    },
+    {
+     "name": "deleted_at",
+     "type": "timestamptz",
+     "label": "Deleted at",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    }
+   ],
+   "addRows": true,
+   "deleteRows": true,
+   "parentKey": "category_id"
+  },
+  {
+   "table": "PGD_RecurringExpenses",
+   "versioned": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "serial",
+     "label": "Id",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamptz",
+     "label": "Created at",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamptz",
+     "label": "Updated at",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "title",
+     "type": "varchar",
+     "label": "Title",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "amount",
+     "type": "numeric",
+     "label": "Amount",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "currency",
+     "type": "varchar",
+     "label": "Currency",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "category_id",
+     "type": "integer",
+     "label": "Category id",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false,
+     "references": {
+      "table": "PGD_SpendingCategories",
+      "column": "id"
+     }
+    },
+    {
+     "name": "payment_method",
+     "type": "varchar",
+     "label": "Payment method",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "frequency",
+     "type": "varchar",
+     "label": "Frequency",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false,
+     "values": [
+      "weekly",
+      "biweekly",
+      "monthly",
+      "quarterly",
+      "yearly"
+     ]
+    },
+    {
+     "name": "next_due_date",
+     "type": "date",
+     "label": "Next due date",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "label": "Description",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "deleted_at",
+     "type": "timestamptz",
+     "label": "Deleted at",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    }
+   ],
+   "addRows": false,
+   "deleteRows": false,
+   "parentKey": "category_id"
+  }
+ ]
+}

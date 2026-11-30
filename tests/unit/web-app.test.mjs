@@ -897,6 +897,19 @@ describe('components and catalog', () => {
     const actions = (...buttons) => ({ type: 'actions', buttons });
     const draw    = gate => ui.renderToString(ui.createElement(ui.Gate, { gate, context: CONTEXT, onAnswered() {}, onMoved() {} })).replace(/<!-- -->/g, '');
 
+    it('a pick-several field: a tick box per choice, each label whole — process_receipt\'s alias gate as it reached the inbox', () => {
+      // PGC_UiMessage 681 (run 1103, 2026-11): its alias picker, a native multiple select until Sprint 20 item 8.
+      const gate  = JSON.parse(readFileSync(new URL('../fixtures/gate-process-receipt-aliases.json', import.meta.url), 'utf8'));
+      const field = JSON.stringify(gate.dialog).includes('save_aliases') && gate.dialog.fields.find(f => f.name === 'save_aliases');
+      const html  = draw(gate);
+      assert.doesNotMatch(html, /<select[^>]*multiple/);
+      assert.match(html, /<span id="f-save_aliases-l" class="flabel">Save as aliases \(tick only correct matches\)<i> \(optional\)<\/i><\/span>/);
+      assert.match(html, /<span role="group" id="f-save_aliases" class="picks" aria-labelledby="f-save_aliases-l">/);
+      for (const o of field.options) {
+        assert.ok(html.includes(`<input type="checkbox" name="save_aliases" value="${o.value}"/><span>${o.label.replace(/>/g, '&gt;')}</span>`), o.label);
+      }
+    });
+
     it('confirm: the message and its buttons, styles kept', () => {
       const html = draw(gateOf('confirm', [actions({ action: 'confirm', label: 'Save', style: 'primary' }, { action: 'delete', label: 'Delete', style: 'danger' }, { action: 'cancel', label: 'Cancel', style: 'default' })]));
       assert.match(html, /<div class="msg gate waiting" aria-busy="false"><div class="md"><p><strong>Pick<\/strong> one<\/p><\/div>/);

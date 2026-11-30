@@ -1,0 +1,240 @@
+{
+ "source": "Flashcard",
+ "kind": "entity",
+ "domain": "flashcards",
+ "table": {
+  "table": "PGD_Decks",
+  "versioned": true,
+  "columns": [
+   {
+    "name": "id",
+    "type": "serial",
+    "label": "Id",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "created_at",
+    "type": "timestamptz",
+    "label": "Created at",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "updated_at",
+    "type": "timestamptz",
+    "label": "Updated at",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "title",
+    "type": "text",
+    "label": "Title",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Description",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   },
+   {
+    "name": "parent_id",
+    "type": "integer",
+    "label": "Parent id",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false,
+    "references": {
+     "table": "PGD_Decks",
+     "column": "id"
+    }
+   },
+   {
+    "name": "card_count",
+    "type": "integer",
+    "label": "Card count",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "learned_count",
+    "type": "integer",
+    "label": "Learned count",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "due_count",
+    "type": "integer",
+    "label": "Due count",
+    "labelFallback": true,
+    "nullable": false,
+    "editable": false
+   },
+   {
+    "name": "last_review_date",
+    "type": "timestamptz",
+    "label": "Last review date",
+    "labelFallback": true,
+    "nullable": true,
+    "editable": false
+   }
+  ],
+  "addRows": false,
+  "deleteRows": false
+ },
+ "children": [
+  {
+   "table": "PGD_Cards",
+   "versioned": true,
+   "columns": [
+    {
+     "name": "id",
+     "type": "serial",
+     "label": "Id",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamptz",
+     "label": "Created at",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamptz",
+     "label": "Updated at",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "deck_id",
+     "type": "integer",
+     "label": "Deck id",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false,
+     "references": {
+      "table": "PGD_Decks",
+      "column": "id"
+     }
+    },
+    {
+     "name": "front",
+     "type": "text",
+     "label": "Front",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "back",
+     "type": "text",
+     "label": "Back",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "front_image_path",
+     "type": "text",
+     "label": "Front image path",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "back_image_path",
+     "type": "text",
+     "label": "Back image path",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "front_audio_path",
+     "type": "text",
+     "label": "Front audio path",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "back_audio_path",
+     "type": "text",
+     "label": "Back audio path",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "interval",
+     "type": "integer",
+     "label": "Interval",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "easiness_factor",
+     "type": "numeric(4,2)",
+     "label": "Easiness factor",
+     "labelFallback": true,
+     "nullable": false,
+     "editable": false
+    },
+    {
+     "name": "next_review_date",
+     "type": "timestamptz",
+     "label": "Next review date",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "tags",
+     "type": "text",
+     "label": "Tags",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "category",
+     "type": "text",
+     "label": "Category",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    },
+    {
+     "name": "source",
+     "type": "text",
+     "label": "Source",
+     "labelFallback": true,
+     "nullable": true,
+     "editable": false
+    }
+   ],
+   "addRows": false,
+   "deleteRows": false,
+   "parentKey": "deck_id"
+  }
+ ]
+}

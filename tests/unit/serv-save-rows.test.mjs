@@ -5,14 +5,15 @@
 //
 // POST /serv/table/saveRows — a grid's save (spec 3.12.0), and withVersion on getRows. The real
 // route runs against a stubbed pg.Client holding one small table: a clean save, a conflict that
-// writes nothing, the change log written in the same transaction, and every refusal.
+// writes nothing, the change log written in the same transaction, and every refusal; and, in a
+// table whose foreign key references itself, a save that would make a row its own ancestor.
 
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert                                  from 'node:assert/strict';
 import pg                                      from 'pg';
 
 import { handle, checkRowWrites }              from '../../src/serv/table.mjs';
-import { findVersionConflicts, fieldChanges } from '../../src/serv/row-writes.mjs';
+import { findVersionConflicts, fieldChanges, selfKeyMoves, ancestorCycles } from '../../src/serv/row-writes.mjs';
 
 const V1 = '2026-11-21 10:02:11.120391+00';
 const V2 = '2026-11-22 09:14:03.551210+00';   // the save's transaction time
@@ -31,6 +32,23 @@ let table;     // id → row as to_jsonb gives it, version in updated_at
 let gateRow;   // the PGC_TableMap / PGC_Schema row
 let calls;     // every [sql, params] the route sent
 let failOn;    // a regex: the statement that throws
+
+const walkUp = (rows, sql, starts) => {   // the recursive CTE: every row above the starts, with its parent
+  const column = sql.match(/t\."(\w+)" FROM/)[1];
+  const out = [], seen = new Set();
+  for (let frontier = starts.map(Number); frontier.length;) {
+    const next = [];
+    for (const id of frontier) {
+      if (seen.has(id) || !rows.has(id)) continue;
+      seen.add(id);
+      const parent = rows.get(id)[column] ?? null;
+      out.push({ id, parent });
+      if (parent !== null) next.push(Number(parent));
+    }
+    frontier = next;
+  }
+  return { rows: out };
+};
 
 const proto = pg.Client.prototype;
 const real  = { connect: proto.connect, query: proto.query, end: proto.end };
@@ -52,6 +70,7 @@ beforeEach(() => {
     if (failOn?.test(sql)) throw new Error('boom');
     if (/PGC_TableMap/.test(sql)) return { rows: gateRow ? [gateRow] : [] };
     if (/^\s*(BEGIN|COMMIT|ROLLBACK)/.test(sql)) return { rows: [] };
+    if (/WITH RECURSIVE up/.test(sql)) return walkUp(table, sql, params[0]);
     if (/FOR UPDATE/.test(sql)) {
       return { rows: params[0].filter(id => table.has(id)).map(id => ({ row: { ...table.get(id) }, version: table.get(id).updated_at })) };
     }
@@ -277,5 +296,79 @@ describe('getRows withVersion', () => {
     const resp = await read({ withVersion: true });
     assert.equal(resp.statusCode, 400);
     assert.match(json(resp).error, /withVersion needs an updated_at column/);
+  });
+});
+
+// A table whose foreign key references itself, shaped as PGD_Decks is registered (2026-11-30):
+// parent_id → PGD_Decks.id. Decks 1 › 2 › 3, and 4 at the top.
+describe('saveRows — a row never becomes its own ancestor', () => {
+  const DECK_COLUMNS = [
+    { name: 'id', type: 'serial' }, { name: 'title', type: 'text' }, { name: 'parent_id', type: 'integer' },
+    { name: 'created_at', type: 'timestamptz' }, { name: 'updated_at', type: 'timestamptz' },
+  ];
+  const DECK_KEYS = [{ name: 'fk_decks_decks', column: 'parent_id', onDelete: 'CASCADE', references: { table: 'PGD_Decks', column: 'id' } }];
+  const deck = (id, title, parent_id) => [id, { id, title, parent_id, created_at: 'c', updated_at: V1 }];
+  const move = (id, parent_id) => ({ id, version: V1, changes: { parent_id } });
+  beforeEach(() => {
+    table   = new Map([deck(1, 'Spanish', null), deck(2, 'Verbs', 1), deck(3, 'Irregular', 2), deck(4, 'French', null)]);
+    gateRow = { ...gateRow, columns: DECK_COLUMNS, foreign_keys: DECK_KEYS };
+  });
+
+  it('a deck under one of its descendants: 422 naming it, nothing kept, nothing logged', async () => {
+    const resp = await save({ tableName: 'PGD_Decks', update: [move(1, 3)], changeLog: LOG });
+    assert.equal(resp.statusCode, 422);
+    assert.deepEqual(json(resp), { success: false, error: 'ancestor_cycle', correlationId: 'c',
+      cycles: [{ table: 'PGD_Decks', id: 1, column: 'parent_id' }] });
+    assert.deepEqual(sent(/^\s*(BEGIN|COMMIT|ROLLBACK)/).map(([s]) => s.trim()), ['BEGIN', 'ROLLBACK']);
+    assert.equal(sent(/PGC_ChangeLog/).length, 0);
+  });
+
+  it('a deck under itself', async () => {
+    const resp = await save({ tableName: 'PGD_Decks', update: [move(4, 4)] });
+    assert.deepEqual([resp.statusCode, json(resp).cycles], [422, [{ table: 'PGD_Decks', id: 4, column: 'parent_id' }]]);
+  });
+
+  it('two moves that are fine alone but close a cycle together, in one save', async () => {
+    const resp = await save({ tableName: 'PGD_Decks', update: [move(1, 4), move(4, 3)] });
+    assert.equal(resp.statusCode, 422);
+    assert.deepEqual(json(resp).cycles.map(c => c.id), [1, 4]);
+  });
+
+  it('a deck moved under another tree, or to the top, is saved — the table locked for the save first', async () => {
+    const resp = await save({ tableName: 'PGD_Decks', update: [move(2, 4), { id: 3, version: V1, changes: { parent_id: null } }] });
+    assert.equal(resp.statusCode, 200, resp.body);
+    assert.deepEqual([table.get(2).parent_id, table.get(3).parent_id], [4, null]);
+    const lock = calls.findIndex(([s]) => /pg_advisory_xact_lock/.test(s));
+    assert.deepEqual(calls[lock][1], ['ancestry:PGD_Decks']);
+    assert.ok(lock > calls.findIndex(([s]) => /^\s*BEGIN/.test(s)) && lock < calls.findIndex(([s]) => /FOR UPDATE/.test(s)));
+    assert.equal(sent(/WITH RECURSIVE/).length, 1, 'only the move to another parent is walked');
+  });
+
+  it('a save that moves nothing takes no lock and walks nothing', async () => {
+    const resp = await save({ tableName: 'PGD_Decks', update: [{ id: 2, version: V1, changes: { title: 'Verbs 2' } }], insert: [{ title: 'Nouns', parent_id: 1 }] });
+    assert.equal(resp.statusCode, 200, resp.body);
+    assert.equal(sent(/pg_advisory_xact_lock|WITH RECURSIVE/).length, 0);
+  });
+});
+
+describe('the ancestry rule, pure', () => {
+  const KEYS = [{ column: 'parent_id', references: { table: 'PGD_Decks', column: 'id' } },
+                { column: 'owner_id',  references: { table: 'PGD_People', column: 'id' } }];
+  it('selfKeyMoves: an update setting a key that references its own table to a parent; never null, never an insert', () => {
+    assert.deepEqual(selfKeyMoves('PGD_Decks', KEYS, {
+      update: [{ id: 1, changes: { parent_id: 3, owner_id: 9 } }, { id: 2, changes: { parent_id: null } }, { id: 5, changes: { title: 'x' } }],
+      insert: [{ parent_id: 1 }],
+    }), [{ id: 1, column: 'parent_id', parent: 3 }]);
+    assert.deepEqual(selfKeyMoves('PGD_People', KEYS, { update: [{ id: 1, changes: { parent_id: 3 } }] }), []);
+    assert.deepEqual(selfKeyMoves('PGD_Decks', null, { update: [{ id: 1, changes: { parent_id: 3 } }] }), []);
+  });
+  it('ancestorCycles: itself, a descendant; not another tree, nor a cycle elsewhere it cannot reach', () => {
+    const edges = [{ id: 1, parent: 3 }, { id: 2, parent: 1 }, { id: 3, parent: 2 }, { id: 4, parent: null },
+                   { id: 7, parent: 8 }, { id: 8, parent: 7 }];   // 7 and 8 already loop: a walk through them ends
+    const at = (id, parent) => ({ id, column: 'parent_id', parent });
+    assert.deepEqual(ancestorCycles('T', [at(1, 3), at(4, 4), at(4, 7), at(2, 99)], edges),
+      [{ table: 'T', id: 1, column: 'parent_id' }, { table: 'T', id: 4, column: 'parent_id' }]);
+    assert.deepEqual(ancestorCycles('T', [at(1, '3')], [{ id: '1', parent: '3' }, { id: '3', parent: '1' }]).map(c => c.id), [1],
+      'a bigint key read as text');
   });
 });

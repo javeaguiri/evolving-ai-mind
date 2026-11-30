@@ -205,6 +205,13 @@ describe('POST /proc/sources/{table}/rows — a grid\'s save', () => {
     assert.deepEqual([r.statusCode, json(r).error, json(r).conflicts], [409, 'version_conflict', conflicts]);
   });
 
+  it('a row made its own ancestor: SERV\'s cycles passed on as ancestor_cycle', async () => {
+    const cycles = [{ table: 'PGD_Things', id: 1, column: 'parent_id' }];
+    answers['table/saveRows'] = { status: 422, body: { error: 'ancestor_cycle', cycles } };
+    const r = await call('POST', 'sources/PGD_Things/rows', GRID);
+    assert.deepEqual([r.statusCode, json(r).success, json(r).error, json(r).cycles], [422, false, 'ancestor_cycle', cycles]);
+  });
+
   it('SERV\'s refusal of the request\'s shape is invalid_writes, its message passed on', async () => {
     answers['table/saveRows'] = { status: 400, body: { error: 'update[0].version must be the version the row was read at' } };
     const r = await call('POST', 'sources/PGD_Things/rows', GRID);
@@ -286,6 +293,9 @@ describe('the document routes', () => {
     answers['entity/saveEntity'] = { status: 409, body: { error: 'version_conflict', conflicts: [{ table: 'PGD_Boxes', id: 7, reason: 'changed' }] } };
     const doc = { version: V1, root: { changes: { label: 'L' } } };
     assert.equal((await call('POST', 'sources/Box/records/7', doc)).statusCode, 409);
+    answers['entity/saveEntity'] = { status: 422, body: { error: 'ancestor_cycle', cycles: [{ table: 'PGD_Boxes', id: 7, column: 'parent_id' }] } };
+    const cycle = await call('POST', 'sources/Box/records/7', doc);
+    assert.deepEqual([cycle.statusCode, json(cycle).cycles], [422, [{ table: 'PGD_Boxes', id: 7, column: 'parent_id' }]]);
     answers['entity/saveEntity'] = { status: 404, body: { error: 'Not rows of Box 7: PGD_BoxItems 4' } };
     const r = await call('POST', 'sources/Box/records/7', doc);
     assert.deepEqual([r.statusCode, json(r).error], [404, 'record_not_found']);
@@ -297,10 +307,139 @@ describe('the document routes', () => {
   });
 });
 
+describe('a column\'s display and a new row\'s defaults, through the routes (spec 3.15.0)', () => {
+  // Shaped as household/display.json and household/edit-policy.json write them: a label, a format
+  // naming the row's own currency column, a hidden column the policy gives a default.
+  const DISPLAY = { columns: { size: { label: { en: 'Size', es: 'Talla' }, format: 'number', decimals: 0 }, name: { hidden: true } } };
+  beforeEach(() => {
+    SCHEMAS.PGD_Things.display = DISPLAY;
+    SCHEMAS.PGD_BoxItems.display = { columns: { count: { label: 'How many' } } };
+    policies.PGD_Things   = { ...policies.PGD_Things, add_rows: true, defaults: { name: 'unnamed', kind_id: 4 } };
+    policies.PGD_Boxes    = { ...policies.PGD_Boxes, defaults: { note: 'from the web' } };
+    policies.PGD_BoxItems = { ...policies.PGD_BoxItems, defaults: { count: 1 } };
+    answers['table/saveRows']    = { status: 200, body: { updated: [], inserted: [], deleted: [] } };
+    answers['entity/saveEntity'] = { status: 200, body: { entity: { id: 9 }, children: {} } };
+  });
+  afterEach(() => { delete SCHEMAS.PGD_Things.display; delete SCHEMAS.PGD_BoxItems.display; });
+
+  it('the schema read describes each column from the registry\'s display, with the policy\'s default as initial', async () => {
+    const b = json(await call('GET', 'sources/PGD_Things/schema'));
+    const by = name => b.table.columns.find(c => c.name === name);
+    assert.deepEqual(by('size'), { name: 'size', type: 'integer', label: 'Size', labelFallback: false, format: 'number', decimals: 0, nullable: true, editable: true });
+    assert.deepEqual([by('name').hidden, by('name').initial, by('name').editable], [true, 'unnamed', true]);
+    assert.equal(by('kind_id').initial, 4);
+    assert.ok(!('initial' in by('size')) && !('hidden' in by('size')));
+  });
+
+  it('an entity\'s child table is described from its own display', async () => {
+    const b = json(await call('GET', 'sources/Box/schema'));
+    const items = b.children.find(c => c.table === 'PGD_BoxItems');
+    assert.deepEqual([items.columns.find(c => c.name === 'count').label, items.columns.find(c => c.name === 'count').initial], ['How many', 1]);
+  });
+
+  it('the rows read describes columns as the schema does, and still reads a hidden one', async () => {
+    const r = await call('GET', 'sources/PGD_Things/rows');
+    const b = json(r);
+    assert.deepEqual(b.columns.find(c => c.name === 'size'), { name: 'size', type: 'integer', label: 'Size', labelFallback: false, format: 'number', decimals: 0 });
+    assert.equal(b.columns.find(c => c.name === 'name').hidden, true);
+    assert.ok(servCalls('table/getRows').at(-1).body.columns.includes('name'));
+  });
+
+  it('a grid\'s new row is given the defaults it does not send — a column not open included — and a value sent wins', async () => {
+    const r = await call('POST', 'sources/PGD_Things/rows', { insert: [{ size: 2 }, { size: 3, name: 'mine' }], update: [{ id: 1, version: V1, changes: { size: 5 } }] });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('table/saveRows')[0].body;
+    assert.deepEqual(sent.insert, [{ size: 2, name: 'unnamed', kind_id: 4 }, { size: 3, name: 'mine', kind_id: 4 }]);
+    assert.deepEqual(sent.update, [{ id: 1, version: V1, changes: { size: 5 } }]);
+  });
+
+  it('a default never opens a column: a row that sends a closed column is still refused whole', async () => {
+    const r = await call('POST', 'sources/PGD_Things/rows', { insert: [{ size: 2, kind_id: 5 }] });
+    assert.equal(r.statusCode, 403);
+    assert.deepEqual(json(r).fields, [{ name: 'PGD_Things.kind_id', problem: 'column_not_editable' }]);
+    assert.equal(servCalls('table/saveRows').length, 0);
+  });
+
+  it('a new document\'s root and its new child rows are given their tables\' defaults', async () => {
+    const r = await call('POST', 'sources/Box/records', { root: { changes: { label: 'new' } }, children: { PGD_BoxItems: { insert: [{ thing_id: 1 }] } } });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('entity/saveEntity')[0].body;
+    assert.deepEqual(sent.root, { changes: { label: 'new', note: 'from the web' } });
+    assert.deepEqual(sent.children.PGD_BoxItems.insert, [{ thing_id: 1, count: 1 }]);
+  });
+
+  it('a saved document: its new child rows are given defaults, its root\'s changes are not', async () => {
+    const r = await call('POST', 'sources/Box/records/7', { version: V1, root: { changes: { label: 'renamed' } }, children: { PGD_BoxItems: { insert: [{ thing_id: 2 }], update: [{ id: 3, version: V1, changes: { count: 4 } }] } } });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('entity/saveEntity')[0].body;
+    assert.deepEqual(sent.root, { changes: { label: 'renamed' } });
+    assert.deepEqual(sent.children.PGD_BoxItems, { insert: [{ thing_id: 2, count: 1 }], update: [{ id: 3, version: V1, changes: { count: 4 } }] });
+  });
+});
+
+// A column's stamp through the routes (docs/arch-web-app.md §6.4.2): the save's time in the stamp
+// wherever a direct save sets the column — a grid's update and new row, a document's root and its
+// child rows — after the check, so the stamp needs no opening; the browser may not send it.
+describe('a column\'s stamp, through the routes', () => {
+  const AS_OF = col('counted_at', 'timestamptz');
+  beforeEach(() => {
+    SCHEMAS.PGD_Things.columns.push(AS_OF); SCHEMAS.PGD_Boxes.columns.push(AS_OF); SCHEMAS.PGD_BoxItems.columns.push(AS_OF);
+    policies.PGD_Things   = { ...policies.PGD_Things, columns: { name: true, size: { stamp: 'counted_at' } }, add_rows: true };
+    policies.PGD_Boxes    = { ...policies.PGD_Boxes, columns: { label: { stamp: 'counted_at' } } };
+    policies.PGD_BoxItems = { ...policies.PGD_BoxItems, columns: { thing_id: true, count: { stamp: 'counted_at' } } };
+  });
+  afterEach(() => { SCHEMAS.PGD_Things.columns.pop(); SCHEMAS.PGD_Boxes.columns.pop(); SCHEMAS.PGD_BoxItems.columns.pop(); });
+  const isTime = v => typeof v === 'string' && !Number.isNaN(Date.parse(v)) && Math.abs(Date.now() - Date.parse(v)) < 60_000;
+
+  it('a grid\'s save: an update and a new row setting the column are stamped; the rest are not', async () => {
+    const r = await call('POST', 'sources/PGD_Things/rows', {
+      update: [{ id: 1, version: V1, changes: { size: 6 } }, { id: 2, version: V1, changes: { name: 'b' } }],
+      insert: [{ name: 'c', size: 1 }],
+    });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('table/saveRows')[0].body;
+    assert.ok(isTime(sent.update[0].changes.counted_at));
+    assert.equal(sent.insert[0].counted_at, sent.update[0].changes.counted_at, 'one time for the save');
+    assert.equal('counted_at' in sent.update[1].changes, false);
+  });
+
+  it('the schema read: a stamped column is open, its stamp is not', async () => {
+    const t = json(await call('GET', 'sources/PGD_Things/schema')).table;
+    assert.deepEqual(t.columns.filter(c => c.editable).map(c => c.name), ['name', 'size']);
+  });
+
+  it('the browser may not send the stamp', async () => {
+    const r = await call('POST', 'sources/PGD_Things/rows', { update: [{ id: 1, version: V1, changes: { size: 6, counted_at: '2020-01-01T00:00:00Z' } }] });
+    assert.deepEqual([r.statusCode, json(r).fields], [403, [{ name: 'PGD_Things.counted_at', problem: 'column_not_editable' }]]);
+    assert.equal(servCalls('table/saveRows').length, 0);
+  });
+
+  it('a document\'s save: its root and its child rows are stamped where they set the column', async () => {
+    const r = await call('POST', 'sources/Box/records/7', { version: V1, root: { changes: { label: 'L' } },
+      children: { PGD_BoxItems: { update: [{ id: 3, version: V1, changes: { count: 5 } }], insert: [{ thing_id: 2, count: 1 }, { thing_id: 4 }] } } });
+    assert.equal(r.statusCode, 200, r.body);
+    const sent = servCalls('entity/saveEntity')[0].body;
+    assert.ok(isTime(sent.root.changes.counted_at));
+    assert.ok(isTime(sent.children.PGD_BoxItems.update[0].changes.counted_at));
+    assert.ok(isTime(sent.children.PGD_BoxItems.insert[0].counted_at));
+    assert.equal('counted_at' in sent.children.PGD_BoxItems.insert[1], false);
+  });
+
+  it('a document\'s malformed root changes reach SERV as sent, for SERV to refuse', async () => {
+    await call('POST', 'sources/Box/records/7', { version: V1, root: { changes: 'label=L' } });
+    assert.deepEqual(servCalls('entity/saveEntity')[0].body.root, { changes: 'label=L' });
+  });
+});
+
 describe('the web keeps a conflict\'s rows', () => {
   it('WebError carries conflicts into its body', () => {
     const conflicts = [{ table: 'PGD_Things', id: 1, reason: 'deleted' }];
     assert.deepEqual(new WebError(409, 'version_conflict', undefined, undefined, conflicts).toBody(),
       { error: { code: 'version_conflict', message: 'Someone changed this since you opened it — read it again.', conflicts } });
+  });
+  it('WebError carries cycles into its body', () => {
+    const cycles = [{ table: 'PGD_Decks', id: 1, column: 'parent_id' }];
+    assert.deepEqual(new WebError(422, 'ancestor_cycle', undefined, undefined, undefined, cycles).toBody(),
+      { error: { code: 'ancestor_cycle', message: 'A record can’t be placed under itself or one of its own.', cycles } });
   });
 });

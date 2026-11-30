@@ -40,6 +40,7 @@ const MESSAGES = {
   not_editable:         'Some of these changes are not allowed here.',
   invalid_writes:       'The changes could not be read.',
   version_conflict:     'Someone changed this since you opened it — read it again.',
+  ancestor_cycle:       'A record can’t be placed under itself or one of its own.',
   pages_truncated:      'The pages could not all be read.',
   workflows_truncated:  'The workflows could not all be read.',
 };
@@ -51,19 +52,22 @@ export class WebError extends Error {
    * @param {string} [message]
    * @param {object[]} [fields]
    * @param {object[]} [conflicts]  version_conflict's rows that moved
+   * @param {object[]} [cycles]     ancestor_cycle's rows that would become their own ancestors
    */
-  constructor(status, code, message, fields, conflicts) {
+  constructor(status, code, message, fields, conflicts, cycles) {
     super(message ?? MESSAGES[code] ?? code);
     this.status    = status;
     this.code      = code;
     this.fields    = fields;
     this.conflicts = conflicts;
+    this.cycles    = cycles;
   }
 
   /** The WebError body. */
   toBody() {
     return { error: { code: this.code, message: this.message,
-      ...(this.fields ? { fields: this.fields } : {}), ...(this.conflicts ? { conflicts: this.conflicts } : {}) } };
+      ...(this.fields ? { fields: this.fields } : {}), ...(this.conflicts ? { conflicts: this.conflicts } : {}),
+      ...(this.cycles ? { cycles: this.cycles } : {}) } };
   }
 }
 
@@ -114,7 +118,7 @@ export async function callProc({ method, procPath, query = {}, body, sub, correl
 
   if (res.ok && res.body && typeof res.body === 'object') return { status: res.status, body: res.body };
   if (!res.ok && typeof res.body?.error === 'string') {
-    throw new WebError(res.status, res.body.error, res.body.message, res.body.fields, res.body.conflicts);
+    throw new WebError(res.status, res.body.error, res.body.message, res.body.fields, res.body.conflicts, res.body.cycles);
   }
   console.error('web-api: PROC answered without a code', { procPath, status: res.status });
   throw upstreamUnavailable();

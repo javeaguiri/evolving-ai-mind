@@ -1,0 +1,283 @@
+{
+ "columns": [
+  {
+   "name": "id",
+   "type": "serial",
+   "label": "Id",
+   "labelFallback": true
+  },
+  {
+   "name": "created_at",
+   "type": "timestamptz",
+   "label": "Created at",
+   "labelFallback": true
+  },
+  {
+   "name": "updated_at",
+   "type": "timestamptz",
+   "label": "Updated at",
+   "labelFallback": true
+  },
+  {
+   "name": "name",
+   "type": "varchar",
+   "label": "Name",
+   "labelFallback": true
+  },
+  {
+   "name": "description",
+   "type": "text",
+   "label": "Description",
+   "labelFallback": true
+  },
+  {
+   "name": "deleted_at",
+   "type": "timestamptz",
+   "label": "Deleted at",
+   "labelFallback": true
+  },
+  {
+   "name": "type",
+   "type": "varchar(50)",
+   "label": "Type",
+   "labelFallback": true
+  }
+ ],
+ "rows": [
+  {
+   "id": 1,
+   "created_at": "2026-06-29T10:14:55.359Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Medical",
+   "description": "Expenses for pharmaceutical products, medications, prescriptions, and pharmacy services",
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 3,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Mortgage",
+   "description": null,
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 4,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Health Insurance",
+   "description": null,
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 5,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Car Insurance",
+   "description": null,
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 6,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Phone",
+   "description": null,
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 7,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Electric / Utilities",
+   "description": null,
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 8,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Groceries / Food",
+   "description": null,
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 9,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Internet",
+   "description": null,
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 10,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Gas / Transportation",
+   "description": null,
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 11,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Loan Payments",
+   "description": null,
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 13,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Dining Out / Entertainment",
+   "description": null,
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 14,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Subscriptions",
+   "description": null,
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 15,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-10-09T15:02:39.233Z",
+   "name": "Vacations (monthly reserve)",
+   "description": "Travel and vacation spending, including hotel stays, flights, car rentals, tours, and other trip-related expenses. Also used as a monthly reserve for planned vacation saving.",
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 16,
+   "created_at": "2026-07-01T09:08:50.240Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Clothing",
+   "description": null,
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 17,
+   "created_at": "2026-07-03T16:04:47.297Z",
+   "updated_at": "2026-07-12T11:24:11.416Z",
+   "name": "Miscellaneous",
+   "description": "General miscellaneous expenses including slush fund, other uncategorized spending",
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 18,
+   "created_at": "2026-07-04T10:27:51.839Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Gross Income",
+   "description": "Total gross income before deductions",
+   "deleted_at": null,
+   "type": "income"
+  },
+  {
+   "id": 19,
+   "created_at": "2026-07-04T10:27:51.839Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Income Tax",
+   "description": "Federal and state income tax withholdings",
+   "deleted_at": null,
+   "type": "income"
+  },
+  {
+   "id": 20,
+   "created_at": "2026-07-04T10:27:51.839Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Social Security",
+   "description": "Social Security payroll tax deductions",
+   "deleted_at": null,
+   "type": "income"
+  },
+  {
+   "id": 21,
+   "created_at": "2026-07-04T10:27:51.839Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "401k Contributions",
+   "description": "Employee 401k retirement contribution deductions",
+   "deleted_at": null,
+   "type": "income"
+  },
+  {
+   "id": 22,
+   "created_at": "2026-07-04T10:42:13.118Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Gifts",
+   "description": "Gift purchases and presents",
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 23,
+   "created_at": "2026-07-04T10:42:13.118Z",
+   "updated_at": "2026-07-12T10:19:38.749Z",
+   "name": "Beauty",
+   "description": "Beauty, personal care, and cosmetics expenses",
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 25,
+   "created_at": "2026-11-13T08:51:39.340Z",
+   "updated_at": "2026-11-13T08:51:39.340Z",
+   "name": "Household",
+   "description": "Purchases for the home, from small decor and decorations to furniture and large appliances (e.g. refrigerators, beds, sofas, tables) and other home furnishings",
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 26,
+   "created_at": "2026-11-21T10:42:10.644Z",
+   "updated_at": "2026-11-21T10:42:10.644Z",
+   "name": "Amazon",
+   "description": "Amazon purchases (general online orders not filed elsewhere)",
+   "deleted_at": null,
+   "type": "discretionary"
+  },
+  {
+   "id": 27,
+   "created_at": "2026-11-21T10:42:10.644Z",
+   "updated_at": "2026-11-21T10:42:10.644Z",
+   "name": "Contact Lens",
+   "description": "Contact lenses, lens solution, and eye exams for lenses",
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 28,
+   "created_at": "2026-11-21T10:42:10.644Z",
+   "updated_at": "2026-11-21T10:42:10.644Z",
+   "name": "Dental",
+   "description": "Dentist visits, cleanings, orthodontics, and dental procedures",
+   "deleted_at": null,
+   "type": "non_discretionary"
+  },
+  {
+   "id": 29,
+   "created_at": "2026-11-30T14:18:37.722Z",
+   "updated_at": "2026-11-30T14:18:37.722Z",
+   "name": "IBI",
+   "description": "Spanish Local Property Tax",
+   "deleted_at": null,
+   "type": "non_discretionary"
+  }
+ ],
+ "more": false
+}

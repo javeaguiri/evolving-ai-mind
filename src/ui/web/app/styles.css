@@ -220,6 +220,42 @@ table.grid .num { text-align: end; font-variant-numeric: tabular-nums; white-spa
 /* a read that has more ends on this: it reads on as it scrolls into view */
 .more { display: flex; justify-content: center; padding-block: 10px; }
 
+/* a grid's column menus and filter chips (§6.2.1): a heading is a button; its menu sits below it,
+   a sheet from the bottom on a phone */
+table.grid th .th { display: flex; align-items: center; gap: 4px; inline-size: calc(100% + 24px); margin-block: -6px; margin-inline: -8px -16px;
+  padding-block: 6px; padding-inline: 8px 16px; border: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+table.grid th.num .th { justify-content: flex-end; }
+table.grid th .th:hover, table.grid th .th[aria-expanded="true"] { background: var(--soft); color: var(--ink); }
+table.grid th .th.active { color: var(--ink); font-weight: 600; }
+table.grid th .th:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.th .mark { font-size: 10px; color: var(--accent); }
+.th .caret { font-size: 10px; opacity: .5; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-end: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 2px; padding-block: 2px; padding-inline: 10px 3px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
+.chip button { inline-size: 22px; block-size: 22px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.chip button:hover { background: var(--paper); }
+.btn.link { border-color: transparent; background: transparent; color: var(--accent-ink); }
+.colscrim { position: fixed; inset: 0; z-index: 29; }
+.colmenu { position: fixed; z-index: 30; inline-size: 288px; max-block-size: 70vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px var(--shadow); }
+.colmenu h3 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.colmenu .sorts { display: flex; flex-direction: column; gap: 2px; }
+.colmenu .sorts button { display: flex; justify-content: space-between; padding-block: 6px; padding-inline: 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.colmenu .sorts button:hover { background: var(--soft); }
+.colmenu .sorts button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.colmenu .mfields { display: flex; flex-direction: column; gap: 6px; }
+.colmenu label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.colmenu input[type="text"], .colmenu input[type="date"] { inline-size: 100%; padding-block: 6px; padding-inline: 8px; border: 1px solid var(--control); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
+.colmenu .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.colmenu .ticks { display: flex; flex-direction: column; gap: 2px; max-block-size: 12rem; overflow-y: auto; }
+.colmenu .ticks label { flex-direction: row; align-items: flex-start; gap: 8px; padding-block: 3px; font-size: 14px; color: var(--ink); }
+.colmenu .mfoot { display: flex; justify-content: space-between; gap: 6px; padding-block-start: 8px; border-block-start: 1px solid var(--soft); }
+@media (max-width: 640px) {
+  .colscrim { background: var(--scrim); }
+  .colmenu { inset-block: auto 0 !important; inset-inline: 0 !important; inline-size: auto; max-block-size: 80vh; border-radius: 14px 14px 0 0;
+    padding-block: 14px calc(14px + env(safe-area-inset-bottom, 0px)); padding-inline: 16px; }
+}
+
 .skeleton { display: flex; flex-direction: column; gap: 8px; }
 .skeleton i { display: block; block-size: 14px; border-radius: 4px; background: var(--soft); }
 .skeleton i:nth-child(2) { inline-size: 80%; }
@@ -387,6 +423,12 @@ table.grid .num { text-align: end; font-variant-numeric: tabular-nums; white-spa
 }
 .fld input[aria-invalid="true"], .fld select[aria-invalid="true"] { border-color: var(--bad); }
 .fld .opts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+/* a pick-several field: each choice whole on its own lines, the list scrolling only downwards */
+.picks { display: flex; flex-direction: column; max-block-size: 16rem; overflow-y: auto; overflow-x: hidden; padding-block: 2px; padding-inline: 8px;
+  border: 1px solid var(--control); border-radius: 6px; }
+.picks label { display: flex; align-items: flex-start; gap: 10px; padding-block: 7px; border-block-end: 1px solid var(--soft); overflow-wrap: anywhere; cursor: pointer; }
+.picks label:last-child { border-block-end: 0; }
+.picks input { flex: none; margin-block-start: 3px; inline-size: 18px; block-size: 18px; }
 .problem { font-size: 12.5px; color: var(--bad); }
 .problems { margin: 6px 0 0; padding-inline-start: 18px; color: var(--bad); font-size: 12.5px; }
 .tablewrap { max-inline-size: 100%; overflow-x: auto; }
@@ -429,6 +471,12 @@ table.grid.edit td { padding-block: 2px; padding-inline: 4px; }
 td.changed .cell { background: var(--warn-soft); }
 td.bad .cell { border-color: var(--bad); }
 select.cell { min-inline-size: 9rem; }
+/* a long text (decision AF): one line in the grid; focused, the same box opens over the page,
+   anchored to its cell — the cell keeps its place while it is open */
+.ltwrap { min-inline-size: 10rem; min-block-size: 32px; }
+textarea.longtext { display: block; block-size: 32px; resize: none; overflow: hidden; white-space: pre; line-height: 22px; }
+textarea.longtext.open { position: fixed; z-index: 25; block-size: auto; max-block-size: 50vh; overflow: auto; resize: vertical;
+  white-space: pre-wrap; overflow-wrap: anywhere; border-color: var(--control); background: var(--paper); box-shadow: 0 10px 30px var(--shadow); }
 table.grid.records tr.new td { background: var(--accent-soft); }
 table.grid.records tr.removed td { text-decoration: line-through; opacity: .55; }
 .etools { display: inline-flex; flex-wrap: wrap; gap: 6px; }

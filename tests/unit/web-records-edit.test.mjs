@@ -9,14 +9,17 @@
 
 import { describe, it, before } from 'node:test';
 import assert                   from 'node:assert/strict';
+import { readFileSync }         from 'node:fs';
 import * as esbuild             from 'esbuild';
 
-import { editorFor, editsInGrid, withSchema, canEdit, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
-         dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, referenceOptions } from '../../src/ui/web/app/records/edits.mjs';
-import { rowsRequest, addPageTo } from '../../src/ui/web/app/records/query.mjs';
+import { editorFor, editsInGrid, withSchema, canEdit, gridTable, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
+         dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions, readReferences,
+         isLongText, longTextPlace } from '../../src/ui/web/app/records/edits.mjs';
+import { rowsRequest, addPageTo, mergeColumns, shownReferences } from '../../src/ui/web/app/records/query.mjs';
 import { ApiError }    from '../../src/ui/web/app/api/client.mjs';
 
 const APP_DIR = new URL('../../src/ui/web/app/', import.meta.url).pathname;
+const readJson = path => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'));
 const V1 = '2026-11-21 10:02:11.120391+00';
 const V2 = '2026-11-22 09:14:03.551210+00';
 
@@ -58,14 +61,49 @@ describe('which cells take an editor', () => {
   it('withSchema: a column the schema does not name is read-only', () => {
     assert.deepEqual(withSchema([{ name: 'x', type: 'text' }], { columns: [] })[0], { name: 'x', type: 'text', editable: false, nullable: true });
   });
-  it('canEdit: a versioned table opening something the panel shows; never a view or entity', () => {
+  it('canEdit: a versioned table or entity root opening something the panel shows; never a view', () => {
     const table = { versioned: true, addRows: false, deleteRows: false };
     assert.equal(canEdit({ kind: 'table', table }, [by('title')]), true);
     assert.equal(canEdit({ kind: 'table', table }, [by('id'), by('stamp')]), false);
     assert.equal(canEdit({ kind: 'table', table: { ...table, addRows: true } }, []), true);
     assert.equal(canEdit({ kind: 'table', table: { ...table, versioned: false } }, [by('title')]), false);
-    assert.equal(canEdit({ kind: 'entity', table }, [by('title')]), false);
+    assert.equal(canEdit({ kind: 'entity', table }, [by('title')]), true);
+    assert.equal(canEdit({ kind: 'view', table }, [by('title')]), false);
     assert.equal(canEdit(null, [by('title')]), false);
+  });
+});
+
+// Sprint 20 item 4: an entity's grid edits its root table. The reads are GET /sources/{entity}/schema
+// as PROC answered them live (2026-11-30); the decks' policy then opened nothing, and is opened here
+// as decision AE opens it.
+describe('an entity\'s grid edits its root table', () => {
+  const DECKS  = readJson('tests/fixtures/source-schema-flashcard.json');
+  const SPEND  = readJson('tests/fixtures/source-schema-spendingcategorie.json');
+  const AE     = new Set(['title', 'description', 'parent_id']);
+  const OPENED = { ...DECKS, table: { ...DECKS.table, addRows: true, deleteRows: true,
+    columns: DECKS.table.columns.map(c => (AE.has(c.name) ? { ...c, editable: true } : c)) } };
+  const shownOf = schema => withSchema(mergeColumns({ source: schema.source }, schema.table.columns, 'en'), schema.table).filter(c => c.shown);
+
+  it('no Edit while the root table\'s policy opens nothing — a child\'s policy is not the grid\'s', () => {
+    assert.equal(canEdit(DECKS, shownOf(DECKS)), false);
+    assert.equal(SPEND.children.find(c => c.table === 'PGD_Expenses').addRows, true);
+    assert.equal(canEdit(SPEND, shownOf(SPEND)), false);
+  });
+  it('Edit once the root table\'s policy opens a column the grid shows', () => {
+    assert.equal(canEdit(OPENED, shownOf(OPENED)), true);
+    assert.deepEqual(shownOf(OPENED).filter(editsInGrid).map(c => c.name), ['title', 'description', 'parent_id']);
+  });
+  it('the save goes to the root table, as its rows; a table\'s to itself', () => {
+    assert.equal(gridTable(OPENED), 'PGD_Decks');
+    assert.equal(gridTable(SPEND), 'PGD_SpendingCategories');
+    assert.equal(gridTable({ kind: 'table', table: { table: 'PGD_Expenses' } }), 'PGD_Expenses');
+  });
+  it('a new deck under another is the root table\'s insert', () => {
+    const shown = shownOf(OPENED);
+    let e = addRow(noEdits(), 'new-1', shown);
+    e = setAddedCell(e, 'new-1', shown.find(c => c.name === 'title'), 'Verbs');
+    e = setAddedCell(e, 'new-1', shown.find(c => c.name === 'parent_id'), '3');
+    assert.deepEqual(writesOf(e, [], shown).insert, [{ title: 'Verbs', parent_id: 3 }]);
   });
 });
 
@@ -182,6 +220,11 @@ describe('what a save asks, and what it leaves', () => {
   it('ApiError keeps a conflict\'s rows', () => {
     assert.deepEqual(new ApiError(409, 'version_conflict', 'm', undefined, [{ id: 1 }]).conflicts, [{ id: 1 }]);
   });
+  it('ApiError keeps a cycle\'s rows; cycleNames names them by label', () => {
+    const cycles = [{ table: 'PGD_X', id: 1, column: 'parent_id' }, { table: 'PGD_X', id: 99, column: 'parent_id' }];
+    assert.deepEqual(new ApiError(422, 'ancestor_cycle', 'm', undefined, undefined, cycles).cycles, cycles);
+    assert.deepEqual(cycleNames(cycles, ROWS, COLUMNS), ['Shop A', '#99']);
+  });
 });
 
 describe('drawn', () => {
@@ -251,6 +294,7 @@ describe('drawn', () => {
   });
 
   for (const [notice, pattern] of [
+    [{ kind: 'cycle', names: ['Verbs'] }, /role="alert">Not saved — Verbs can’t be placed under itself or one of its own\. Your changes are kept/],
     [{ kind: 'saved' }, /role="status">Saved\./],
     [{ kind: 'moved', rows: [{ name: 'Shop A', reason: 'changed' }, { name: '#9', reason: 'deleted' }] }, /role="alert">Not saved — changed by someone else since you opened it: Shop A was changed; #9 was deleted\./],
     [{ kind: 'refused', fields: [{ name: 'PGD_X.title', problem: 'column_not_editable' }, { name: 'PGD_X', problem: 'add_rows' }] }, /PGD_X\.title can’t be edited; rows can’t be added to PGD_X/],
@@ -261,4 +305,89 @@ describe('drawn', () => {
       assert.match(ui.renderToString(ui.createElement(ui.EditNotice, { notice, onClose() {} })), pattern);
     });
   }
+});
+
+// A foreign key's choices are read again at each Edit (decision AD): a category added in its own
+// grid, or anywhere, is then offered in an expense's Category drop-down without a reload. Fed the
+// household's Money › Expenses panel config and the live reads (2026-11-30): PGD_Expenses' schema,
+// and PGD_SpendingCategories' rows — the first read as it stood before *IBI* (#29) was added.
+describe('a foreign key\'s choices, read again at each Edit', () => {
+  const EXPENSES = readJson('household/pages.json').find(p => p.page_key === 'money').panels.find(p => p.id === 'expenses').config;
+  const SCHEMA   = readJson('tests/fixtures/source-schema-expenses.json');
+  const NOW      = readJson('tests/fixtures/source-rows-spendingcategories.json');
+  const BEFORE   = { ...NOW, rows: NOW.rows.filter(r => r.id !== 29) };
+
+  it('shownReferences: the keys the panel shows, each with the table it reads', () => {
+    assert.deepEqual(shownReferences(EXPENSES, SCHEMA.table.columns, 'en').map(c => [c.name, c.references.table]),
+      [['category_id', 'PGD_SpendingCategories']]);
+    assert.deepEqual(shownReferences({ ...EXPENSES, columns: ['date', 'title'] }, SCHEMA.table.columns, 'en'), []);
+  });
+
+  it('each read asks again; a row added between two reads is offered on the second', async () => {
+    const asked = [];
+    let reply = BEFORE;
+    const api = { get: async (path, query) => { asked.push([path, query]); return reply; } };
+    const tables = shownReferences(EXPENSES, SCHEMA.table.columns, 'en').map(c => c.references.table);
+    const read = async () => { const got = {}; await readReferences(api, tables, 'en', (t, o) => { got[t] = o; }, e => { throw e; }); return got; };
+
+    const first = await read();
+    assert.equal(first.PGD_SpendingCategories.some(o => o.label === 'IBI'), false);
+    reply = NOW;
+    const second = await read();
+    assert.deepEqual(second.PGD_SpendingCategories.find(o => o.label === 'IBI'), { value: '29', label: 'IBI' });
+    assert.deepEqual(asked, [['sources/PGD_SpendingCategories/rows', { limit: 500 }], ['sources/PGD_SpendingCategories/rows', { limit: 500 }]]);
+  });
+
+  it('one read per referenced table, however many keys name it; a refusal handed on', async () => {
+    const asked = [];
+    const refused = [];
+    const api = { get: async path => { asked.push(path); if (path.includes('PGD_B')) throw new Error('gone'); return NOW; } };
+    await readReferences(api, ['PGD_A', 'PGD_A', 'PGD_B'], 'en', () => {}, e => refused.push(e.message));
+    assert.deepEqual([asked, refused], [['sources/PGD_A/rows', 'sources/PGD_B/rows'], ['gone']]);
+  });
+});
+
+// Long text expanded in place (Sprint 20 item 1, decision AF), fed the live Cards schema read
+// (GET /sources/PGD_Cards/schema as PROC answered it once the policy opened cards, 2026-11-30) and the
+// household's Cards panel.
+describe('a long text in the grid', () => {
+  const CARDS  = readJson('household/pages.json').find(p => p.page_key === 'flashcards').panels.find(p => p.id === 'cards').config;
+  const READ   = readJson('tests/fixtures/source-schema-cards.json').table;
+  const shown  = withSchema(mergeColumns(CARDS, READ.columns, 'en'), READ).filter(c => c.shown);
+
+  it('isLongText: a text column the grid edits — not a key, not a varchar, not a fixed set of values', () => {
+    assert.deepEqual(shown.filter(isLongText).map(c => c.name), ['front', 'back', 'tags', 'category', 'source']);
+    assert.equal(isLongText({ type: 'varchar', editable: true }), false);
+    assert.equal(isLongText({ type: 'text', values: ['a', 'b'] }), false);
+  });
+
+  it('longTextPlace: over its cell, at least 22rem, kept on the screen; a phone\'s full width', () => {
+    const screen = { width: 1280, height: 800 };
+    assert.deepEqual(longTextPlace({ top: 300, left: 400, width: 120 }, screen, false), { top: 300, left: 400, width: 352 });
+    assert.deepEqual(longTextPlace({ top: 300, left: 1200, width: 120 }, screen, false), { top: 300, left: 920, width: 352 }, 'pulled back from the edge');
+    assert.deepEqual(longTextPlace({ top: 760, left: 40, width: 500 }, screen, false), { top: 572, left: 40, width: 500 }, 'lifted to leave it room');
+    assert.deepEqual(longTextPlace({ top: 300, left: 210, width: 120 }, { width: 390, height: 844 }, true), { top: 300, left: 16, width: 358 });
+  });
+
+  it('drawn: a long text is one text area, closed; a key a select; nothing else an input', async () => {
+    const card = { id: 14, deck_id: 2, front: 'La Verja', back: 'Iron gate,\nwrought-iron gate', tags: null, category: null, source: null, _version: V1 };
+    const out = await esbuild.build({
+      stdin: { contents: `export { renderToString } from 'react-dom/server'; export { EditGrid } from './records/EditGrid.jsx';
+                          export { initI18n } from './i18n.mjs'; export { createElement } from 'react';`, resolveDir: APP_DIR, loader: 'jsx' },
+      bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', write: false, logLevel: 'silent',
+      banner: { js: `import { createRequire } from 'module'; const require = createRequire(${JSON.stringify(APP_DIR)});` },
+      define: { 'process.env.NODE_ENV': '"production"' },
+    });
+    const ui = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].contents).toString('base64')}`);
+    await ui.initI18n('en');
+    const html = ui.renderToString(ui.createElement(ui.EditGrid, {
+      columns: shown, rows: [card], edits: noEdits(), problems: {}, options: { deck_id: [{ value: '2', label: 'Nov 19, 2024' }] },
+      allow: { addRows: true, deleteRows: true }, where: { locale: 'en', timeZone: 'Europe/Madrid' },
+      onCell() {}, onAddedCell() {}, onRemove() {}, onDropAdded() {},
+    }));
+    assert.match(html, /<div class="ltwrap"><textarea id="f-14-back" name="14-back" aria-label="#14 — Back" aria-expanded="false" data-cell="0:2" class="cell longtext" rows="1" spellCheck="true">Iron gate,\nwrought-iron gate<\/textarea><\/div>/);
+    assert.equal((html.match(/class="cell longtext"/g) ?? []).length, 5);
+    assert.match(html, /<select[^>]*name="14-deck_id"/);
+    assert.doesNotMatch(html, /<input/);
+  });
 });

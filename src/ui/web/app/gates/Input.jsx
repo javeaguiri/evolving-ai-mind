@@ -5,7 +5,9 @@
 //
 // A form field's control, by its input_type (docs/arch-web-app.md §5.3): native controls, an
 // option valued '' the standard "none". A number is a text box with the numeric keyboard — the
-// shared rule reads a decimal comma, which a number input would refuse. `bare` draws the control
+// shared rule reads a decimal comma, which a number input would refuse. A pick-several field is a
+// list of tick boxes, each choice's label whole however long, the list scrolling only downwards —
+// never a native multiple select, which cuts a long label on a phone. `bare` draws the control
 // alone, for a grid cell, with its label kept for a screen reader.
 
 import { useTranslation } from 'react-i18next';
@@ -53,9 +55,16 @@ export function Input({ field, value, problem, onChange, disabled, bare = false,
       break;
     case 'multi_select':
       control = (
-        <select {...common} multiple value={value} onChange={e => onChange([...e.target.selectedOptions].map(o => o.value))}>
-          {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <span role="group" id={id} className="picks" aria-labelledby={bare ? undefined : `${id}-l`} aria-label={bare ? field.label : undefined}
+          aria-invalid={problem ? true : undefined}>
+          {options.map(o => (
+            <label key={o.value}>
+              <input type="checkbox" name={field.name} value={o.value} checked={value.includes(o.value)} disabled={disabled}
+                onChange={e => onChange(e.target.checked ? [...value, o.value] : value.filter(v => v !== o.value))} />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </span>
       );
       break;
     case 'radio':
@@ -85,7 +94,7 @@ export function Input({ field, value, problem, onChange, disabled, bare = false,
   }
 
   if (bare) return control;
-  const grouped = field.input_type === 'radio' || field.input_type === 'checkbox';
+  const grouped = ['radio', 'checkbox', 'multi_select'].includes(field.input_type);
   return (
     <div className="fld">
       {grouped

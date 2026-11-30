@@ -62,6 +62,7 @@ Every table in the system has a row here including the system tables themselves 
 | foreign_keys | jsonb | Array of ForeignKeyDefinition |
 | constraints | jsonb | Array of ConstraintDefinition |
 | triggers | jsonb | Array of TriggerDefinition |
+| display | jsonb | How the table's records are shown — `arch-web-app.md` §6.3. Nullable (Sprint 20) |
 | created_at | timestamptz | |
 | updated_at | timestamptz | Auto-updated by trigger |
 
@@ -780,7 +781,8 @@ The household's rows are written from `household/edit-policy.json`.
 |---|---|---|
 | id | serial PK | |
 | table_name | text UNIQUE | The `PGD_` table |
-| columns | jsonb | `{ "<column>": true }` — the columns open to direct edits |
+| columns | jsonb | `{ "<column>": true }` — the columns open to direct edits; a column's value may instead be `{ "stamp": "<timestamptz column>" }`, open and stamped with each direct save's time (`arch-web-app.md` §6.4.2, Sprint 20) |
+| defaults | jsonb | `{ "<column>": <value> }` — what a row added directly is given for a column it does not send (`arch-web-app.md` §6.4.1). Nullable (Sprint 20) |
 | add_rows | boolean | Rows may be added directly. Default false |
 | delete_rows | boolean | Rows may be removed directly. Default false |
 | created_at, updated_at | timestamptz | `updated_at` kept by `set_updated_at` |
@@ -796,6 +798,8 @@ a policy naming a household's tables.
 | Table | Change | Phase | Design |
 |---|---|---|---|
 | `PGC_Session` | `topic` text, nullable — the subject a `minds_eye` panel lists sessions by — a domain's name, or free text; set only from the panel that starts the session. `label` text, nullable — the session's name, edited from the web. `callback` jsonb replaces `slack_thread_ts` | 1 (Sprint 18) | `arch-web-app.md` §2.5 |
+| `PGC_Schema` | `display` jsonb, nullable — how the table's records are shown; this sprint `columns`: per column `label`, `hidden` and a format. Written from `household/display.json` by `upsert-table-display.mjs` | 1 (Sprint 20) | `arch-web-app.md` §6.3 |
+| `PGC_EditPolicy` | `defaults` jsonb, nullable — `{ "<column>": <value> }`, the value each row the direct path adds is given for a column it does not send | 1 (Sprint 20) | `arch-web-app.md` §6.4.1 |
 | `PGC_WorkflowRun` | `label` text, nullable — the run's name in lists, resolved from its workflow's `display.run_label` once every token resolves, then not again | 0 | `arch-web-app.md` §2.4 |
 | `PGC_WorkflowRun` | No column. A `human_gate` frame in `stack` gains `gate_id` (UUID), set when the frame is pushed; `resumeGate` refuses an answer whose `gate_id` differs from the top frame's. An answer carrying none (a Slack button posted before the change) is accepted as today | 0 | `arch-web-app.md` §2.2 |
 | `PGC_Schema`, `PGC_EntitySchema` | `display` jsonb, nullable — how a table or entity is shown: `view`, `label`, `columns` (order, label, hidden, width), `format`, `total`, `soft_delete`, `order_by`, `default_filter`. Every key optional; absent means the default | 1 | `arch-web-app.md` §6.3 |
@@ -1071,12 +1075,12 @@ DML executor gated by `PGC_TableMap`. All four operations live.
 | `/api/v1/serv/table/insertRow` | POST | Single INSERT RETURNING * — gated by `allow_insert` |
 | `/api/v1/serv/table/updateRows` | POST | Parameterised UPDATE RETURNING * — gated by `allow_update` |
 | `/api/v1/serv/table/deleteRows` | POST | Parameterised DELETE — gated by `allow_delete` |
-| `/api/v1/serv/table/saveRows` | POST | A grid's save (Sprint 19): `update`, `insert`, `delete` in one transaction. Rows to change or remove are read `FOR UPDATE` and their versions (`updated_at::text`, from `getRows` `withVersion`) compared first; any that moved fail the whole save with `409 version_conflict` naming them. Gated by `allow_*` per kind present; system and vector columns refused; a table without `updated_at` refused. With `changeLog`, each written row is logged to `PGC_ChangeLog` in the same transaction, one `batch_id` per save; an update that changed no value is not logged |
+| `/api/v1/serv/table/saveRows` | POST | A grid's save (Sprint 19): `update`, `insert`, `delete` in one transaction. Rows to change or remove are read `FOR UPDATE` and their versions (`updated_at::text`, from `getRows` `withVersion`) compared first; any that moved fail the whole save with `409 version_conflict` naming them. Gated by `allow_*` per kind present; system and vector columns refused; a table without `updated_at` refused. With `changeLog`, each written row is logged to `PGC_ChangeLog` in the same transaction, one `batch_id` per save; an update that changed no value is not logged. In a table whose registered foreign key references the table itself, a save changing that key first takes a transaction advisory lock on the table, and after its writes no changed row may be its own ancestor — else `422 ancestor_cycle` naming each (`cycles`), nothing written (Sprint 20) |
 
 Security gate on all operations:
 - Table must be registered in `PGC_TableMap`
 - Column names validated against `PGC_Schema.columns` for that table
-- Filter operators validated against whitelist (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `in`, `is_null`, `not_null`, `jsonb_contains` — PostgreSQL `@>` containment, `jsonb_contained_by` — PostgreSQL `<@` containment; both require value to be a JSON object or array)
+- Filter operators validated against whitelist (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike`, `in`, `is_null`, `not_null`, `jsonb_contains` — PostgreSQL `@>` containment, `jsonb_contained_by` — PostgreSQL `<@` containment; both require value to be a JSON object or array)
 - `updateRows` and `deleteRows` require non-empty `filters` — unfiltered mass writes rejected at 400
 - `allow_insert`, `allow_update`, `allow_delete` checked per-table from `PGC_TableMap`
 
@@ -1100,7 +1104,7 @@ Used by PROC when executing workflow steps that read or write user domain data.
 | `/api/v1/serv/entity/updateEntity` | POST | UPDATE root row — `patch` (default) or `replace` mode — children unaffected |
 | `/api/v1/serv/entity/upsertEntity` | POST | INSERT ... ON CONFLICT DO UPDATE — requires `upsert_key` defined in PGC_EntitySchema |
 | `/api/v1/serv/entity/deleteEntity` | POST | DELETE root row — CASCADE handles children via FK — gated by `allow_delete` |
-| `/api/v1/serv/entity/saveEntity` | POST | A document's save (Sprint 19): the root's changes and each child table's `update`, `insert`, `delete` in one transaction. The root and every child row changed or removed are locked and their versions compared first — `409 version_conflict` names any that moved; a child row of another entity is `404`. A save of children only touches the root's `updated_at`, so the root's version is the document's (the touch is not logged). Without `id` and `version` a new entity: root inserted, then children inserted only. SERV sets each new child's parent key and refuses a row naming it. Gated per table and kind; the root needs `allow_update` for any save of an existing entity. With `changeLog`, logged as `saveRows` is. Returns the document read back inside the transaction |
+| `/api/v1/serv/entity/saveEntity` | POST | A document's save (Sprint 19): the root's changes and each child table's `update`, `insert`, `delete` in one transaction. The root and every child row changed or removed are locked and their versions compared first — `409 version_conflict` names any that moved; a child row of another entity is `404`. A save of children only touches the root's `updated_at`, so the root's version is the document's (the touch is not logged). Without `id` and `version` a new entity: root inserted, then children inserted only. SERV sets each new child's parent key and refuses a row naming it. Gated per table and kind; the root needs `allow_update` for any save of an existing entity. With `changeLog`, logged as `saveRows` is. A row never becomes its own ancestor, as for `saveRows` (`422 ancestor_cycle`). Returns the document read back inside the transaction |
 
 **Design decisions:**
 - Entity operations only touch the root table. Child rows (e.g. `RecipeIngredient`) are managed
@@ -1143,6 +1147,7 @@ All `filters` arrays are ANDed. Omit `filters` to return all rows.
 | `eq` | equals | `{ "column": "name", "op": "eq", "value": "create_domain" }` |
 | `neq` | not equals | `{ "column": "status", "op": "neq", "value": "completed" }` |
 | `like` | SQL LIKE (use `%` wildcard) | `{ "column": "name", "op": "like", "value": "%entity%" }` |
+| `ilike` | SQL ILIKE, LIKE with case ignored | `{ "column": "title", "op": "ilike", "value": "%amazon%" }` |
 | `gt` / `gte` | greater than / ≥ | `{ "column": "id", "op": "gt", "value": "100" }` |
 | `lt` / `lte` | less than / ≤ | `{ "column": "version", "op": "lte", "value": "3" }` |
 | `in` | value in list | `{ "column": "status", "op": "in", "value": ["running", "awaiting_human_gate"] }` |
@@ -1161,8 +1166,9 @@ Optional fields on any `getRows` call: `"orderBy"`, `"limit": N`, `"columns": ["
 | Object | `"orderBy": { "column": "priority", "direction": "desc" }` |
 | Composite, SQL string | `"orderBy": "priority DESC, id ASC"` |
 | Composite, array | `"orderBy": [{ "column": "priority", "direction": "desc" }, { "column": "id", "direction": "asc" }]` |
+| Where rows with no value go | `"orderBy": "date DESC NULLS LAST, id ASC"`, or `{ "column": "date", "direction": "desc", "nulls": "last" }` |
 
-Every column is validated against the table's registered schema, whichever form is used. `direction` defaults to `asc`.
+Every column is validated against the table's registered schema, whichever form is used. `direction` defaults to `asc`. Without `NULLS FIRST`/`NULLS LAST` (`nulls`), PostgreSQL's default applies: rows with no value last ascending, first descending.
 
 **Add a trailing term on a unique column whenever the leading column can tie and `limit` is set.** Postgres guarantees no order within a tied group, so the `limit` cuts it at an arbitrary point and identical queries can return different rows. `PGC_Memory` ordered by `priority` is the live case — a large share of its rows carry the same priority, so a small `limit` draws an arbitrary subset of them.
 

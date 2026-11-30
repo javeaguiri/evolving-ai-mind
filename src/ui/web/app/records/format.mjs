@@ -4,9 +4,9 @@
 // src/ui/web/app/records/format.mjs
 //
 // A cell's value as a person reads it (docs/arch-web-app.md §6.3, §13): by its column's type and
-// the panel's `format`, through Intl in the user's locale and timezone — never a literal symbol,
-// never toLocaleString() without a locale. A currency is shown only when the panel names one: the
-// app never guesses it. Pure.
+// its format — the column's description (PGC_Schema.display, §6.3.1) or the panel's own, through
+// Intl in the user's locale and timezone — never a literal symbol, never toLocaleString() without a
+// locale. A currency is shown only when the format names one: the app never guesses it. Pure.
 
 const NUMERIC_TYPE = /^(numeric|decimal|integer|int[248]?|smallint|bigint|serial|bigserial|real|double precision|float[48]?)\b/;
 
@@ -25,22 +25,36 @@ function formatDay(value, locale) {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(day);
 }
 
+/** The decimals a number was stored with — `5.30` has two — so a plain number shows them all. */
+function ownDecimals(value) {
+  const text = String(value);
+  if (/e/i.test(text)) return undefined;
+  return Math.min((text.split('.')[1] ?? '').length, 20);
+}
+
+/** Exactly `decimals` places when the format gives them, else what `fallback` says. */
+const places = (decimals, fallback = {}) =>
+  (Number.isInteger(decimals) ? { minimumFractionDigits: decimals, maximumFractionDigits: decimals } : fallback);
+
 function formatNumber(value, column, row, locale) {
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
-  if (column.format === 'currency') {
+  const { format, decimals } = column;
+  if (format === 'currency') {
     const code = column.currency ?? row?.[column.currency_column];
     if (typeof code === 'string' && /^[A-Z]{3}$/.test(code)) {
-      return new Intl.NumberFormat(locale, { style: 'currency', currency: code }).format(n);
+      return new Intl.NumberFormat(locale, { style: 'currency', currency: code, ...places(decimals) }).format(n);
     }
   }
-  if (column.format === 'percent') return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(n);
-  return new Intl.NumberFormat(locale).format(n);
+  if (format === 'percent') return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: decimals ?? 1 }).format(n);
+  if (format === 'number' && Number.isInteger(decimals)) return new Intl.NumberFormat(locale, places(decimals)).format(n);
+  const own = ownDecimals(value);
+  return new Intl.NumberFormat(locale, own === undefined ? {} : places(own)).format(n);
 }
 
 /**
  * @param {*} value
- * @param {{ type: string, format?: string, currency?: string, currency_column?: string }} column
+ * @param {{ type: string, format?: string, currency?: string, currency_column?: string, decimals?: number }} column
  * @param {object} row                 The whole row — a currency may name the row's own column
  * @param {{ locale: string, timeZone: string }} where
  * @returns {string}
