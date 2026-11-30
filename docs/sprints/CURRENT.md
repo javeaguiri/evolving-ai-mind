@@ -45,7 +45,7 @@ another, a category added and then picked.
 
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
-| **AC1** | 🟡 | Javear edits a long text in a grid cell, on desktop and on his iPhone, and saves | 1 | Shown live |
+| **AC1** | ✅ | Javear edits a long text in a grid cell, on desktop and on his iPhone, and saves | 1 | Shown live |
 | **AC2** | ✅ | `household/display.json` gives a column a label, a format and hides another; the grid, the document and the drawer all show it; a rerun of its script writes nothing | 2, 3 | Shown live, and tests |
 | **AC3** | ✅ | A currency, a percent and a fixed-decimal number each show as formatted, in the user's locale | 3 | Shown live, and tests |
 | **AC4** | ✅ | Javear moves a deck under another from the web; making a deck its own ancestor is refused on the server | 4, 5, 6 | Shown live; the refusal tested through the route |
@@ -122,3 +122,5 @@ Deployed (`sam deploy`). Inventory policy written: items — `name`, `descriptio
 The stamp shown live (Javear): popcorn (#13) quantity 0 → 1 in the Items grid, `quantity_as_of` 19 Nov → the save's time, one save — `PGC_ChangeLog` 41.
 
 Ingredients (Javear): `PGD_Ingredients.name` open, add — no delete (recipe lines cascade on it), no household page (a grid on Domains › Recipes). Written, rerun "no changes", live schema confirms. Item 6 done: flashcards, spending categories, budgets, recurring expenses, inventory with its aliases and categories, ingredients.
+
+AC1 confirmed on the PC (Javear), with the iPhone edit (`PGC_ChangeLog` 38) before it; the log holds no text change from the PC — its only save since, 42–48, set seven inventory items untracked — so the desktop check rests on Javear's word.
