@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.17.0
+  version: 3.18.0
   description: >
     Self-evolving cognitive automation system.
     Slack → Lambda → PostgreSQL → LLM pipeline.
@@ -243,6 +243,17 @@ components:
                   table:  { type: string }
                   id:     { type: integer }
                   reason: { type: string, enum: [changed, deleted] }
+            cycles:
+              type: array
+              description: >
+                With ancestor_cycle (422): each row the save would make its own ancestor —
+                AncestorCycle's items, passed through from PROC.
+              items:
+                type: object
+                properties:
+                  table:  { type: string }
+                  id:     { type: integer }
+                  column: { type: string }
 
     CorrelationResponse:
       type: object
@@ -617,6 +628,38 @@ components:
         error: version_conflict
         conflicts:
           - { table: PGD_Expenses, id: 381, reason: changed }
+
+    AncestorCycle:
+      type: object
+      description: >
+        `422` — the save would make a row its own ancestor: in a table whose foreign key
+        references the table itself (PGC_Schema.foreign_keys), a row's new parent is the row
+        or one of its descendants, as the table stands after the save's own writes. Nothing
+        was written: the whole save is rolled back.
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          enum: [ancestor_cycle]
+        cycles:
+          type: array
+          items:
+            type: object
+            properties:
+              table:
+                type: string
+              id:
+                type: integer
+              column:
+                type: string
+                description: The foreign key that would close the cycle
+      example:
+        success: false
+        error: ancestor_cycle
+        cycles:
+          - { table: PGD_Decks, id: 12, column: parent_id }
 
     ColumnDisplay:
       type: object
@@ -2057,6 +2100,7 @@ paths:
         '403': { description: "household_required; not_editable, its fields naming each refusal", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '404': { description: source_not_found, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '409': { description: "version_conflict, its conflicts naming what moved", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '422': { description: "ancestor_cycle, its cycles naming each row that would become its own ancestor", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
 
   /api/v1/ui/web/domains/{domain}:
     get:
@@ -2142,6 +2186,7 @@ paths:
         '403': { description: "household_required; not_editable, its fields naming each refusal", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '404': { description: "source_not_found, record_not_found", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '409': { description: "version_conflict, its conflicts naming what moved", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '422': { description: "ancestor_cycle, its cycles naming each row that would become its own ancestor", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
 
   /api/v1/ui/web/outputs/{workflow}:
     get:
@@ -2988,6 +3033,7 @@ paths:
         '403': { description: "household_required; not_editable — `fields` names each refusal: { name: '<table>.<column>', problem: column_not_editable } or { name: '<table>', problem: table_not_editable | add_rows | delete_rows }" }
         '404': { description: source_not_found }
         '409': { description: "version_conflict — `conflicts` as SERV's VersionConflict; nothing written" }
+        '422': { description: "ancestor_cycle — `cycles` as SERV's AncestorCycle; nothing written" }
 
   /api/v1/proc/domains/{domain}:
     get:
@@ -3121,6 +3167,7 @@ paths:
         '403': { description: "household_required; not_editable, as for the grid's save" }
         '404': { description: "source_not_found; record_not_found — the root, or a child row not this document's" }
         '409': { description: "version_conflict — `conflicts` as SERV's VersionConflict; nothing written" }
+        '422': { description: "ancestor_cycle — `cycles` as SERV's AncestorCycle; nothing written" }
 
   /api/v1/proc/minds-eye/sessions:
     get:
@@ -6545,6 +6592,10 @@ paths:
         `embed_source` are recomputed server-side, as for insertRow and updateRows. A table
         without `updated_at` is refused. The edit policy is not checked here — it governs
         the direct path and is PROC's to enforce.
+
+        In a table whose foreign key references the table itself, a save that changes that
+        key takes a transaction lock on the table, and after its writes no changed row may
+        be its own ancestor (`422 ancestor_cycle`).
       tags: [SERV-Table]
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -6606,6 +6657,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VersionConflict'
+        '422':
+          description: The save would make a row its own ancestor — nothing written
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AncestorCycle'
         '500':
           description: Save failed — transaction rolled back
 
@@ -7110,7 +7167,8 @@ paths:
         children. With `changeLog`, every written row is logged to `PGC_ChangeLog` in the
         transaction, under one `batchId`. Gated by PGC_TableMap per table and kind of write;
         system and vector columns refused; vector columns with `embed_source` recomputed. The
-        edit policy is PROC's to enforce.
+        edit policy is PROC's to enforce. A row never becomes its own ancestor, as for
+        saveRows (`422 ancestor_cycle`).
       tags: [SERV-Entity]
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -7192,5 +7250,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VersionConflict'
+        '422':
+          description: The save would make a row its own ancestor — nothing written
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AncestorCycle'
         '500':
           description: Save failed — transaction rolled back
