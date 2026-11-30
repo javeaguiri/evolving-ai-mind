@@ -58,8 +58,12 @@
       { "id": "inventory-flows", "kind": "workflow", "width": "full", "title": "Inventory workflows",
         "config": { "domain": "inventory" } },
       { "id": "items",           "kind": "records",  "width": "full", "title": "Items",
-        "config": { "source": "PGD_Inventory", "order_by": "name ASC",
-                    "columns": ["name", "quantity", "unit", { "name": "target_quantity", "label": "Target" }, "item_type"] } }
+        "config": { "entity": "Inventory", "order_by": "name ASC",
+                    "columns": ["name", "quantity", "unit", { "name": "target_quantity", "label": "Target" }, "item_type"],
+                    "title_column": "name" } },
+      { "id": "inventory-categories", "kind": "records", "width": "1/2", "title": "Inventory categories",
+        "config": { "source": "PGD_InventoryCategory", "order_by": "name ASC",
+                    "columns": ["name", "description"], "title_column": "name" } }
     ]
   },
   {

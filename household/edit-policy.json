@@ -113,5 +113,41 @@
     },
     "add_rows": true,
     "delete_rows": true
+  },
+  {
+    "table_name": "PGD_Inventory",
+    "columns": {
+      "name": true,
+      "description": true,
+      "quantity": {
+        "stamp": "quantity_as_of"
+      },
+      "category_id": true,
+      "item_type": true,
+      "target_quantity": true,
+      "location": true,
+      "expiry_date": true,
+      "condition": true,
+      "notes": true
+    },
+    "add_rows": true,
+    "delete_rows": true
+  },
+  {
+    "table_name": "PGD_InventoryAlias",
+    "columns": {
+      "alias_name": true
+    },
+    "add_rows": true,
+    "delete_rows": true
+  },
+  {
+    "table_name": "PGD_InventoryCategory",
+    "columns": {
+      "name": true,
+      "description": true
+    },
+    "add_rows": true,
+    "delete_rows": true
   }
 ]
