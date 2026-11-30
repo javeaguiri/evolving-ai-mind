@@ -781,7 +781,7 @@ The household's rows are written from `household/edit-policy.json`.
 |---|---|---|
 | id | serial PK | |
 | table_name | text UNIQUE | The `PGD_` table |
-| columns | jsonb | `{ "<column>": true }` — the columns open to direct edits |
+| columns | jsonb | `{ "<column>": true }` — the columns open to direct edits; a column's value may instead be `{ "stamp": "<timestamptz column>" }`, open and stamped with each direct save's time (`arch-web-app.md` §6.4.2, Sprint 20) |
 | defaults | jsonb | `{ "<column>": <value> }` — what a row added directly is given for a column it does not send (`arch-web-app.md` §6.4.1). Nullable (Sprint 20) |
 | add_rows | boolean | Rows may be added directly. Default false |
 | delete_rows | boolean | Rows may be removed directly. Default false |

@@ -828,6 +828,27 @@ shown, or with a default. Both scripts check it — `upsert-table-display.mjs` w
 `upsert-edit-policy.mjs` when it opens `add_rows`, closes a column or removes a default — each
 against the other's live rows, through one pure function.
 
+#### 6.4.2 A column's stamp (Sprint 20)
+
+A column the policy opens may name a **stamp** — a timestamp column set to the save's time whenever
+a direct save sets the opened column. It keeps a value that is only meaningful with its moment
+true when the person changes it on the web: an item's `quantity` counts from `quantity_as_of`, and a
+workflow that decays the quantity measures the days since it.
+
+```json
+{ "table_name": "PGD_Inventory",
+  "columns": { "quantity": { "stamp": "quantity_as_of" }, "name": true },
+  "add_rows": true, "delete_rows": true }
+```
+
+A column's entry is `true` (open) or `{ "stamp": "<column>" }` (open, and stamped). PROC sets the
+stamp after the policy check, with the defaults, on every update that changes the column and every
+new row that carries it — the grid's save, a document's root and its child rows — so the time is the
+server's whatever the browser sent; the stamped column needs no opening. Workflows never meet it:
+any writer but the direct path sets its own. `upsert-edit-policy.mjs` checks each stamp against the
+live registry: a `timestamptz` (or `timestamp`) column of the table, not the system's, not itself
+open, not the opened column, and not a child row's parent key.
+
 ---
 
 ## 7. What the web shares with Slack
