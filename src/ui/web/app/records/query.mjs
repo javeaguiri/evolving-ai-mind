@@ -151,3 +151,16 @@ export function domainPanels(sources) {
 
 /** Where the viewer's choice is kept, per panel, in this browser (§4.2). */
 export const viewKey = (pageKey, panelId) => `evomind.view.${pageKey}.${panelId}`;
+
+/**
+ * The foreign keys a panel shows — the columns whose choices its grid offers, each naming the
+ * table its rows come from.
+ *
+ * @param {object}   config   The records panel's config
+ * @param {object[]} columns  The source schema's table columns
+ * @returns {object[]}
+ */
+export function shownReferences(config, columns, locale) {
+  const shown = new Set(mergeColumns(config, columns, locale).filter(c => c.shown).map(c => c.name));
+  return columns.filter(c => c.references && shown.has(c.name));
+}

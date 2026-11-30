@@ -32,9 +32,9 @@ import { useTranslation }      from 'react-i18next';
 import { SignInRequired }      from '../auth/session.mjs';
 import { Drawer }              from '../shell/Drawer.jsx';
 import { formatValue, isNumericColumn } from '../records/format.mjs';
-import { rowsRequest, addPageTo, mergeColumns, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
+import { rowsRequest, addPageTo, mergeColumns, shownReferences, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
 import { withSchema, canEdit, gridTable, noEdits, hasEdits, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, editProblems,
-         writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions } from '../records/edits.mjs';
+         writesOf, applySaved, afterConflict, movedRows, cycleNames, readReferences } from '../records/edits.mjs';
 import { EditGrid }            from '../records/EditGrid.jsx';
 import { DocumentView }        from '../records/DocumentView.jsx';
 import { ColumnMenu, FilterChips } from '../records/SortFilter.jsx';
@@ -109,34 +109,37 @@ function useRows(api, config, onSignInRequired, withVersion, described, ready, v
 }
 
 /**
- * What the source's schema says — the columns' descriptions, edit policy and foreign keys — and,
- * for each foreign key the panel shows, the rows it may name as options and as labels. Read once;
- * a schema that cannot be read leaves the panel read-only, its keys shown as read.
+ * What the source's schema says — the columns' descriptions, edit policy and foreign keys — read
+ * once; and, for each foreign key the panel shows, the rows it may name as options and as labels,
+ * read with the schema and again at each new `round` — each Edit — so a row added since, here or
+ * anywhere, is offered. The options shown stay while they are read again. A schema that cannot be
+ * read leaves the panel read-only, its keys shown as read.
  */
-function useSchema(api, config, locale, onSignInRequired) {
+function useSchema(api, config, locale, onSignInRequired, round) {
   const [schema, setSchema]   = useState(null);
   const [status, setStatus]   = useState('loading');
-  const [options, setOptions] = useState({});
+  const [byTable, setByTable] = useState({});
   useEffect(() => {
     let live = true;
     const { source } = rowsRequest(config);
     api.get(`sources/${encodeURIComponent(source)}/schema`).then(
-      found => {
-        if (!live) return;
-        setSchema(found);
-        setStatus('ready');
-        const shown = new Set(mergeColumns(config, found.table.columns, locale).filter(c => c.shown).map(c => c.name));
-        for (const column of found.table.columns.filter(c => c.references && shown.has(c.name))) {
-          api.get(`sources/${encodeURIComponent(column.references.table)}/rows`, { limit: 500 }).then(
-            body => { if (live) setOptions(o => ({ ...o, [column.name]: referenceOptions(body, locale) })); },
-            e => { if (e instanceof SignInRequired) onSignInRequired(); },
-          );
-        }
-      },
+      found => { if (live) { setSchema(found); setStatus('ready'); } },
       e => { if (e instanceof SignInRequired) onSignInRequired(); else if (live) setStatus('failed'); },
     );
     return () => { live = false; };
-  }, [api, config, locale, onSignInRequired]);
+  }, [api, config, onSignInRequired]);
+
+  const keys = useMemo(() => (schema ? shownReferences(config, schema.table.columns, locale) : NONE), [schema, config, locale]);
+  useEffect(() => {
+    let live = true;
+    readReferences(api, keys.map(c => c.references.table), locale,
+      (table, found) => { if (live) setByTable(o => ({ ...o, [table]: found })); },
+      e => { if (e instanceof SignInRequired) onSignInRequired(); });
+    return () => { live = false; };
+  }, [api, keys, locale, onSignInRequired, round]);
+
+  const options = useMemo(() => Object.fromEntries(keys.filter(c => byTable[c.references.table])
+    .map(c => [c.name, byTable[c.references.table]])), [keys, byTable]);
   return { schema, status, options };
 }
 
@@ -285,7 +288,8 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   const gridKey           = choiceKey(pageKey, panel.id);
   const [stored, setStored] = useState(() => readChoice(deviceStore(), gridKey));   // the viewer's sort and filters
   const [menu, setMenu]     = useState(null);   // the column menu open: { column, at }
-  const { schema, status, options } = useSchema(api, panel.config, i18n.language, onSignInRequired);
+  const [round, setRound]   = useState(0);      // each Edit: the foreign keys' choices read again
+  const { schema, status, options } = useSchema(api, panel.config, i18n.language, onSignInRequired, round);
   const described         = schema?.table?.columns ?? NONE;
   // A remembered choice is checked against the columns before it is asked; without a schema, dropped.
   const choice            = useMemo(() => (status === 'ready' ? choiceFor(stored, described) : status === 'failed' ? NO_CHOICE : stored),
@@ -314,7 +318,7 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
     if (isEntity && row.id !== undefined) { setOpened(row.id); setView(DOCUMENT_VIEW); }
     else setOpen(row);
   };
-  const startEditing = () => { setEditing(true); setOpen(null); setNotice(null); setTried(false); };
+  const startEditing = () => { setEditing(true); setOpen(null); setNotice(null); setTried(false); setRound(r => r + 1); };
   const stopEditing  = () => {
     if (hasEdits(edits) && !window.confirm(t('records.discard'))) return;
     setEditing(false); setEdits(noEdits()); setTried(false);

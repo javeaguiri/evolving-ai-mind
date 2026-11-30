@@ -269,3 +269,19 @@ export function referenceOptions(body, locale) {
     .map(r => ({ value: String(r.id), label: String((label && r[label]) ?? r.id) }))
     .sort((a, b) => a.label.localeCompare(b.label, locale));
 }
+
+/**
+ * Read the rows each referenced table may offer, one read per table, as it stands now: each
+ * table's options handed to `onTable` as they arrive, a refusal to `onError`. Called again
+ * whenever the choices are about to be made — a row added elsewhere since is offered.
+ *
+ * @param {{ get: (path: string, query: object) => Promise<object> }} api
+ * @param {string[]} tables  The referenced tables, by name
+ * @returns {Promise<void>}  Settled once every read has
+ */
+export function readReferences(api, tables, locale, onTable, onError) {
+  return Promise.all([...new Set(tables)].map(table => api.get(`sources/${encodeURIComponent(table)}/rows`, { limit: 500 }).then(
+    body => onTable(table, referenceOptions(body, locale)),
+    onError,
+  ))).then(() => undefined);
+}

@@ -616,7 +616,7 @@ follows for step types.
 | `date`, `timestamptz` | Date picker |
 | `numeric`, `integer`, `real` | Number box — the shared rule, decimal comma accepted |
 | A `check` constraint of the form `col IN (…)` | Dropdown of those values |
-| An entry in `foreign_keys` | Dropdown showing the referenced table's label column (`pickLabelColumn`), saving the id |
+| An entry in `foreign_keys` | Dropdown showing the referenced table's label column (`pickLabelColumn`), saving the id; its rows read again at each Edit, and each time a document opens a record, so a row added since — in its own grid or anywhere — is offered |
 | `boolean` | Checkbox |
 | `varchar`, `text` | Text box; text area for `text` |
 | `id`, `created_at`, `updated_at`, `*_embedding`, the soft-delete column | Not shown |

@@ -13,8 +13,8 @@ import { readFileSync }         from 'node:fs';
 import * as esbuild             from 'esbuild';
 
 import { editorFor, editsInGrid, withSchema, canEdit, gridTable, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
-         dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions } from '../../src/ui/web/app/records/edits.mjs';
-import { rowsRequest, addPageTo, mergeColumns } from '../../src/ui/web/app/records/query.mjs';
+         dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions, readReferences } from '../../src/ui/web/app/records/edits.mjs';
+import { rowsRequest, addPageTo, mergeColumns, shownReferences } from '../../src/ui/web/app/records/query.mjs';
 import { ApiError }    from '../../src/ui/web/app/api/client.mjs';
 
 const APP_DIR = new URL('../../src/ui/web/app/', import.meta.url).pathname;
@@ -304,4 +304,44 @@ describe('drawn', () => {
       assert.match(ui.renderToString(ui.createElement(ui.EditNotice, { notice, onClose() {} })), pattern);
     });
   }
+});
+
+// A foreign key's choices are read again at each Edit (decision AD): a category added in its own
+// grid, or anywhere, is then offered in an expense's Category drop-down without a reload. Fed the
+// household's Money › Expenses panel config and the live reads (2026-11-30): PGD_Expenses' schema,
+// and PGD_SpendingCategories' rows — the first read as it stood before *IBI* (#29) was added.
+describe('a foreign key\'s choices, read again at each Edit', () => {
+  const EXPENSES = readJson('household/pages.json').find(p => p.page_key === 'money').panels.find(p => p.id === 'expenses').config;
+  const SCHEMA   = readJson('tests/fixtures/source-schema-expenses.json');
+  const NOW      = readJson('tests/fixtures/source-rows-spendingcategories.json');
+  const BEFORE   = { ...NOW, rows: NOW.rows.filter(r => r.id !== 29) };
+
+  it('shownReferences: the keys the panel shows, each with the table it reads', () => {
+    assert.deepEqual(shownReferences(EXPENSES, SCHEMA.table.columns, 'en').map(c => [c.name, c.references.table]),
+      [['category_id', 'PGD_SpendingCategories']]);
+    assert.deepEqual(shownReferences({ ...EXPENSES, columns: ['date', 'title'] }, SCHEMA.table.columns, 'en'), []);
+  });
+
+  it('each read asks again; a row added between two reads is offered on the second', async () => {
+    const asked = [];
+    let reply = BEFORE;
+    const api = { get: async (path, query) => { asked.push([path, query]); return reply; } };
+    const tables = shownReferences(EXPENSES, SCHEMA.table.columns, 'en').map(c => c.references.table);
+    const read = async () => { const got = {}; await readReferences(api, tables, 'en', (t, o) => { got[t] = o; }, e => { throw e; }); return got; };
+
+    const first = await read();
+    assert.equal(first.PGD_SpendingCategories.some(o => o.label === 'IBI'), false);
+    reply = NOW;
+    const second = await read();
+    assert.deepEqual(second.PGD_SpendingCategories.find(o => o.label === 'IBI'), { value: '29', label: 'IBI' });
+    assert.deepEqual(asked, [['sources/PGD_SpendingCategories/rows', { limit: 500 }], ['sources/PGD_SpendingCategories/rows', { limit: 500 }]]);
+  });
+
+  it('one read per referenced table, however many keys name it; a refusal handed on', async () => {
+    const asked = [];
+    const refused = [];
+    const api = { get: async path => { asked.push(path); if (path.includes('PGD_B')) throw new Error('gone'); return NOW; } };
+    await readReferences(api, ['PGD_A', 'PGD_A', 'PGD_B'], 'en', () => {}, e => refused.push(e.message));
+    assert.deepEqual([asked, refused], [['sources/PGD_A/rows', 'sources/PGD_B/rows'], ['gone']]);
+  });
 });

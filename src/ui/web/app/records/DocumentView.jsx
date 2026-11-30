@@ -21,27 +21,26 @@ import { tableLabel }      from '../../../../shared/schema-utils.mjs';
 import { Input }           from '../gates/Input.jsx';
 import { formatValue }     from './format.mjs';
 import { EditGrid }        from './EditGrid.jsx';
-import { editorFor, editsInGrid, cellText, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, referenceOptions } from './edits.mjs';
+import { editorFor, editsInGrid, cellText, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, referenceOptions, readReferences } from './edits.mjs';
 import { documentColumns, documentEditable, noDocumentEdits, childEdits, withChildEdits, hasDocumentEdits, documentProblems,
          problemCount, documentWrites, afterDocumentConflict, documentMoved, documentCycleNames } from './document.mjs';
 
 /**
- * The rows each foreign key may name, read once per referenced table, as options by table name.
+ * The rows each foreign key may name, as options by table name: read when the view opens and
+ * again each time a record is opened — the document is always editable, so opening one is when
+ * its choices are made — so a row added since is offered. The options shown stay while they are
+ * read again.
  */
-function useReferences(api, schema, locale, onSignInRequired) {
+function useReferences(api, schema, locale, onSignInRequired, recordId) {
   const [byTable, setByTable] = useState({});
   useEffect(() => {
     let live = true;
-    const tables = new Set([schema.table, ...(schema.children ?? [])]
-      .flatMap(t => t.columns.filter(c => c.references).map(c => c.references.table)));
-    for (const table of tables) {
-      api.get(`sources/${encodeURIComponent(table)}/rows`, { limit: 500 }).then(
-        body => { if (live) setByTable(o => ({ ...o, [table]: referenceOptions(body, locale) })); },
-        e => { if (e instanceof SignInRequired) onSignInRequired(); },
-      );
-    }
+    const tables = [schema.table, ...(schema.children ?? [])].flatMap(t => t.columns.filter(c => c.references).map(c => c.references.table));
+    readReferences(api, tables, locale,
+      (table, found) => { if (live) setByTable(o => ({ ...o, [table]: found })); },
+      e => { if (e instanceof SignInRequired) onSignInRequired(); });
     return () => { live = false; };
-  }, [api, schema, locale, onSignInRequired]);
+  }, [api, schema, locale, onSignInRequired, recordId]);
   return byTable;
 }
 
@@ -107,7 +106,7 @@ export function DocumentView({ api, source, schema, where, onSignInRequired, onN
   const [tried, setTried]   = useState(false);
   const [saving, setSaving] = useState(false);
   const added   = useRef(0);
-  const byTable = useReferences(api, schema, i18n.language, onSignInRequired);
+  const byTable = useReferences(api, schema, i18n.language, onSignInRequired, id);
 
   useEffect(() => {
     let live = true;
