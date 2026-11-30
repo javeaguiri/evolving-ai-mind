@@ -570,7 +570,7 @@ is the workflow's, in the message.
 |---|---|
 | `text`, `textarea` | Text box, text area |
 | `number` | A text box with numeric keyboard; validated by the shared rule (decimal comma accepted, `decimal: false` for whole numbers, `min`/`max`) on blur and again by `WebApiFunction` |
-| `select`, `multi_select`, `radio`, `checkbox` | Native select, multi-select list, radio group, checkbox group; `''` is "none" |
+| `select`, `multi_select`, `radio`, `checkbox` | Native select; a list of tick boxes, each choice's label whole on as many lines as it needs, the list scrolling only downwards (never a native multiple select, which cuts a long label on a phone); radio group; checkbox group; `''` is "none" |
 | `date`, `time`, `datetime` | Native date, time, date-time inputs |
 
 `optional: false` is enforced before sending; `resumeGate`'s own check stays the authority.
