@@ -34,7 +34,11 @@
                                 { "name": "total_actual",   "label": "Spent",    "format": "currency", "currency": "EUR" },
                                 { "name": "variance",                            "format": "currency", "currency": "EUR" }] } },
       { "id": "ask-money",      "kind": "minds_eye", "width": "1/2",
-        "config": { "domain": "budgets_expenses" } }
+        "config": { "domain": "budgets_expenses" } },
+      { "id": "categories",     "kind": "records",  "width": "1/2",  "title": "Spending categories",
+        "config": { "source": "PGD_SpendingCategories", "order_by": "name ASC",
+                    "filter": [{ "column": "deleted_at", "op": "is_null" }],
+                    "columns": ["name", "type", "description"], "title_column": "name" } }
     ]
   },
   {

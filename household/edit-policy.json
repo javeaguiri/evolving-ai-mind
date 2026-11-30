@@ -77,5 +77,15 @@
     },
     "add_rows": true,
     "delete_rows": true
+  },
+  {
+    "table_name": "PGD_SpendingCategories",
+    "columns": {
+      "name": true,
+      "type": true,
+      "description": true
+    },
+    "add_rows": true,
+    "delete_rows": false
   }
 ]
