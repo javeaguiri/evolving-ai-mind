@@ -281,7 +281,6 @@
     "sendAnswers": "Send answers",
     "sent": "Sent",
     "answersSent": "Answers sent.",
-    "turn": "Turn {turn}",
     "turnCalls": "Turn {turn} · {count, plural, one {# call} other {# calls}}",
     "paused": {
       "turn_limit": "I’ve reached my turn limit. Continue to keep reasoning, write a follow-up below, or End the session.",

@@ -25,6 +25,7 @@ import { inputsOf, initialValues, isChanged, fieldProblems, formValues, answerFo
 import { liveScript, isNewBuild } from '../../src/ui/web/app/shell/version.mjs';
 import { runName, panelWorkflows, foldPoint, addMessages, threadDelay, isActive, isWorking, THREAD_POLL_MS, THREAD_POLL_MAX_MS } from '../../src/ui/web/app/runs/runs.mjs';
 import { pageItems, domainItems, sectionOf, currentItem, gateHeadline, relativeAge, pollDelay, POLL_MS, POLL_MAX_MS } from '../../src/ui/web/app/shell/nav.mjs';
+import { mergeConversation } from '../../src/proc/minds-eye-sessions.mjs';
 import { sessionName, addConversation, groupTurns, repliesMissing, conversationDelay, readCollapsed, writeCollapsed, withSession, answerable, answerField, answersFrom, RADIO_LIMIT, stillExpecting, personCount, panelTopic, sessionsQuery, startBody, labelBody, clampWidth, readWidth, writeWidth, WIDTH_KEY, DEFAULT_WIDTH, MIN_WIDTH, EXPECT_MS, COLLAPSED_KEY, WORKING_POLL_MS, WAITING_POLL_MS, POLL_MAX_MS as CONVO_MAX_MS, ROUND_CEILING_MS } from '../../src/ui/web/app/minds-eye/conversation.mjs';
 
 const APP_DIR = new URL('../../src/ui/web/app/', import.meta.url).pathname;
@@ -1101,7 +1102,7 @@ describe('components and catalog', () => {
       assert.match(ui.renderToString(ui.createElement(ui.SessionList, { sessions: null, currentId: null, problem: false, now: NOW, locale: 'en', onOpen() {} })), /Loading…/);
     });
 
-    it('the person\'s messages and hers, a turn\'s calls on one line', () => {
+    it('the person\'s messages and hers, a turn\'s calls on one folded line — one call or several', () => {
       const html = convo({ messages: [
         person(1, 'Plan the beds', '2026-11-19T11:00:00.000Z'),
         her(10, { message: '_Turn 1 · `read_a`_ — first', format: 'markdown', turn: 1, call: '`read_a`', detail: 'first' }, '2026-11-19T11:00:02.000Z'),
@@ -1111,9 +1112,19 @@ describe('components and catalog', () => {
       ] });
       assert.match(html, /<div class="msg mine"><p class="plain">Plan the beds<\/p><\/div>/);
       assert.match(html, /<details class="turn"><summary>Turn 1 · 2 calls<\/summary><ul><li><div class="md"><p><code>read_a<\/code> — first<\/p><\/div><\/li><li><div class="md"><p><code>read_b<\/code><\/p>/);
-      assert.match(html, /<div class="turn"><div class="md"><p><em>Turn 2 · <code>read_c<\/code><\/em> — then<\/p>/);
+      assert.match(html, /<details class="turn"><summary>Turn 2 · 1 call<\/summary><ul><li><div class="md"><p><code>read_c<\/code> — then<\/p>/);
       assert.match(html, /<strong>the plan<\/strong>/);
       assert.doesNotMatch(html, /Turn 1 ·.*Turn 1 ·/s);
+    });
+
+    it('a real conversation (session 1426, turns 86–92): every turn folds, one call as a turn of five (Sprint 21 item 5)', () => {
+      const { rows } = JSON.parse(readFileSync(new URL('../fixtures/minds-eye-turns-1426.json', import.meta.url), 'utf8'));
+      const { messages } = mergeConversation([], rows, { after: 0, afterSeq: 0, limit: 50 });
+      const html = convo({ messages });
+      const summaries = [...html.matchAll(/<summary>(Turn \d+ · \d+ calls?)<\/summary>/g)].map(m => m[1]);
+      assert.deepEqual(summaries, ['Turn 86 · 2 calls', 'Turn 87 · 2 calls', 'Turn 89 · 1 call', 'Turn 91 · 1 call', 'Turn 92 · 5 calls']);
+      assert.doesNotMatch(html, /<div class="turn">/, 'no turn drawn open');
+      assert.match(html, /<summary>Turn 89 · 1 call<\/summary><ul><li><div class="md"><p><code>run_sql<\/code> — Look at real inventory units/);
     });
 
     it('her questions are drawn under her reply, with their options', () => {

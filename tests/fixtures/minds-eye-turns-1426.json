@@ -1,0 +1,198 @@
+{
+ "note": "PGC_UiMessage rows 827–839 of Novia session 1426 (Slack-started; an inbox row's payload is the same whichever provider): her progress lines for turns 86–92 — one-call turns 89 and 91 beside turns of two (86, 87) and five (92), with her two replies between (831, 833). The rows the web's conversation read shapes (mergeConversation). Captured 2026-12-01 for Sprint 21 item 5.",
+ "rows": [
+  {
+   "id": "827",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`read_workflow_run`",
+    "turn": 86,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Read the olive oil delta and conversion that 12b computed, since a consumption adjustment changes the final stock.",
+    "format": "markdown",
+    "message": "_Turn 86 · `read_workflow_run`_ — Read the olive oil delta and conversion that 12b computed, since a consumption adjustment changes the final stock.",
+    "traceId": "7c846232-1cc6-439b-84c9-1e6532169f08",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T13:59:58.026Z"
+  },
+  {
+   "id": "828",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`run_sql`",
+    "turn": 86,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Final sandbox values after run 2.",
+    "format": "markdown",
+    "message": "_Turn 86 · `run_sql`_ — Final sandbox values after run 2.",
+    "traceId": "7c846232-1cc6-439b-84c9-1e6532169f08",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T13:59:58.278Z"
+  },
+  {
+   "id": "829",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`end_test`",
+    "turn": 87,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Both planned runs are complete; drop the sandbox before reporting.",
+    "format": "markdown",
+    "message": "_Turn 87 · `end_test`_ — Both planned runs are complete; drop the sandbox before reporting.",
+    "traceId": "7c846232-1cc6-439b-84c9-1e6532169f08",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:00:08.977Z"
+  },
+  {
+   "id": "830",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`write_memory`",
+    "turn": 87,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Record the v27 fix, test outcome and the consumption-adjustment nuance for future sessions.",
+    "format": "markdown",
+    "message": "_Turn 87 · `write_memory`_ — Record the v27 fix, test outcome and the consumption-adjustment nuance for future sessions.",
+    "traceId": "7c846232-1cc6-439b-84c9-1e6532169f08",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:00:09.148Z"
+  },
+  {
+   "id": "831",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "type": "HUMAN_NOTIFICATION",
+    "format": "markdown",
+    "message": "All three changes are live in `process_receipt` and passed their tests. The tests ran on a test copy, so your real inventory wasn't touched.\n\n## What's fixed\n1. **Repeated items now add up.** Two lines for the same product and unit are combined (2 × wine → +2). If a repeat still gets through, its quantity is added instead of dropped.\n2. **You can change the category and grocery flag.** The receipt review screen now has a spending-category dropdown and a Yes/No for \"grocery receipt\". Both start with the AI's guess. Your answers decide the expense category and whether inventory gets updated.\n3. **Pack sizes now convert.** Each inventory item has a new **usual size** field (e.g. `750ml`, `5kg`). Receipts record the printed size, and the quantity is scaled to the item's usual size.\n\n## Why the first size test failed\nThe first test still added only 1 wine and 1 bag of potatoes. The AI that matches receipt lines to inventory items was replacing the size with the item's own unit (`150cl` became `bottle`). Two fixes:\n- The workflow now always takes the quantity and unit straight from the receipt line, whatever the AI returns.\n- The matching AI is now told to copy quantity and unit unchanged. That change went live straight away, without a separate approval.\n\n## Test results\n| Case | Expected | Result |\n|---|---|---|\n| 1 × 150cl wine, item size 750ml | +2 | ✅ 0 → 2 |\n| 1 × 10kg potatoes, item size 5kg | +2 | ✅ 0 → 2 |\n| 1 × 1L olive oil, no size set yet | +1, saves `1l` as its usual size | ✅ +1, saved `1l` |\n| Next receipt: 1 × 2L olive oil | adds 2 bottles using the saved size | ✅ +2 bottles |\n\n**One result differed from the plan.** After the second receipt, olive oil showed **2**, not the 3 I expected. The workflow already estimates how much you've used since your last purchase. With the two test receipts a day apart, it assumed the first bottle was used up before adding the new 2. That's existing behaviour, not part of this change.\n\n## Things to know\n- None of your items has a usual size yet. Each one saves its size from the first receipt that prints one, and that purchase counts as 1. You can also fill sizes in yourself, which matters most for items you buy in different sizes, like wine.\n- The category dropdown lists Groceries / Food near the end. I can sort it alphabetically if you'd like.\n\n_Session 1426_",
+    "queryId": "c3f2e1bb-ab0d-47f6-96dd-c42d13caf73d",
+    "traceId": "7c846232-1cc6-439b-84c9-1e6532169f08",
+    "sessionId": 1426,
+    "invitesReply": true
+   },
+   "created_at": "2026-12-01T14:00:23.344Z"
+  },
+  {
+   "id": "832",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`run_sql`",
+    "turn": 89,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Look at real inventory units and existing unit_weight_kg values to answer whether filling in unit_size is needed or useful.",
+    "format": "markdown",
+    "message": "_Turn 89 · `run_sql`_ — Look at real inventory units and existing unit_weight_kg values to answer whether filling in unit_size is needed or useful.",
+    "traceId": "814e700d-e8d2-4e74-95a0-4b8877e9ca6d",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:03:23.083Z"
+  },
+  {
+   "id": "833",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "type": "HUMAN_NOTIFICATION",
+    "format": "markdown",
+    "message": "No, you don't have to fill it in. The workflow is built to work with `unit_size` empty: the first receipt that prints a size for an item sets it, and that purchase counts as 1. None of your 207 items has a size yet, so filling it in is optional.\n\n**When filling it in is worth it:** only for items you buy in more than one size. The first sized purchase becomes the item's usual size. So if the first wine on a receipt is a magnum, `1.5l` becomes \"one bottle\", and a normal 75 cl bottle after that counts as 0.5. Setting the size yourself stops that.\n\n**What your inventory has now:**\n\n| Group | Items | Suggestion |\n|---|---|---|\n| Unit is already a size (`200g`, `150g`, `800g`, `250g`, `9x33cl`) | 5 | Copy the unit into `unit_size` |\n| Bottles (wine, oil and so on) | 15 | Worth setting by hand, most often `750ml` |\n| Bags (potatoes, rice and so on) | 6 | Worth setting by hand, like `5kg` |\n| Items that already have a weight per unit (`unit_weight_kg`) | 8 | No need: weighed receipt lines already convert through that weight |\n| Everything else (unit, pack, each, jar, can and so on) | ~170 | Leave empty and let receipts set it |\n\nHere's what I can do. Nothing changes until you tell me:\n1. **Fill in the 5 sized-unit items now.** This is safe: their size is already their unit.\n2. **Go through the 21 bottles and bags with you.** I'd list them in a table with a suggested size for each, you correct it, and I save it.\n3. **Leave it all empty** and let receipts set it.\n\nWhich would you like? Option 1 + 2 is what I'd suggest.\n\n_Session 1426_",
+    "queryId": "c3f2e1bb-ab0d-47f6-96dd-c42d13caf73d",
+    "traceId": "814e700d-e8d2-4e74-95a0-4b8877e9ca6d",
+    "sessionId": 1426,
+    "invitesReply": true
+   },
+   "created_at": "2026-12-01T14:03:33.500Z"
+  },
+  {
+   "id": "834",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`run_sql`",
+    "turn": 91,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "List the sized-unit items to fill in and the bottles/bags to suggest sizes for.",
+    "format": "markdown",
+    "message": "_Turn 91 · `run_sql`_ — List the sized-unit items to fill in and the bottles/bags to suggest sizes for.",
+    "traceId": "0bc95e98-5ab0-4116-b880-d99aeb2ee38f",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:04:28.011Z"
+  },
+  {
+   "id": "835",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`update_data`",
+    "turn": 92,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Part 1: the unit is already a size, so copy it into unit_size.",
+    "format": "markdown",
+    "message": "_Turn 92 · `update_data`_ — Part 1: the unit is already a size, so copy it into unit_size.",
+    "traceId": "0bc95e98-5ab0-4116-b880-d99aeb2ee38f",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:04:37.234Z"
+  },
+  {
+   "id": "836",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`update_data`",
+    "turn": 92,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Part 1: the unit is already a size, so copy it into unit_size.",
+    "format": "markdown",
+    "message": "_Turn 92 · `update_data`_ — Part 1: the unit is already a size, so copy it into unit_size.",
+    "traceId": "0bc95e98-5ab0-4116-b880-d99aeb2ee38f",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:04:37.499Z"
+  },
+  {
+   "id": "837",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`update_data`",
+    "turn": 92,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Part 1: the unit is already a size, so copy it into unit_size.",
+    "format": "markdown",
+    "message": "_Turn 92 · `update_data`_ — Part 1: the unit is already a size, so copy it into unit_size.",
+    "traceId": "0bc95e98-5ab0-4116-b880-d99aeb2ee38f",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:04:37.756Z"
+  },
+  {
+   "id": "838",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`update_data`",
+    "turn": 92,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Part 1: the unit is already a size, so copy it into unit_size.",
+    "format": "markdown",
+    "message": "_Turn 92 · `update_data`_ — Part 1: the unit is already a size, so copy it into unit_size.",
+    "traceId": "0bc95e98-5ab0-4116-b880-d99aeb2ee38f",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:04:38.002Z"
+  },
+  {
+   "id": "839",
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "call": "`update_data`",
+    "turn": 92,
+    "type": "HUMAN_NOTIFICATION",
+    "detail": "Part 1: the unit is already a size, so copy it into unit_size.",
+    "format": "markdown",
+    "message": "_Turn 92 · `update_data`_ — Part 1: the unit is already a size, so copy it into unit_size.",
+    "traceId": "0bc95e98-5ab0-4116-b880-d99aeb2ee38f",
+    "sessionId": 1426
+   },
+   "created_at": "2026-12-01T14:04:38.243Z"
+  }
+ ]
+}
