@@ -3,11 +3,12 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 0.12
+Version: 0.13
 Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
-Last updated: 2026-11-29 (v0.12, proposed for Sprint 20 — a grid sorted and filtered by the viewer, on the server (§6.2.1))
+Last updated: 2026-12-01 (v0.13, proposed for Sprint 21 — the page editor: a page edited live where it is drawn, saved as one version (§4.2.1); `PUT`/`DELETE /pages/{pageKey}` and a page's place in the menu (§3.2); the database where pages live, `household/pages.json` pulled from it (§2.3); *Copy to a new page* (§4.4))
+Previously: 2026-11-29 (v0.12, Sprint 20 — a grid sorted and filtered by the viewer, on the server (§6.2.1))
 Previously: 2026-11-28 (v0.11, Sprint 20 — a column's display in the registry: `label`, `hidden` and the formats, from `household/display.json` (§6.3.1–§6.3.3); a new row's values from the edit policy's `defaults` (§6.4.1))
 Previously: 2026-11-17 (v0.10 — Phase 0 built, Sprint 17: a grid split at each `group`, a subheading over its own table (§5.2, decision K); `followup_prompt` drawn as Slack draws it (§5.2); a records column's `label` and `format` (§4.2); menus from data (§13); §7.2's code layout as built)
 Previously: 2026-11-15 (v0.6 — a records panel names its source, not a widget: grid, list and document are views the viewer switches between without changing the panel's config; chart, metric and report stay widgets, on a summary panel. §2.3, §4.2, §4.4, §6.2, §6.3, §10)
@@ -15,6 +16,9 @@ Previously: 2026-10-31 (v0.5, on Javear's review of v0.4 — the navigator becom
 Previously: 2026-10-31 (v0.4 — console layout, pages of panels, widgets as data views, renderer-owned ceilings)
 Previously: 2026-10-30 (v0.3 — ☰ menu, labelled runs, Novia separate; §2.4 run labels)
 Previously: 2026-10-25 (v0.2 — pages of widgets, one Ask, ⚙ for the machinery; §2.3 `PGC_Page`)
+
+**Page editor mock-up (v0.13):** <https://claude.ai/artifact/Nw4s5J6YTqmhKwRekiY1wW> — §4.2.1 clickable, desktop and
+phone; source `docs/web-app-mockup/page-editor-v0.13.html`.
 
 **Working mock-up (v0.6):** <https://claude.ai/artifact/V13D3yERqnvQDkm8Xsuu8z> — the wireframes for
 this document, clickable, with a P0/P1 and a desktop/phone switch; source
@@ -113,11 +117,15 @@ This is an Execution change in `run-workflow.mjs`, `step-executor.mjs`, `callbac
 ### 2.3 `PGC_Page` — the household's pages
 
 One row per page version, as `PGC_Workflow` keeps its versions. An evolving artifact (§4.2): written
-by the user from *+ Add panel* or by Novia's gated `propose_page_change` (Phase 1). The system seed
-holds only a generic, empty Home. Until the page editor exists, the household's own pages are written
-by `dev_scripts/upsert-page.mjs` from `household/pages.json` (committed, outside the system seeds), the way
-`upsert-workflow.mjs` pushes workflows — so a page naming the household's domains never enters
-system code or seed data.
+by the user from the page editor (§4.2.1, `PUT /pages/{pageKey}`) or, later, by Novia's gated
+`propose_page_change`. Deleting a page removes every version of it. The system seed holds only a
+generic, empty Home.
+
+**The database is where pages live.** `household/pages.json` (committed, outside the system seeds)
+is their record, written from the database by `dev_scripts/pull-page.mjs`, each page with the
+`version` it was pulled at — so a page naming the household's domains never enters system code or
+seed data. `dev_scripts/upsert-page.mjs` still writes from it, and refuses a page whose live
+version is newer than the file's: a page edited on the web is never overwritten from an older file.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -224,9 +232,18 @@ for Slack; the summary function is shared, not copied.
 `Intl.Collator` in the user's locale. `?labels=all` returns the full language maps instead — for an
 editor of labels, never for drawing.
 
-**Pages and panel data.** `PUT /pages/{pageKey}` writes a new version from *+ Add panel* (`409`
-when the base version moved, `422` naming the panel whose config fails its schema);
-`DELETE /pages/{pageKey}` (never Home). `GET /sources/{source}/rows` (§3.1) gains the registry's
+**Pages and panel data.** The page editor's writes (§4.2.1), each checked by `pageProblems` against
+the live registry — the same check `upsert-page.mjs` runs, one registry read in PROC shared by both.
+
+| Route | Body / query | Answers | Notes |
+|---|---|---|---|
+| `PUT /pages/{pageKey}` | `{ baseVersion?, title, panels, after? }` | `200 { pageKey, version }` | Without `baseVersion`, creates the page (`409 page_exists` if the key is taken); with it, writes the next version (`409 page_moved` naming the latest when `baseVersion` is not). `422 invalid_page` with `problems: [{ where, message }]` — `where` a panel's `id`, `title`, or `page_key` — every problem, nothing written. `created_by` `user`. `after`: the `pageKey` the page follows in the *Pages* menu — `home` for first after Home; absent keeps its place, and a new page goes last. Home's place is always `0` and it takes no `after` |
+| `DELETE /pages/{pageKey}` | `?baseVersion=` | `204` | Removes **every version** of the page. `403 not_deletable` for Home; `409 page_moved` when the page moved past `baseVersion`; `404` when there is no such page |
+
+**A page's place.** `position` is a whole number, Home `0`, every other page spaced from it. PROC
+turns `after` into a position between the page named and the next; when no whole number lies
+between them it first spaces the other pages' positions out again, on their latest rows, in place —
+a page's place in the menu is not its content, so a move writes no version of the pages it passes. `GET /sources/{source}/rows` (§3.1) gains the registry's
 edit policy and `display` metadata — the same read as a domain page, so a panel sees nothing a
 domain page could not — and a grid's edits save through §6.4. A Novia panel reads
 `GET /minds-eye/sessions?topic=`.
@@ -411,7 +428,88 @@ seeded (`CLAUDE.md`, system artifacts stay generic). An empty Home says *"Your h
 open a domain from the menu, or add a panel."* (Phase 0: *open a domain from the menu*.) In Phase 0
 the household's own pages — a Home with panels, and a page per area of life — are written by
 `upsert-page.mjs` (§2.3) and drawn read-only; the page editor that adds, edits and deletes them is
-Phase 1.
+Phase 1 (§4.2.1).
+
+### 4.2.1 The page editor
+
+A page is edited **where it is drawn**. *Edit page* turns the page into its own editor: every panel
+goes on drawing its data, and gains the controls that arrange it. Nothing is written while the
+person edits; the changes are held in the browser until **Save**, which writes one new version of
+the page (§3.2), or **Discard**, which drops them all.
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ [ Money                    ]   Menu ↑ ↓   Delete  [Discard] [Save] │
+│ ┌ Expenses ──────────────────────── ↑ ↓  [full ▾]  ✎  ✕ ┐          │
+│ │ Date     Title          Amount        (the rows, live) │          │
+│ └────────────────────────────────────────────────────────┘          │
+│ ┌ Budget ────── ↑ ↓ [½ ▾] ✎ ✕ ┐ ┌ Ask Novia ── ↑ ↓ [½ ▾] ✎ ✕ ┐       │
+│ │ [ Edit the budget ] …       │ │ her sessions …             │       │
+│ └─────────────────────────────┘ └────────────────────────────┘       │
+│                        [ + Add panel ]                              │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+| Control | Does |
+|---|---|
+| **Title** | The page's title, edited in place at its head |
+| **Menu ↑ ↓** | Moves the page earlier or later in the *Pages* menu; Home is always first and has none |
+| **Panel ↑ ↓** | Moves a panel earlier or later on the page; the grid lays them out by width as ever (§4.1) |
+| **Width** | `1/3`, `1/2`, `2/3`, `full` |
+| **✎** | The panel's settings, in the sheet *+ Add panel* uses, opened on what the panel has |
+| **✕** | Removes the panel |
+| **+ Add panel** | The sheet below, at the end of the page |
+| **Delete** | Asks first — *"Delete Money? Every version is removed and cannot be restored."* — then removes the page and goes Home. Not offered on Home |
+| **Discard / Save** | Discard drops every change; Save writes them as one version |
+
+While a page is being edited its panels still draw their data and may be scrolled and read, but
+nothing that writes — a grid's *Edit*, a workflow's *Start*, Novia's box — is offered until the
+page is saved or discarded. Leaving the page with changes unsaved asks first.
+
+**+ New page**, at the foot of the *Pages* menu, opens an empty page already in edit mode, its
+title box focused, its place the end of the menu. It is written at its first Save — a page begun
+and abandoned leaves nothing behind. Its `page_key`, the `/p/{pageKey}` it lives at, is made once
+from its first title (lower case, hyphens; `-2`, `-3` when taken; never `new`, the route of a page
+not yet written) and never changes with a later title.
+
+**+ Add panel** is one sheet, a choice at a time, each offered from the registry's reads — never
+typed:
+
+| Step | Asks | Offered from |
+|---|---|---|
+| 1 | What it is about — *A domain's records*, *Workflows*, *A workflow's report*, *Novia on a topic* | The kinds the editor builds (below) |
+| 2 | Which domain — or, for Novia, a domain or a topic of the person's own words | `GET /workflows` (§3.1) — every domain the menu offers |
+| 3 | Which one: a table, view or entity; *All of this domain's workflows* or one workflow; the workflow whose report | `GET /domains/{domain}` (§4.4) for records; `GET /workflows` for workflows and reports |
+| 4 | Its title and width — the title its source's label, the width `full` for records and `1/2` otherwise, both changeable | — |
+
+*Add* puts the panel at the end of the page, drawing at once. A panel's `id` is made from its first
+title, unique on the page, and kept.
+
+**A panel's settings (✎), by kind.**
+
+| Kind | Settings |
+|---|---|
+| **Records** | Title, width, the view it opens on (those that fit its source, §4.2); **its columns** — the source's columns from its schema (`GET /sources/{source}/schema`), ticked to show, ordered with ↑ ↓, none ticked meaning the source's own (its hidden columns left out, §6.3); **its sort and filter** — the panel's own, named in words (*Newest first · Deleted is empty*), with *Keep the grid's sort and filter*, which makes the viewer's column-menu choice of the moment (§6.2.1) the panel's own and clears it from the viewer's memory, and *Clear*, which removes the panel's own. Labels and formats are the registry's (§6.3); a column the panel already names with its own `label` or `format` keeps it. A source, a view's options and a `limit` the editor does not offer are kept as they are |
+| **Workflows** | Title, width, one workflow or all of its domain's, *Show its latest report* (`show_output`), how many runs are listed (`limit`) |
+| **A workflow's report** | Title, width, the workflow |
+| **Novia** | Title, width, the domain or topic |
+
+The editor builds the kinds and widgets that draw today: records, workflow, a summary's `report`,
+and Novia. A panel of a kind or widget it does not build is kept as it is, moved, resized, retitled
+and removed like any other, its ✎ not offered.
+
+**A refusal.** Save is checked against the page contract and the live registry (§2.3) before
+anything is written. A refused save writes nothing and leaves the page in edit mode, every problem
+shown where it is — on the panel it names, or by the title — so the person corrects them and saves
+again.
+
+**A page changed elsewhere.** A save names the version the edit began from. If the page has moved on
+since — another device, `upsert-page.mjs` — nothing is written, and the page says *"Money was changed
+elsewhere while you were editing it"*, offering *Read it again*, which drops the edits and opens
+the latest version in edit mode.
+
+**On a phone** the same editor: the page's controls under its title, each panel's ↑ ↓, width, ✎ and
+✕ on a row beneath its own title, the sheet full screen.
 
 ### 4.3 Workflows — stepped through as in Slack
 
@@ -435,7 +533,9 @@ in place of its root table, and its rows open as documents; its child tables are
 documents, not as panels of their own, unless a child table is itself an entity's root — an
 expense is a spending category's child and an entity of its own (`GET /domains/{domain}`). This is where anything not yet on a household page is
 found. **Phase 0 draws the workflow panel only**; Phase 1 adds the records panels and *Copy to a new
-page*, which turns the domain page into a household page the user can rearrange.
+page*, which turns the domain page into a household page the user can rearrange: its panels — the
+workflow panel and each records panel, titled and sized as drawn — become a new page titled by the
+domain's label, opened in edit mode (§4.2.1) and written at its first Save.
 
 ### 4.5 Novia
 
@@ -489,6 +589,7 @@ Client-side; every page has a deep link.
 | (Cognito managed login) | Sign-in, then back to the page asked for | 0 |
 | `/` | Home | 0 |
 | `/p/{pageId}` | A household page | 0 (read-only), 1 |
+| `/p/new` | A new page in edit mode, not yet written (§4.2.1); `?from=<domain>` the copy of a domain page (§4.4) | 1 |
 | `/d/{domain}` | A domain page (§4.4) | 0 |
 | `/runs/{runId}` | A run page (§4.3) | 0 |
 | `/d` | Every domain — the *Domains* menu's *See all…* | 0 |
