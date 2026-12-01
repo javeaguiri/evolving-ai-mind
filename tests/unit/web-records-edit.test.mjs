@@ -218,11 +218,11 @@ describe('what a save asks, and what it leaves', () => {
     assert.equal(addPageTo(fresh, page, 3), fresh, 'the new read arrived first: the old page is not its');
   });
   it('ApiError keeps a conflict\'s rows', () => {
-    assert.deepEqual(new ApiError(409, 'version_conflict', 'm', undefined, [{ id: 1 }]).conflicts, [{ id: 1 }]);
+    assert.deepEqual(new ApiError(409, 'version_conflict', 'm', { conflicts: [{ id: 1 }] }).conflicts, [{ id: 1 }]);
   });
   it('ApiError keeps a cycle\'s rows; cycleNames names them by label', () => {
     const cycles = [{ table: 'PGD_X', id: 1, column: 'parent_id' }, { table: 'PGD_X', id: 99, column: 'parent_id' }];
-    assert.deepEqual(new ApiError(422, 'ancestor_cycle', 'm', undefined, undefined, cycles).cycles, cycles);
+    assert.deepEqual(new ApiError(422, 'ancestor_cycle', 'm', { cycles }).cycles, cycles);
     assert.deepEqual(cycleNames(cycles, ROWS, COLUMNS), ['Shop A', '#99']);
   });
 });

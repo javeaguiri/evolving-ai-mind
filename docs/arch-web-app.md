@@ -320,7 +320,7 @@ Page, domain and panel names above are illustrative; all of them are data.
 | **🔔 Needs you** | The count of questions waiting on a person, across every run and provider, shown only when there are some. Opens the list; each item opens the question **inside its run** (§4.3) |
 | **🧠 Help** | What the brain can do and how pages are built (§4.6) |
 | **⚙ Settings** | The user's own settings (§4.7) |
-| **Page body** | The page's title at its head — where the user is, with no side menu to say so — and *Edit page* (Phase 1); then its panels in a responsive grid; each panel declares a width (`1/3`, `1/2`, `2/3`, `full`). The grid follows the page's own width, not the window's, so widening Novia narrows it: a narrow page draws thirds as halves and stacks halves; a phone stacks them all in order, full width |
+| **Page body** | The page's title at its head — where the user is, with no side menu to say so — and *Edit page*, a pencil beside it (Phase 1, §4.2.1); then its panels in a responsive grid; each panel declares a width (`1/3`, `1/2`, `2/3`, `full`). The grid follows the page's own width, not the window's, so widening Novia narrows it: a narrow page draws thirds as halves and stacks halves; a phone stacks them all in order, full width |
 | **Novia** (left) | Her sessions and the open conversation (§4.5). **«** collapses her to a strip and the page widens into the space; her edge is dragged to widen or narrow her, between 280 px and 60% of the window (double-click for the usual width); she collapses on her own while a run needs the full width, and reopens when it ends. Open or collapsed, and her width, are remembered on the device. The *Novia* tab on a phone. Phase 1 — in Phase 0 the page has the full width |
 
 ### 4.2 Pages, panels and widgets
@@ -432,7 +432,8 @@ Phase 1 (§4.2.1).
 
 ### 4.2.1 The page editor
 
-A page is edited **where it is drawn**. *Edit page* turns the page into its own editor: every panel
+A page is edited **where it is drawn**. *Edit page* — a pencil beside the page's title — turns the
+page into its own editor: every panel
 goes on drawing its data, and gains the controls that arrange it. Nothing is written while the
 person edits; the changes are held in the browser until **Save**, which writes one new version of
 the page (§3.2), or **Discard**, which drops them all.
@@ -463,8 +464,8 @@ the page (§3.2), or **Discard**, which drops them all.
 | **Discard / Save** | Discard drops every change; Save writes them as one version |
 
 While a page is being edited its panels still draw their data and may be scrolled and read, but
-nothing that writes — a grid's *Edit*, a workflow's *Start*, Novia's box — is offered until the
-page is saved or discarded. Leaving the page with changes unsaved asks first.
+their own controls rest — a grid's *Edit* and its column menus, a workflow's *Start*, Novia's box —
+until the page is saved or discarded. Leaving the page with changes unsaved asks first.
 
 **+ New page**, at the foot of the *Pages* menu, opens an empty page already in edit mode, its
 title box focused, its place the end of the menu. It is written at its first Save — a page begun

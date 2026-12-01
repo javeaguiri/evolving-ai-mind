@@ -570,3 +570,46 @@ table.grid.records tr.removed td { text-decoration: line-through; opacity: .55; 
 @media (max-width: 640px), (pointer: coarse) {
   input, select, textarea, .fld input, .fld select, .fld textarea, .composer textarea, .cell { font-size: 16px; }
 }
+
+/* ---------- the page editor (docs/arch-web-app.md §4.2.1) ---------- */
+.pagehead .ib { inline-size: 32px; block-size: 32px; color: var(--muted); }
+.pagehead.editing { align-items: flex-start; }
+.ptitle { flex: 1 1 240px; font-size: 20px; font-weight: 600; padding-block: 4px; padding-inline: 8px; border: 1px solid var(--control); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.ptools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.menumove, .pctl { display: inline-flex; align-items: center; gap: 4px; }
+.ib.sm { inline-size: 30px; block-size: 30px; font-size: 14px; }
+.ib:disabled { opacity: .4; cursor: default; }
+.pctl select { min-block-size: 30px; border: 1px solid var(--control); border-radius: 8px; background: var(--paper); color: var(--ink); padding-inline: 6px; font-size: 13px; }
+.btn.danger { color: var(--bad); }
+.msg.notice { background: var(--warn-soft); }
+.problems { margin: 0; padding-inline-start: 28px; }
+.panel.editing { border-style: dashed; border-color: var(--accent); }
+.panel.refused { border-style: solid; border-color: var(--bad); }
+fieldset.rest { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.phead fieldset.rest { display: inline-flex; align-items: center; gap: 8px; }
+fieldset.rest.body { display: flex; flex-direction: column; gap: 10px; }
+.addpanel { display: flex; justify-content: center; margin-block: 16px; }
+.empty { text-align: center; padding-block: 28px; border: 1px dashed var(--control); border-radius: 12px; }
+.sheet { display: flex; flex-direction: column; gap: 16px; }
+.step { display: flex; flex-direction: column; gap: 8px; }
+.step h3 { font-size: 13px; font-weight: 600; }
+.step p { margin: 0; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
+.choice { text-align: start; border: 1px solid var(--control); background: var(--paper); color: var(--ink); border-radius: 8px; padding-block: 8px; padding-inline: 10px; }
+.choice:hover { background: var(--soft); }
+.choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.choice small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.sheet .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sheet .text { font-size: 16px; padding-block: 6px; padding-inline: 8px; border: 1px solid var(--control); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.sheet .text.grow { flex: 1 1 200px; }
+.sheet .text.short { inline-size: 5em; }
+.sheet select { min-block-size: 36px; border: 1px solid var(--control); border-radius: 8px; background: var(--paper); color: var(--ink); padding-inline: 8px; font-size: 14px; }
+.btnrow.end { justify-content: flex-end; }
+.cols { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 2px; }
+.cols li { display: flex; align-items: center; gap: 4px; }
+.cols label { flex: 1 1 auto; min-inline-size: 0; }
+@media (max-width: 640px) {
+  .pctl { flex-basis: 100%; }
+  .phead { flex-wrap: wrap; }
+  .sheet .text { inline-size: 100%; }
+}

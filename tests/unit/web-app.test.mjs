@@ -721,7 +721,7 @@ describe('components and catalog', () => {
 
   it('a domain page draws its workflow panel; a run page its thread', () => {
     const domains = [{ domain: 'pantry', label: 'Pantry', workflows: [{ name: 'restock', label: 'Restock' }] }];
-    assert.match(draw('/d/pantry', { domains }), /<h1>Pantry<\/h1><\/div><div class="panels"><section class="panel w-full" aria-label="Workflows"><div class="phead"><h2>Workflows<\/h2><\/div><div class="btnrow"><button type="button" class="btn primary">Restock<\/button>/);
+    assert.match(draw('/d/pantry', { domains }), /<h1>Pantry<\/h1><button type="button" class="btn sm">Copy to a new page<\/button><\/div><div class="panels"><section class="panel w-full" aria-label="Workflows"><div class="phead"><h2>Workflows<\/h2><\/div><div class="btnrow"><button type="button" class="btn primary">Restock<\/button>/);
     assert.match(draw('/runs/42'), /<h1>Run 42<\/h1><\/div><div class="panel w-full"><p class="muted">Loading…<\/p><\/div>/);
     assert.match(draw('/p/money?run=42'), /aria-label="Run 42"><div class="dh">.*<a href="\/runs\/42">Open as a page<\/a>.*Loading…/);
   });

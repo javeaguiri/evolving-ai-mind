@@ -9,9 +9,11 @@
 // the user is (GET /me), the household's pages (GET /pages) and its domains (GET /workflows) once,
 // retrying with the §9 banner while the backend can't be reached. A household page draws its
 // panels (§4.2); a domain page its workflow panel (§4.4); a run page and the run drawer the run's
-// thread (§4.3).
+// thread (§4.3). A household page is edited where it is drawn (§4.2.1): the pencil beside its title
+// opens the page editor on it, + New page (/p/new) on a page not yet written, and a domain page's
+// Copy to a new page on a copy of its panels.
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation }      from 'react-i18next';
 import { SignInRequired }      from './auth/session.mjs';
 import { useRoute, matchLocation, navigate, replace, back } from './router.mjs';
@@ -21,7 +23,7 @@ import { MenuList }            from './shell/Menu.jsx';
 import { Drawer }              from './shell/Drawer.jsx';
 import { NeedsYou }            from './shell/NeedsYou.jsx';
 import { NewBuild }            from './shell/NewBuild.jsx';
-import { GearIcon }            from './shell/icons.jsx';
+import { GearIcon, PencilIcon } from './shell/icons.jsx';
 import { Settings, SETTINGS_ENTRIES } from './pages/Settings.jsx';
 import { PageBody }            from './panels/PageBody.jsx';
 import { WorkflowPanel }       from './panels/WorkflowPanel.jsx';
@@ -30,6 +32,9 @@ import { RunThread }           from './runs/RunThread.jsx';
 import { runName }             from './runs/runs.mjs';
 import { domainItems, pollDelay, HOME_PAGE_KEY } from './shell/nav.mjs';
 import { MindsEyeRegion }      from './minds-eye/Region.jsx';
+import { PageEditor }          from './pages/PageEditor.jsx';
+import { draftOf, newDraft, domainCopy, NEW_KEY } from './pages/page-edit.mjs';
+import { pagePath }            from './shell/nav.mjs';
 import { readCollapsed, writeCollapsed, withSession } from './minds-eye/conversation.mjs';
 import { RegionHandle, useRegionWidth } from './minds-eye/RegionHandle.jsx';
 
@@ -84,7 +89,14 @@ function useShellData(api, initialMe, onSignInRequired) {
     return () => { alive = false; clearTimeout(timer); };
   }, [api, initialMe, onSignInRequired, i18n]);
 
-  return data;
+  // After the page editor writes: the pages read again, returned to the caller as well.
+  const reloadPages = useCallback(async () => {
+    const { pages } = await api.get('pages');
+    setData(d => ({ ...d, pages }));
+    return pages;
+  }, [api]);
+
+  return { ...data, reloadPages };
 }
 
 /**
@@ -107,8 +119,10 @@ export function App({ api, me, onSignInRequired, onSignOut }) {
 function usePageTitle(route, pages, domains) {
   const { t } = useTranslation();
   switch (route.page) {
-    case 'home':
-    case 'householdPage': {
+    case 'householdPage':
+      if (route.params.pageKey === NEW_KEY) return t('editor.newPage');
+    // falls through
+    case 'home': {
       const pageKey = route.page === 'home' ? HOME_PAGE_KEY : route.params.pageKey;
       return pages && (pages.find(p => p.pageKey === pageKey)?.title ?? t('pages.notFound'));
     }
@@ -134,7 +148,7 @@ function usePageTitle(route, pages, domains) {
  * @param {() => void} props.onSignInRequired
  * @param {() => void} props.onSignOut
  */
-export function Shell({ route, me, pages, domains, problem, api, onSignInRequired, onSignOut }) {
+export function Shell({ route, me, pages, domains, problem, api, onSignInRequired, onSignOut, reloadPages }) {
   const { t, i18n } = useTranslation();
   const settings = route.page === 'settings' && SETTINGS_ENTRIES.includes(route.params.entry);
   const under    = settings ? route.from ?? '/' : route.location;
@@ -157,6 +171,39 @@ export function Shell({ route, me, pages, domains, problem, api, onSignInRequire
   const collapse    = value => { setCollapsed(value); writeCollapsed(storage(), value); };
 
   useEffect(() => { if (session) setCollapsed(false); }, [session]);
+
+  // The page editor (§4.2.1): the draft it opened on, for the page it belongs to. /p/new opens on a
+  // page not yet written — a copy of a domain page with ?from=<domain>.
+  const isNew   = page.page === 'householdPage' && page.params.pageKey === NEW_KEY;
+  const from    = isNew ? new URLSearchParams(page.location.split('?')[1] ?? '').get('from') : null;
+  const [editor, setEditor] = useState(null);   // { for: pageKey | location of /p/new, initial }
+  const editKey = isNew ? page.location : pageKey;
+  const editing = editor && editor.for === editKey ? editor : null;
+  // Left for another page (the person chose to drop the changes): the draft goes with it.
+  useEffect(() => { if (editor && editor.for !== editKey) setEditor(null); }, [editor, editKey]);
+  useEffect(() => {
+    if (!isNew || !pages || editor?.for === editKey) return undefined;
+    if (!from) { setEditor({ for: editKey, initial: newDraft(pages) }); return undefined; }
+    let live = true;
+    const domain = domains?.find(d => d.domain === from);
+    if (!domain) return undefined;
+    api.get(`domains/${encodeURIComponent(from)}`).then(
+      body => { if (live) setEditor({ for: editKey, initial: domainCopy(domain, body.sources ?? [], t('workflow.domainPanel'), pages) }); },
+      e => { if (e instanceof SignInRequired) onSignInRequired(); else if (live) setEditor({ for: editKey, initial: newDraft(pages, { title: domain.label }) }); },
+    );
+    return () => { live = false; };
+  }, [isNew, from, pages, domains, editKey, editor, api, onSignInRequired, t]);
+  const editPage = async fresh => {
+    const latest = (fresh ?? pages).find(p => p.pageKey === pageKey);
+    if (latest) setEditor({ for: pageKey, initial: draftOf(latest, fresh ?? pages) });
+  };
+  const editorProps = editing && {
+    initial: editing.initial, page: isNew ? null : shown, pages, context,
+    onSaved: async key => { await reloadPages(); setEditor(null); if (isNew) replace(pagePath(key)); },
+    onDiscard: () => { setEditor(null); if (isNew) back(); },
+    onReread: async () => editPage(await reloadPages()),
+    onDeleted: async () => { await reloadPages(); setEditor(null); navigate('/'); },
+  };
 
   useEffect(() => {
     document.title = title ? `${title} · ${t('app.name')}` : t('app.name');
@@ -191,11 +238,23 @@ export function Shell({ route, me, pages, domains, problem, api, onSignInRequire
       ))}
       <main className="main">
         {title === null && <p className="muted">{t('shell.loading')}</p>}
-        {title !== null && (
+        {title !== null && !editing && (
           <div className="pagehead">
             <h1>{runId && run?.runId === runId ? runName(run, where) : title}</h1>
+            {shown && (
+              <button type="button" className="ib" onClick={() => editPage()} aria-label={t('editor.editPage')} title={t('editor.editPage')}>
+                <PencilIcon />
+              </button>
+            )}
+            {page.page === 'domain' && domains?.some(d => d.domain === page.params.domain) && (
+              <button type="button" className="btn sm" onClick={() => navigate(`/p/new?from=${encodeURIComponent(page.params.domain)}`)}>
+                {t('editor.copyDomain')}
+              </button>
+            )}
           </div>
         )}
+        {editing && <PageEditor {...editorProps} />}
+        {isNew && !editing && <p className="muted">{t('shell.loading')}</p>}
         {runId && (
           <div className="panel w-full">
             <RunThread key={runId} runId={runId} context={context} onRun={setRun} />
@@ -210,8 +269,8 @@ export function Shell({ route, me, pages, domains, problem, api, onSignInRequire
         {page.page === 'domain' && domains?.some(d => d.domain === page.params.domain) && (
           <DomainRecords key={page.params.domain} domain={page.params.domain} context={context} />
         )}
-        {shown && shown.panels.length > 0 && <PageBody pageKey={shown.pageKey} panels={shown.panels} context={context} />}
-        {shown && shown.panels.length === 0 && page.page === 'home' && <p className="muted">{t('pages.homeEmpty')}</p>}
+        {!editing && shown && shown.panels.length > 0 && <PageBody pageKey={shown.pageKey} panels={shown.panels} context={context} />}
+        {!editing && shown && shown.panels.length === 0 && <p className="muted">{page.page === 'home' ? t('pages.homeEmpty') : t('editor.noPanels')}</p>}
         {page.page === 'domains' && domains && (
           <div className="panel">
             <MenuList items={domainItems(domains)} currentKey={null} onPick={() => {}} />
