@@ -4,13 +4,15 @@
 //
 // dev_scripts/upsert-page.mjs
 //
-// Writes web app pages to PGC_Page (docs/arch-web-app.md §2.3) until the page editor exists.
+// Writes web app pages to PGC_Page (docs/arch-web-app.md §2.3) from a file — the system seed's Home,
+// or the household's pages. The page editor writes them on the web (PUT /proc/pages).
 //
 //   node dev_scripts/upsert-page.mjs                        the system seed: the generic, empty Home
 //   node dev_scripts/upsert-page.mjs household/pages.json   the household's own pages
 //   add --check to check the pages against the live registry and write nothing
 //
-// Every page is checked against the live registry first (src/proc/page-config.mjs) and nothing is
+// Every page is checked against the live registry first (src/proc/page-config.mjs, the registry read
+// by src/proc/pages.mjs readPageRegistry — the same check as the page editor's save) and nothing is
 // written if any page fails. A household page that differs from its latest version is written as
 // the next version, created_by 'user'; one that matches prints "no changes — already current".
 // The seed only ever creates a page that does not exist yet, so it can never overwrite the
@@ -20,6 +22,7 @@ import { readFileSync }        from 'fs';
 import { resolve }             from 'path';
 import { getRows, insertRow }  from '../src/shared/serv-client.mjs';
 import { pageProblems }        from '../src/proc/page-config.mjs';
+import { readPageRegistry }    from '../src/proc/pages.mjs';
 
 if (!process.env.SERV_API_URL) {
   console.error('ERROR: SERV_API_URL env var not set');
@@ -34,24 +37,7 @@ const path      = fileArg
   : new URL('../src/serv/templates/pgc/seeds/seed_PGC_Page.json', import.meta.url);
 const pages = JSON.parse(readFileSync(path, 'utf8'));
 
-async function loadRegistry() {
-  const [schemas, entities, workflows] = await Promise.all([
-    getRows('PGC_Schema', [{ column: 'target', op: 'eq', value: 'pgd' }], undefined, 1000, undefined, ['table_name', 'type', 'domain', 'columns']),
-    getRows('PGC_EntitySchema', [], undefined, 1000, undefined, ['entity_name', 'root_table']),
-    getRows('PGC_Workflow', [{ column: 'domain', op: 'not_null' }], undefined, 1000, undefined, ['name', 'domain']),
-  ]);
-  for (const r of [schemas, entities, workflows]) {
-    if (r.truncated) throw new Error('registry read was cut short — refusing to check pages against part of it');
-  }
-  return {
-    sources:   new Map(schemas.rows.map(s => [s.table_name, { type: s.type === 'view' ? 'view' : 'table', columns: new Set((s.columns ?? []).map(c => c.name)) }])),
-    entities:  new Map(entities.rows.map(e => [e.entity_name, e.root_table])),
-    workflows: new Set(workflows.rows.map(w => w.name)),
-    domains:   new Set([...workflows.rows.map(w => w.domain), ...schemas.rows.map(s => s.domain)].filter(Boolean)),
-  };
-}
-
-const registry = await loadRegistry();
+const registry = await readPageRegistry();
 const problems = pages.flatMap(p => pageProblems(p, registry).map(m => `${p.page_key ?? '?'} — ${m}`));
 if (problems.length) {
   console.error(`REFUSED — nothing written. ${problems.length} problem(s):`);

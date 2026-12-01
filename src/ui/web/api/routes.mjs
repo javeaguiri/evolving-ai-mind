@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license terms.
 // src/ui/web/api/routes.mjs
 //
-// The web routes WebApiFunction forwards — the eighteen operations of docs/openapi.yaml's UI-Web
+// The web routes WebApiFunction forwards — the operations of docs/openapi.yaml's UI-Web
 // section, and nothing else (docs/arch-web-app.md §3.1). An allow-list, never a proxy: a method
 // or path not listed here, or a path parameter outside its pattern, never reaches PROC. Each
 // web path is its PROC path under /api/v1/proc/, and each route names the query parameters it
@@ -13,6 +13,7 @@ const RUN_ID     = /^[1-9][0-9]{0,15}$/;
 const SESSION_ID = RUN_ID;
 const RECORD_ID  = RUN_ID;
 const NAME       = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
+const PAGE_KEY   = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 /**
  * @typedef {object} WebRoute
@@ -28,6 +29,8 @@ export const WEB_ROUTES = [
   { operationId: 'webGetMe',          method: 'GET',  path: ['me'] },
   { operationId: 'webListWorkflows',  method: 'GET',  path: ['workflows'] },
   { operationId: 'webListPages',      method: 'GET',  path: ['pages'] },
+  { operationId: 'webSavePage',       method: 'PUT',    path: ['pages', PAGE_KEY], body: true },
+  { operationId: 'webDeletePage',     method: 'DELETE', path: ['pages', PAGE_KEY], query: ['baseVersion'] },
   { operationId: 'webReadSourceRows', method: 'GET',  path: ['sources', NAME, 'rows'], query: ['columns', 'filter', 'order_by', 'limit', 'offset', 'with_version'] },
   { operationId: 'webSaveSourceRows',     method: 'POST', path: ['sources', NAME, 'rows'], body: true },
   { operationId: 'webReadSourceSchema',   method: 'GET',  path: ['sources', NAME, 'schema'] },

@@ -6,7 +6,7 @@
 // The contract of a PGC_Page row (docs/arch-web-app.md §2.3, §4.2): a page holds panels, and each
 // panel's config is checked against its kind before it is stored, as L0 checks a step against its
 // PGC_StepType contract. An unknown kind, view, widget or key is refused, not stored. One check
-// for every writer: dev_scripts/upsert-page.mjs now, the page editor and Novia later.
+// for every writer: dev_scripts/upsert-page.mjs and the page editor (PUT /proc/pages), Novia later.
 //
 //   workflow  workflow | domain, limit?, show_output?
 //   records   source (a table or view) | entity, view? (the one it opens on), the views' options —
@@ -25,6 +25,8 @@ export const VIEWS        = ['grid', 'document'];
 export const WIDGETS      = ['chart', 'metric', 'report'];
 const CHART_KINDS = ['bar', 'line', 'pie'];
 export const COLUMN_FORMATS = ['currency', 'percent', 'date'];
+/** The web's address of a page not yet written (`/p/new`), so never a page's key. */
+export const RESERVED_PAGE_KEY = 'new';
 const COLUMN_KEYS = ['name', 'label', 'format', 'currency_column', 'currency'];
 
 const KIND_KEYS = {
@@ -61,35 +63,49 @@ export function viewsFor(type) {
  * @returns {string[]}
  */
 export function pageProblems(page, registry) {
+  return placedPageProblems(page, registry).map(p => p.panel !== undefined ? `panel ${p.panel}: ${p.message}` : p.message);
+}
+
+/**
+ * The same problems, each placed: `panel` the id of the panel it is on, absent for the page's
+ * own fields and for a panel with no usable id (named in the message instead) — what the page
+ * editor draws against each panel (docs/arch-web-app.md §4.2.1, PUT /pages 422).
+ *
+ * @returns {{ panel?: string, message: string }[]}
+ */
+export function placedPageProblems(page, registry) {
   const problems = [];
-  const at = (where, what) => problems.push(`${where}: ${what}`);
+  const at = (where, what) => problems.push({ message: `${where}: ${what}` });
 
   if (!/^[a-z0-9][a-z0-9-]*$/.test(page?.page_key ?? '')) at('page_key', 'lower-case letters, digits and hyphens');
+  else if (page.page_key === RESERVED_PAGE_KEY) at('page_key', `"${RESERVED_PAGE_KEY}" is the address of a page not yet written`);
   if (!isLabel(page?.title)) at('title', 'text, or a language map such as { "en": "…" }');
   if (!isWhole(page?.position, 0, 1000)) at('position', 'a whole number from 0 (Home is 0)');
   if (!Array.isArray(page?.panels)) { at('panels', 'an array'); return problems; }
 
   const ids = new Set();
   page.panels.forEach((panel, i) => {
-    const where = `panel ${panel?.id ?? i}`;
-    if (!isText(panel?.id)) at(where, 'id is required');
-    else if (ids.has(panel.id)) at(where, 'id is used twice on this page');
+    const on = isText(panel?.id)
+      ? what => problems.push({ panel: panel.id, message: what })
+      : what => at(`panel ${i}`, what);
+    if (!isText(panel?.id)) on('id is required');
+    else if (ids.has(panel.id)) on('id is used twice on this page');
     else ids.add(panel.id);
 
     const unknown = Object.keys(panel ?? {}).filter(k => !['id', 'kind', 'width', 'title', 'config'].includes(k));
-    if (unknown.length) at(where, `unknown keys ${unknown.join(', ')}`);
-    if (!PANEL_WIDTHS.includes(panel?.width)) at(where, `width is one of ${PANEL_WIDTHS.join(', ')}`);
-    if (panel?.title !== undefined && !isLabel(panel.title)) at(where, 'title is text or a language map');
+    if (unknown.length) on(`unknown keys ${unknown.join(', ')}`);
+    if (!PANEL_WIDTHS.includes(panel?.width)) on(`width is one of ${PANEL_WIDTHS.join(', ')}`);
+    if (panel?.title !== undefined && !isLabel(panel.title)) on('title is text or a language map');
 
     const config = panel?.config;
-    if (!config || typeof config !== 'object' || Array.isArray(config)) { at(where, 'config is an object'); return; }
+    if (!config || typeof config !== 'object' || Array.isArray(config)) { on('config is an object'); return; }
 
     switch (panel.kind) {
-      case 'workflow': return workflowProblems(config, registry, m => at(where, m));
-      case 'records':  return recordsProblems(config, registry, m => at(where, m));
-      case 'summary':  return summaryProblems(config, registry, m => at(where, m));
-      case 'minds_eye': return mindsEyeProblems(config, registry, m => at(where, m));
-      default:         at(where, `kind is one of workflow, records, summary, minds_eye — not ${panel?.kind}`);
+      case 'workflow': return workflowProblems(config, registry, on);
+      case 'records':  return recordsProblems(config, registry, on);
+      case 'summary':  return summaryProblems(config, registry, on);
+      case 'minds_eye': return mindsEyeProblems(config, registry, on);
+      default:         on(`kind is one of workflow, records, summary, minds_eye — not ${panel?.kind}`);
     }
   });
   return problems;

@@ -42,32 +42,36 @@ const MESSAGES = {
   version_conflict:     'Someone changed this since you opened it — read it again.',
   ancestor_cycle:       'A record can’t be placed under itself or one of its own.',
   pages_truncated:      'The pages could not all be read.',
+  registry_truncated:   'The home brain could not read everything a page is checked against.',
+  invalid_page:         'The page was not saved — fix what is marked and save again.',
+  page_exists:          'A page with this address already exists.',
+  page_moved:           'This page was changed elsewhere while you were editing it.',
+  page_not_found:       'That page does not exist.',
+  not_deletable:        'Home cannot be deleted.',
   workflows_truncated:  'The workflows could not all be read.',
 };
+
+/** What a PROC refusal carries past its code, passed to the browser as it came (docs/openapi.yaml WebError). */
+const PASSED = ['fields', 'conflicts', 'cycles', 'problems', 'latestVersion'];
 
 export class WebError extends Error {
   /**
    * @param {number} status
    * @param {string} code
    * @param {string} [message]
-   * @param {object[]} [fields]
-   * @param {object[]} [conflicts]  version_conflict's rows that moved
-   * @param {object[]} [cycles]     ancestor_cycle's rows that would become their own ancestors
+   * @param {object} [extras]  Any of PASSED: invalid_fields' fields, version_conflict's conflicts,
+   *                           ancestor_cycle's cycles, invalid_page's problems, page_moved's latestVersion
    */
-  constructor(status, code, message, fields, conflicts, cycles) {
+  constructor(status, code, message, extras = {}) {
     super(message ?? MESSAGES[code] ?? code);
-    this.status    = status;
-    this.code      = code;
-    this.fields    = fields;
-    this.conflicts = conflicts;
-    this.cycles    = cycles;
+    this.status = status;
+    this.code   = code;
+    this.extras = Object.fromEntries(PASSED.filter(k => extras?.[k] !== undefined).map(k => [k, extras[k]]));
   }
 
   /** The WebError body. */
   toBody() {
-    return { error: { code: this.code, message: this.message,
-      ...(this.fields ? { fields: this.fields } : {}), ...(this.conflicts ? { conflicts: this.conflicts } : {}),
-      ...(this.cycles ? { cycles: this.cycles } : {}) } };
+    return { error: { code: this.code, message: this.message, ...this.extras } };
   }
 }
 
@@ -118,7 +122,7 @@ export async function callProc({ method, procPath, query = {}, body, sub, correl
 
   if (res.ok && res.body && typeof res.body === 'object') return { status: res.status, body: res.body };
   if (!res.ok && typeof res.body?.error === 'string') {
-    throw new WebError(res.status, res.body.error, res.body.message, res.body.fields, res.body.conflicts, res.body.cycles);
+    throw new WebError(res.status, res.body.error, res.body.message, res.body);
   }
   console.error('web-api: PROC answered without a code', { procPath, status: res.status });
   throw upstreamUnavailable();
