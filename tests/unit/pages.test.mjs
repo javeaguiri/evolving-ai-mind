@@ -172,7 +172,7 @@ describe('PUT and DELETE /proc/pages/{pageKey} — the page editor\'s writes', (
   const realFetch = globalThis.fetch;
   const registryRead = JSON.parse(readFileSync('tests/fixtures/page-registry.json', 'utf8'));
   const household = JSON.parse(readFileSync('household/pages.json', 'utf8'));
-  const LIVE_VERSIONS = { home: 5, money: 9, inventory: 4, flashcards: 1 };
+  const LIVE_VERSIONS = { home: 5, money: 9, inventory: 4, flashcards: 1, 'laurie-s': 2 };
   let rows, writes;
 
   beforeEach(() => {
@@ -233,9 +233,10 @@ describe('PUT and DELETE /proc/pages/{pageKey} — the page editor\'s writes', (
       { id: 'ask', kind: 'minds_eye', width: '1/2', config: { topic: 'Garden' } }];
     const r = result(await call('PUT', 'garden', { body: { title: 'Garden', panels } }));
     assert.deepEqual(r, { status: 200, success: true, pageKey: 'garden', version: 1 });
-    assert.equal(writes[0].row.position, 40, 'after Flashcards (30)');
+    const last = Math.max(...household.map(p => p.position));
+    assert.equal(writes[0].row.position, last + 10, 'after the last page in the menu');
     const list = result(await handle({ method: 'GET', proxy: 'pages', route: 'pages', headers: { 'x-principal-user': 'sub-a' }, query: {}, correlationId: 'c' }));
-    assert.deepEqual(list.pages.map(p => p.pageKey), ['home', 'money', 'inventory', 'flashcards', 'garden']);
+    assert.deepEqual(list.pages.map(p => p.pageKey), [...[...household].sort((a, b) => a.position - b.position).map(p => p.page_key), 'garden']);
   });
 
   it('refuses a page that fails its contract whole — every problem placed on its panel — and writes nothing', async () => {

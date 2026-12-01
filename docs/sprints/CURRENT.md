@@ -43,7 +43,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
 | **AC1** | ✅ | The editor's spec and mock-up approved by Javear before any of it is built | 1 | Javear's approval |
-| **AC2** | 🟡 deployed, live check pending | Javear creates a page on the web, adds a records panel, a workflow panel and a Novia panel, and saves; it appears in the Pages menu and draws its panels | 2, 3 | Shown live; `PGC_Page` read back |
+| **AC2** | 🟡 a page made live (*Laurie’s*: records, report, Novia), a *Workflows* panel not yet added | Javear creates a page on the web, adds a records panel, a workflow panel and a Novia panel, and saves; it appears in the Pages menu and draws its panels | 2, 3 | Shown live; `PGC_Page` read back |
 | **AC3** | 🟡 deployed, live check pending | Javear edits an existing household page — a panel reordered, resized, retitled and one removed — on desktop and on his iPhone; each save a new version, the earlier kept | 3 | Shown live; versions read back |
 | **AC4** | ✅ | A page failing its contract is refused whole, every problem named against its panel; a save onto a page that moved is refused; Home cannot be deleted; nothing written in any case | 2 | Each refusal tested through its route |
 | **AC5** | 🟡 deployed, live check pending | Javear deletes a page he made; it leaves the Pages menu | 2, 3 | Shown live |
@@ -111,3 +111,15 @@ loading, tested on that draw and on the real Inventory read (the test fails on t
 error). And `ErrorBoundary.jsx`, shared with `PanelBoundary`: an editor sheet that fails closes in a drawer
 with its error, the draft kept; a page body that fails keeps the top bar with *Try again*; the site with
 *Reload* (`arch-web-app.md` §9 *Failed while drawing*). 2389 → 2392 tests.
+
+After the fix Javear made *Laurie’s* (`laurie-s`, position 40, `created_by 'user'`) on his iPhone: v1 with
+an Inventory records panel, a Novia panel (Recipes) and *Process Receipt*'s report, v2 the same with the
+report moved above Novia. Read back from `PGC_Page`; pulled into `household/pages.json` (`upsert-page.mjs
+--check` passes at the live versions). Three tests counted four household pages; they now derive the Pages
+menu from the file, so a page made on the web and pulled moves nothing they expect. AC2 lacks only a
+*Workflows* panel (a report panel is a different kind).
+
+**Session 2 closed 2026-12-01.** **Next session:** AC2 — a *Workflows* panel added to a page; AC3 — an
+existing household page edited (reordered, resized, retitled, a panel removed) on desktop and iPhone; AC5
+— *Laurie’s* or another page of his deleted; AC9 — a one-call turn folded; then `pull-page.mjs` and commit.
+AC8 at his next receipt; AC7 by review at close.

@@ -22,9 +22,12 @@ import { placedPageProblems } from '../../src/proc/page-config.mjs';
 const APP_DIR   = new URL('../../src/ui/web/app/', import.meta.url).pathname;
 const read      = path => JSON.parse(readFileSync(path, 'utf8'));
 const HOUSEHOLD = read('household/pages.json');
-const VERSIONS  = { home: 5, money: 9, inventory: 4, flashcards: 1 };
+const VERSIONS  = { home: 5, money: 9, inventory: 4, flashcards: 1, 'laurie-s': 2 };
 // As GET /pages sends them: latest version, title resolved, camelCase key.
 const PAGES     = HOUSEHOLD.map(p => ({ pageKey: p.page_key, version: VERSIONS[p.page_key], title: p.title, position: p.position, panels: p.panels }));
+// The Pages menu as the household has it: every page but Home, by position — derived, so a page made
+// on the web and pulled does not move what these tests expect.
+const MENU      = PAGES.filter(p => p.pageKey !== 'home').sort((a, b) => a.position - b.position).map(p => p.pageKey);
 const MONEY     = PAGES.find(p => p.pageKey === 'money');
 const HOME      = PAGES.find(p => p.pageKey === 'home');
 const WORKFLOWS = read('tests/fixtures/web-workflows.json').domains;
@@ -67,7 +70,7 @@ describe('page-edit — a draft of the real Money page', () => {
 
   it('moves in the Pages menu: earlier than Money is first after Home; Home has no place to move', () => {
     const inventory = draftOf(PAGES.find(p => p.pageKey === 'inventory'), PAGES);
-    assert.deepEqual(menuPlace(inventory), { index: 1, count: 3 });
+    assert.deepEqual(menuPlace(inventory), { index: MENU.indexOf('inventory'), count: MENU.length });
     assert.equal(pageBody(moveInMenu(inventory, -1)).after, 'home');
     assert.equal(pageBody(moveInMenu(inventory, 1)).after, 'flashcards');
     assert.equal(pageBody(moveInMenu(moveInMenu(inventory, 1), -1)).after, undefined, 'back where it was: no move sent');
@@ -88,9 +91,9 @@ describe('page-edit — a new page, its key and its panels', () => {
     const draft = newDraft(PAGES);
     assert.equal(isNewDraft(draft), true);
     assert.equal(isChanged(draft, null), true);
-    assert.deepEqual(menuPlace(draft), { index: 3, count: 4 });
+    assert.deepEqual(menuPlace(draft), { index: MENU.length, count: MENU.length + 1 });
     assert.deepEqual(pageBody({ ...draft, title: ' Garden ' }), { title: 'Garden', panels: [] });
-    assert.equal(pageBody(moveInMenu({ ...draft, title: 'Garden' }, -1)).after, 'inventory');
+    assert.equal(pageBody(moveInMenu({ ...draft, title: 'Garden' }, -1)).after, MENU.at(-2));
   });
 
   it('+ Add panel makes each kind from the live reads, and the server accepts every one', () => {
