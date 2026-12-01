@@ -33,7 +33,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | # | Item |
 |---|---|
 | **1** | ✅ DONE **The editor's spec and mock-up**: `arch-web-app.md` §4.2 settled for building — *+ New page*, *Edit page*, *+ Add panel* (what each kind asks, in what order, which choices come from which read), reorder with up and down, width, a panel's title, remove, delete a page, the page's title and menu position; what an editor reads to offer sources, entities, workflows and domains; a mock-up with the review. Approved before code |
-| **2** | 🟡 built, deploy pending — **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
+| **2** | ✅ DONE **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
 | **3** | ⬜ **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone; *Copy to a new page* on a domain page (AM) |
 | **4** | ⬜ **The file follows the database** (AH): `dev_scripts/pull-page.mjs`; `upsert-page.mjs` refuses a page whose live version is newer than the file's; `household/pages.json` pulled once the editor is live |
 | **5** | ⬜ **A turn with one call folds as one with several** (added 2026-12-01, Javear): in Novia's conversation on the web, a turn that called one tool shows its call and detail inline, while a turn of two or more is one collapsed line (*Turn 3 · 2 calls*) opened to list them. Every turn is the collapsed line, one call too (*Turn 3 · 1 call*). Mechanism confirmed: `TurnLine` in `src/ui/web/app/minds-eye/Region.jsx` branches on `calls.length === 1`; the `turnCalls` string already pluralises. Web renderer only — Execution; no `/proc` change |
@@ -87,5 +87,6 @@ carries a JSON body). Built (`a2e79b2`): `PUT`/`DELETE /proc/pages/{pageKey}`, `
 allow-list and `WebError`'s `problems`/`latestVersion`. `PGC_Page`'s table-map gate opened for deletes in
 the seed; new `dev_scripts/upsert-table-map.mjs`, `--check` showing only that change. Every refusal
 tested through the route against the real pages and a capture of the live registry
-(`tests/fixtures/page-registry.json`) — AC4 met. 2350 → 2370 tests. **Not yet deployed**: `sam deploy`,
-then `upsert-table-map.mjs`. **Next:** deploy item 2; item 3, the editor on the web.
+(`tests/fixtures/page-registry.json`) — AC4 met. 2350 → 2370 tests. Deployed (`sam deploy`); `upsert-table-map.mjs` set `PGC_Page.allow_delete` true, its
+rerun "no changes". Read-only check: `GET /proc/pages` serves the four pages (home v5, money v9,
+inventory v4, flashcards v1), an unrouted `POST /pages/money` is 404. **Next:** item 3, the editor on the web.
