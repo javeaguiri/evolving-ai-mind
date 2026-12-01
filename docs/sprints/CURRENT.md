@@ -33,7 +33,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | # | Item |
 |---|---|
 | **1** | ✅ DONE **The editor's spec and mock-up**: `arch-web-app.md` §4.2 settled for building — *+ New page*, *Edit page*, *+ Add panel* (what each kind asks, in what order, which choices come from which read), reorder with up and down, width, a panel's title, remove, delete a page, the page's title and menu position; what an editor reads to offer sources, entities, workflows and domains; a mock-up with the review. Approved before code |
-| **2** | 🟡 **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
+| **2** | 🟡 built, deploy pending — **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
 | **3** | ⬜ **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone; *Copy to a new page* on a domain page (AM) |
 | **4** | ⬜ **The file follows the database** (AH): `dev_scripts/pull-page.mjs`; `upsert-page.mjs` refuses a page whose live version is newer than the file's; `household/pages.json` pulled once the editor is live |
 | **5** | ⬜ **A turn with one call folds as one with several** (added 2026-12-01, Javear): in Novia's conversation on the web, a turn that called one tool shows its call and detail inline, while a turn of two or more is one collapsed line (*Turn 3 · 2 calls*) opened to list them. Every turn is the collapsed line, one call too (*Turn 3 · 1 call*). Mechanism confirmed: `TurnLine` in `src/ui/web/app/minds-eye/Region.jsx` branches on `calls.length === 1`; the `turnCalls` string already pluralises. Web renderer only — Execution; no `/proc` change |
@@ -45,7 +45,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | **AC1** | ✅ | The editor's spec and mock-up approved by Javear before any of it is built | 1 | Javear's approval |
 | **AC2** | ⬜ | Javear creates a page on the web, adds a records panel, a workflow panel and a Novia panel, and saves; it appears in the Pages menu and draws its panels | 2, 3 | Shown live; `PGC_Page` read back |
 | **AC3** | ⬜ | Javear edits an existing household page — a panel reordered, resized, retitled and one removed — on desktop and on his iPhone; each save a new version, the earlier kept | 3 | Shown live; versions read back |
-| **AC4** | ⬜ | A page failing its contract is refused whole, every problem named against its panel; a save onto a page that moved is refused; Home cannot be deleted; nothing written in any case | 2 | Each refusal tested through its route |
+| **AC4** | ✅ | A page failing its contract is refused whole, every problem named against its panel; a save onto a page that moved is refused; Home cannot be deleted; nothing written in any case | 2 | Each refusal tested through its route |
 | **AC5** | ⬜ | Javear deletes a page he made; it leaves the Pages menu | 2, 3 | Shown live |
 | **AC6** | ⬜ | `pull-page.mjs` writes the live pages to `household/pages.json`; `upsert-page.mjs` then prints "no changes"; run from a file older than the live page, it refuses and writes nothing | 4 | Shown, and tests |
 | **AC7** | ⬜ | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every view test is fed a read shaped by a real page and the live registry, captured after the state it shows exists | all | Review as each lands, and tests |
@@ -76,4 +76,16 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 database is the source of truth, the file pulled) and AI (Novia's tool later). Branch created.
 Existing: `PGC_Page` versioned by `page_key`, `pageProblems` (`src/proc/page-config.mjs`) the page
 contract, `GET /proc/pages`, `upsert-page.mjs` (its own registry read, a new version whenever the file
-differs). **Next:** item 1 — the editor's spec and mock-up.
+differs).
+
+Item 5 added (Javear): a one-call turn folds like a turn of several (AC9). Decisions AJ–AM. Item 1:
+`arch-web-app.md` v0.13 §4.2.1 and its mock-up (`docs/web-app-mockup/page-editor-v0.13.html`,
+<https://claude.ai/artifact/Nw4s5J6YTqmhKwRekiY1wW>) — approved, AC1 met. Item 2: `openapi.yaml` 3.19.0
+(`5ea5282`) and 3.19.1 (`358c811`, DELETE answers `200 { pageKey, versions }` — every web success
+carries a JSON body). Built (`a2e79b2`): `PUT`/`DELETE /proc/pages/{pageKey}`, `placedPageProblems`,
+`readPageRegistry` shared with `upsert-page.mjs`, `placePage`, the key `new` reserved; the web
+allow-list and `WebError`'s `problems`/`latestVersion`. `PGC_Page`'s table-map gate opened for deletes in
+the seed; new `dev_scripts/upsert-table-map.mjs`, `--check` showing only that change. Every refusal
+tested through the route against the real pages and a capture of the live registry
+(`tests/fixtures/page-registry.json`) — AC4 met. 2350 → 2370 tests. **Not yet deployed**: `sam deploy`,
+then `upsert-table-map.mjs`. **Next:** deploy item 2; item 3, the editor on the web.
