@@ -4,7 +4,7 @@
 <!-- See LICENSE file in the project root for full license terms. -->
 
 Version: 0.13
-Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
+Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.13 the page editor (Javear, 2026-12-01); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
 Last updated: 2026-12-01 (v0.13, proposed for Sprint 21 — the page editor: a page edited live where it is drawn, saved as one version (§4.2.1); `PUT`/`DELETE /pages/{pageKey}` and a page's place in the menu (§3.2); the database where pages live, `household/pages.json` pulled from it (§2.3); *Copy to a new page* (§4.4))
