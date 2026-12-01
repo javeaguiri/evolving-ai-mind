@@ -12,7 +12,7 @@ import { readFileSync }            from 'node:fs';
 
 import { pageProblems, viewsFor }               from '../../src/proc/page-config.mjs';
 import { resolveLanguageMap }                   from '../../src/shared/language-map.mjs';
-import { latestPages, handle, placePage }       from '../../src/proc/pages.mjs';
+import { latestPages, latestRows, staleFilePages, sameValue, handle, placePage } from '../../src/proc/pages.mjs';
 
 const registry = {
   sources:   new Map([
@@ -305,5 +305,38 @@ describe('placePage — a page\'s place in the Pages menu', () => {
   it('lays the pages out afresh when no whole number lies between, returning only those that moved', () => {
     assert.deepEqual(placePage(pages, 'c', 'a'), { position: 15, respace: [{ pageKey: 'b', position: 20 }] });
     assert.deepEqual(placePage(pages, 'd', 'home'), { position: 5, respace: [] });
+  });
+});
+
+// Sprint 21 item 4 (decision AH): the database is where pages live, household/pages.json their record.
+describe('the file follows the database — what upsert-page.mjs refuses', () => {
+  const household = JSON.parse(readFileSync('household/pages.json', 'utf8'));
+  const live = household.map(p => ({ page_key: p.page_key, version: p.version }));
+
+  it('the household file carries the version each page was pulled at', () => {
+    assert.ok(household.every(p => Number.isInteger(p.version)), 'pulled by dev_scripts/pull-page.mjs');
+    assert.deepEqual(staleFilePages(household, live), []);
+  });
+
+  it('refuses a page edited on the web since the pull, one never pulled, and one deleted since', () => {
+    const money = household.find(p => p.page_key === 'money');
+    const newer = live.map(r => (r.page_key === 'money' ? { ...r, version: money.version + 1 } : r));
+    assert.deepEqual(staleFilePages(household, newer),
+      [`money: the file was pulled at v${money.version}, live is v${money.version + 1} — pull the pages first, or the newer version is lost`]);
+    const { version: _, ...unpulled } = money;
+    assert.match(staleFilePages([unpulled], live)[0], /money: the file holds no version, live is v\d+ — pull the pages first/);
+    assert.match(staleFilePages([money], live.filter(r => r.page_key !== 'money'))[0], /money: the file was pulled at v\d+, and the page has been deleted since/);
+  });
+
+  it('a page the database does not hold, never pulled, is new and may be created', () => {
+    assert.deepEqual(staleFilePages([{ page_key: 'garden', title: 'Garden', position: 40, panels: [] }], live), []);
+  });
+
+  it('latestRows keeps each page\'s latest row as stored; sameValue ignores key order', () => {
+    const rows = [{ page_key: 'b', version: 1, position: 10 }, { page_key: 'a', version: 2, position: 10, title: { en: 'A' } }, { page_key: 'a', version: 1, position: 10 }];
+    assert.deepEqual(latestRows(rows).map(r => [r.page_key, r.version]), [['a', 2], ['b', 1]]);
+    assert.equal(latestRows(rows)[0].title.en, 'A', 'the title as stored, not resolved');
+    assert.ok(sameValue({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 }));
+    assert.ok(!sameValue({ a: 1 }, { a: 2 }));
   });
 });

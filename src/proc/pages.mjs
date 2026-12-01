@@ -59,14 +59,56 @@ export async function readPageRegistry() {
  * @param {object[]} rows  PGC_Page rows, any order
  */
 export function latestPages(rows, language = 'en') {
+  return latestRows(rows)
+    .map(r => ({ pageKey: r.page_key, version: r.version, title: resolveLanguageMap(r.title, language), position: r.position, panels: r.panels }));
+}
+
+/**
+ * The latest version row of each page, as stored, ordered by position then key — what
+ * dev_scripts/pull-page.mjs writes to household/pages.json.
+ *
+ * @param {object[]} rows  PGC_Page rows, any order
+ */
+export function latestRows(rows) {
   const latest = new Map();
   for (const row of rows) {
     const held = latest.get(row.page_key);
     if (!held || row.version > held.version) latest.set(row.page_key, row);
   }
-  return [...latest.values()]
-    .sort((a, b) => a.position - b.position || a.page_key.localeCompare(b.page_key))
-    .map(r => ({ pageKey: r.page_key, version: r.version, title: resolveLanguageMap(r.title, language), position: r.position, panels: r.panels }));
+  return [...latest.values()].sort((a, b) => a.position - b.position || a.page_key.localeCompare(b.page_key));
+}
+
+// jsonb stores an object's keys in its own order, so a page read back is compared by value, not
+// by the text it serialises to — or every write from a file would make a new, identical version.
+const canonical = v => (Array.isArray(v) ? v.map(canonical)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])]))
+  : v);
+/** Whether two values are the same by value, whatever order their keys are in. */
+export const sameValue = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
+/**
+ * Why a file's pages may not be written over the live ones (§2.3, decision AH): the database is
+ * where pages live and the file their record, so a page that exists must be in the file at the
+ * version it was pulled at — a page edited on the web since is never overwritten from an older
+ * file — and a page the file holds at a version but the database no longer holds was deleted
+ * since, so it is not brought back. A page with no version that the database does not hold is a
+ * new one, and may be created. Pure.
+ *
+ * @param {{ page_key: string, version?: number }[]} filePages
+ * @param {{ page_key: string, version: number }[]} live  The latest version of each page
+ * @returns {string[]}  One per page refused; empty when every page may be written
+ */
+export function staleFilePages(filePages, live) {
+  const byKey = new Map(live.map(r => [r.page_key, r.version]));
+  return filePages.flatMap(page => {
+    const current = byKey.get(page.page_key);
+    if (current === undefined) {
+      return page.version === undefined ? [] : [`${page.page_key}: the file was pulled at v${page.version}, and the page has been deleted since — pull the pages first`];
+    }
+    if (page.version === undefined) return [`${page.page_key}: the file holds no version, live is v${current} — pull the pages first (dev_scripts/pull-page.mjs)`];
+    if (page.version !== current) return [`${page.page_key}: the file was pulled at v${page.version}, live is v${current} — pull the pages first, or the newer version is lost`];
+    return [];
+  });
 }
 
 /**

@@ -11,6 +11,11 @@
 //   node dev_scripts/upsert-page.mjs household/pages.json   the household's own pages
 //   add --check to check the pages against the live registry and write nothing
 //
+// The database is where pages live (§2.3): the household's file is their record, written by
+// dev_scripts/pull-page.mjs with the version each page was pulled at, and a page whose live version
+// is not the file's — edited on the web since — is refused, nothing written, so the web's edits are
+// never overwritten from an older file. Pull first, change the file, then run this.
+//
 // Every page is checked against the live registry first (src/proc/page-config.mjs, the registry read
 // by src/proc/pages.mjs readPageRegistry — the same check as the page editor's save) and nothing is
 // written if any page fails. A household page that differs from its latest version is written as
@@ -22,7 +27,7 @@ import { readFileSync }        from 'fs';
 import { resolve }             from 'path';
 import { getRows, insertRow }  from '../src/shared/serv-client.mjs';
 import { pageProblems }        from '../src/proc/page-config.mjs';
-import { readPageRegistry }    from '../src/proc/pages.mjs';
+import { readPageRegistry, latestRows, staleFilePages, sameValue } from '../src/proc/pages.mjs';
 
 if (!process.env.SERV_API_URL) {
   console.error('ERROR: SERV_API_URL env var not set');
@@ -45,17 +50,27 @@ if (problems.length) {
   process.exit(1);
 }
 
+if (createdBy === 'user') {
+  const live = await getRows('PGC_Page', [], undefined, undefined, undefined, ['page_key', 'version', 'position']);
+  if (live.truncated) {
+    console.error('REFUSED — the PGC_Page read was cut short, so the live versions are not known. Nothing written.');
+    process.exit(1);
+  }
+  const stale = staleFilePages(pages, latestRows(live.rows ?? []));
+  if (stale.length) {
+    console.error(`REFUSED — nothing written. ${stale.length} page(s) changed since the file was pulled:`);
+    for (const m of stale) console.error(`  ${m}`);
+    process.exit(1);
+  }
+}
+
 if (checkOnly) {
-  console.log(`OK — ${pages.length} page(s) pass against the live registry. Nothing written (--check).`);
+  console.log(`OK — ${pages.length} page(s) pass against the live registry${createdBy === 'user' ? ', each at its live version' : ''}. Nothing written (--check).`);
   process.exit(0);
 }
 
-// jsonb stores an object's keys in its own order, so a page read back is compared by value, not
-// by the text it serialises to — or every run would write a new, identical version.
-const canonical = v => Array.isArray(v) ? v.map(canonical)
-  : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])]))
-  : v;
-const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+const same = sameValue;
+let wrote = 0;
 
 for (const page of pages) {
   const latestResp = await getRows('PGC_Page', [{ column: 'page_key', op: 'eq', value: page.page_key }],
@@ -71,4 +86,6 @@ for (const page of pages) {
     page_key: page.page_key, version, title: page.title, position: page.position, panels: page.panels, created_by: createdBy,
   });
   console.log(`${page.page_key}: wrote v${version} (${page.panels.length} panel(s), created_by ${createdBy})`);
+  wrote++;
 }
+if (wrote && createdBy === 'user') console.log('Pull the pages to record the new versions in the file: node dev_scripts/pull-page.mjs');

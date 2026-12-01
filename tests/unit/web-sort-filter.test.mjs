@@ -122,7 +122,7 @@ describe('the rows read it asks', () => {
 
   it('no sort chosen: the panel\'s own order; no viewer: the panel\'s order and filter as before', () => {
     assert.equal(viewerQuery(MONEY, { sort: null, filters: {} }, COLS, ZONE).order_by, 'date DESC');
-    assert.deepEqual(rowsRequest(MONEY, 0, false, COLS).query.filter, '[{"column":"deleted_at","op":"is_null"}]');
+    assert.deepEqual(JSON.parse(rowsRequest(MONEY, 0, false, COLS).query.filter), [{ column: 'deleted_at', op: 'is_null' }]);
     assert.equal(rowsRequest(MONEY, 0, false, COLS).query.order_by, 'date DESC');
   });
 });
