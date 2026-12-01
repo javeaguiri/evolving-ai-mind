@@ -23,14 +23,18 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 |---|---|
 | **AH — where a page lives** (Javear, 2026-12-01) | `PGC_Page` is the source of truth. A new `dev_scripts/pull-page.mjs` writes the live pages back to `household/pages.json` as a committed record, as `pull-prompt.mjs` does for prompts; `upsert-page.mjs` refuses to write over a version newer than the one the file was pulled from |
 | **AI — Novia's `propose_page_change`** (Javear, 2026-12-01) | A later sprint. This sprint builds the person's editor and the page write; her tool will reuse the same write and check |
+| **AJ — how a page is edited** (Javear, 2026-12-01) | Live, in place: *Edit page* turns the page into its own editor — every panel still drawing its data, with ↑ ↓, a width, ✎ settings and ✕ in its header, *+ Add panel* at the end, the title editable, the page moved in the menu. Every change held in the browser until **Save**, one new version; **Discard** drops them. *+ New page* opens an empty page already in edit mode, written only at its first Save |
+| **AK — a records panel's ✎** (Javear, 2026-12-01) | Title, width, the view it opens on, which columns show and in what order (from the source's schema), and *Keep the grid's sort and filter* — the viewer's column-menu choice (Sprint 20 item 10) becomes the panel's own. Labels and formats stay the registry's (`display.json`); a panel's existing column overrides are kept |
+| **AL — deleting a page** (Javear, 2026-12-01) | Every version of the page is removed; no history kept, nothing to restore, no schema change. Home cannot be deleted |
+| **AM — *Copy to a new page*** (Javear, 2026-12-01) | In this sprint: a domain page's panels become an unsaved new page, opened in edit mode, written at Save (`arch-web-app.md` §4.4) |
 
 ## Scope
 
 | # | Item |
 |---|---|
-| **1** | ⬜ **The editor's spec and mock-up**: `arch-web-app.md` §4.2 settled for building — *+ New page*, *Edit page*, *+ Add panel* (what each kind asks, in what order, which choices come from which read), reorder with up and down, width, a panel's title, remove, delete a page, the page's title and menu position; what an editor reads to offer sources, entities, workflows and domains; a mock-up with the review. Approved before code |
+| **1** | 🟡 **The editor's spec and mock-up**: `arch-web-app.md` §4.2 settled for building — *+ New page*, *Edit page*, *+ Add panel* (what each kind asks, in what order, which choices come from which read), reorder with up and down, width, a panel's title, remove, delete a page, the page's title and menu position; what an editor reads to offer sources, entities, workflows and domains; a mock-up with the review. Approved before code |
 | **2** | ⬜ **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
-| **3** | ⬜ **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone |
+| **3** | ⬜ **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone; *Copy to a new page* on a domain page (AM) |
 | **4** | ⬜ **The file follows the database** (AH): `dev_scripts/pull-page.mjs`; `upsert-page.mjs` refuses a page whose live version is newer than the file's; `household/pages.json` pulled once the editor is live |
 | **5** | ⬜ **A turn with one call folds as one with several** (added 2026-12-01, Javear): in Novia's conversation on the web, a turn that called one tool shows its call and detail inline, while a turn of two or more is one collapsed line (*Turn 3 · 2 calls*) opened to list them. Every turn is the collapsed line, one call too (*Turn 3 · 1 call*). Mechanism confirmed: `TurnLine` in `src/ui/web/app/minds-eye/Region.jsx` branches on `calls.length === 1`; the `turnCalls` string already pluralises. Web renderer only — Execution; no `/proc` change |
 
@@ -38,7 +42,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
-| **AC1** | ⬜ | The editor's spec and mock-up approved by Javear before any of it is built | 1 | Javear's approval |
+| **AC1** | 🟡 | The editor's spec and mock-up approved by Javear before any of it is built | 1 | Javear's approval |
 | **AC2** | ⬜ | Javear creates a page on the web, adds a records panel, a workflow panel and a Novia panel, and saves; it appears in the Pages menu and draws its panels | 2, 3 | Shown live; `PGC_Page` read back |
 | **AC3** | ⬜ | Javear edits an existing household page — a panel reordered, resized, retitled and one removed — on desktop and on his iPhone; each save a new version, the earlier kept | 3 | Shown live; versions read back |
 | **AC4** | ⬜ | A page failing its contract is refused whole, every problem named against its panel; a save onto a page that moved is refused; Home cannot be deleted; nothing written in any case | 2 | Each refusal tested through its route |
