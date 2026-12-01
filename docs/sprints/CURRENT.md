@@ -123,3 +123,8 @@ menu from the file, so a page made on the web and pulled moves nothing they expe
 existing household page edited (reordered, resized, retitled, a panel removed) on desktop and iPhone; AC5
 — *Laurie’s* or another page of his deleted; AC9 — a one-call turn folded; then `pull-page.mjs` and commit.
 AC8 at his next receipt; AC7 by review at close.
+
+Then (Javear): an apostrophe in a new page's title is dropped from its key, not made a hyphen —
+*Laurie’s* → `lauries` (`slugOf`, `page-edit.mjs`; panel ids likewise). Web deployed. The existing page
+keeps `laurie-s` — a key is never changed by an edit; moving it is a new page and a delete, his call next
+session (it can double as AC5).

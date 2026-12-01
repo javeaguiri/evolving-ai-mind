@@ -81,6 +81,8 @@ describe('page-edit — a draft of the real Money page', () => {
 describe('page-edit — a new page, its key and its panels', () => {
   it('a key from the first title: never new, never taken, accents dropped', () => {
     assert.equal(slugOf('Gastos del hogar — 2027'), 'gastos-del-hogar-2027');
+    assert.equal(slugOf('Laurie\u2019s'), 'lauries', 'an apostrophe is dropped, not a hyphen (Javear, 2026-12-01)');
+    assert.equal(slugOf("Kids' rooms"), 'kids-rooms');
     assert.equal(newPageKey('Money', PAGES), 'money-2');
     assert.equal(newPageKey('New', PAGES), 'new-2');
     assert.equal(newPageKey('¿?', PAGES), 'page');

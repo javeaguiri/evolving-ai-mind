@@ -26,7 +26,7 @@ const clone = v => JSON.parse(JSON.stringify(v));
 /** Lower case, letters and digits joined by hyphens, accents dropped — `Gastos del hogar` → `gastos-del-hogar`. */
 export function slugOf(text) {
   return String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
+    .replace(/['‘’ʼ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
 }
 
 /** `base`, else `base-2`, `base-3`… — the first not taken. */
