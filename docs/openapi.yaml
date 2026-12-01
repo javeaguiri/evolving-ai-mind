@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.19.0
+  version: 3.19.1
   description: >
     Self-evolving cognitive automation system.
     Slack → Lambda → PostgreSQL → LLM pipeline.
@@ -2114,7 +2114,7 @@ paths:
         - { name: pageKey,     in: path,  required: true, schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]*$' } }
         - { name: baseVersion, in: query, required: true, schema: { type: integer } }
       responses:
-        '204': { description: Deleted. }
+        '200': { description: "{ pageKey, versions } — as DELETE /proc/pages/{pageKey}" }
         '401': { description: The Cognito authorizer refused the token. }
         '502': { $ref: '#/components/responses/WebUpstreamUnavailable' }
         '403': { description: "household_required; not_deletable (Home)", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
@@ -2999,7 +2999,16 @@ paths:
         - { name: pageKey,     in: path,  required: true, schema: { type: string } }
         - { name: baseVersion, in: query, required: true, schema: { type: integer } }
       responses:
-        '204': { description: Deleted. }
+        '200':
+          description: "{ pageKey, versions } — the number of versions removed"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pageKey, versions]
+                properties:
+                  pageKey:  { type: string }
+                  versions: { type: integer }
         '400': { description: "invalid_body — baseVersion missing or not a whole number" }
         '401': { description: principal_required }
         '403': { description: "household_required; not_deletable — Home" }

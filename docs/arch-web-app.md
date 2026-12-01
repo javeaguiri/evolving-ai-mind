@@ -238,7 +238,7 @@ the live registry — the same check `upsert-page.mjs` runs, one registry read i
 | Route | Body / query | Answers | Notes |
 |---|---|---|---|
 | `PUT /pages/{pageKey}` | `{ baseVersion?, title, panels, after? }` | `200 { pageKey, version }` | Without `baseVersion`, creates the page (`409 page_exists` if the key is taken); with it, writes the next version (`409 page_moved` naming the latest when `baseVersion` is not). `422 invalid_page` with `problems: [{ panel?, message }]` — `panel` the `id` of the panel it is on, absent for the page's own title or key — every problem, nothing written. `created_by` `user`. `after`: the `pageKey` the page follows in the *Pages* menu — `home` for first after Home; absent keeps its place, and a new page goes last. Home's place is always `0` and it takes no `after` |
-| `DELETE /pages/{pageKey}` | `?baseVersion=` | `204` | Removes **every version** of the page. `403 not_deletable` for Home; `409 page_moved` when the page moved past `baseVersion`; `404` when there is no such page |
+| `DELETE /pages/{pageKey}` | `?baseVersion=` | `200 { pageKey, versions }` | Removes **every version** of the page. `403 not_deletable` for Home; `409 page_moved` when the page moved past `baseVersion`; `404` when there is no such page |
 
 **A page's place.** `position` is a whole number, Home `0`, every other page spaced from it. PROC
 turns `after` into a position between the page named and the next; when no whole number lies
