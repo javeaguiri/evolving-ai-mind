@@ -21,6 +21,7 @@ import { Link }                from './Link.jsx';
 import { TopBar, PhoneTabs }   from './shell/TopBar.jsx';
 import { MenuList }            from './shell/Menu.jsx';
 import { Drawer }              from './shell/Drawer.jsx';
+import { ErrorBoundary, Failed } from './ErrorBoundary.jsx';
 import { NeedsYou }            from './shell/NeedsYou.jsx';
 import { NewBuild }            from './shell/NewBuild.jsx';
 import { GearIcon, PencilIcon } from './shell/icons.jsx';
@@ -237,6 +238,12 @@ export function Shell({ route, me, pages, domains, problem, api, onSignInRequire
         </aside>
       ))}
       <main className="main">
+        <ErrorBoundary key={page.location} name={`page ${page.location}`}
+          fallback={(message, retry) => (
+            <Failed lead={t('failed.page')} message={message}>
+              <p><button type="button" className="btn sm" onClick={retry}>{t('panel.retry')}</button></p>
+            </Failed>
+          )}>
         {title === null && <p className="muted">{t('shell.loading')}</p>}
         {title !== null && !editing && (
           <div className="pagehead">
@@ -277,6 +284,7 @@ export function Shell({ route, me, pages, domains, problem, api, onSignInRequire
           </div>
         )}
         {page.page === 'notFound' && <p><Link to="/">{t('pages.goHome')}</Link></p>}
+        </ErrorBoundary>
       </main>
       </div>
       <PhoneTabs route={page} pages={pages} domains={domains}>
@@ -298,6 +306,19 @@ export function Shell({ route, me, pages, domains, problem, api, onSignInRequire
           onClose={() => (route.from ? back() : replace('/'))} />
       )}
     </div>
+  );
+}
+
+/** The site itself failed while it drew (§9): its error, and a reload — what is saved is kept. */
+export function AppFailed({ message }) {
+  const { t } = useTranslation();
+  return (
+    <main className="signin">
+      <h1>{t('app.name')}</h1>
+      <Failed lead={t('failed.app')} message={message}>
+        <button type="button" onClick={() => window.location.reload()}>{t('shell.reload')}</button>
+      </Failed>
+    </main>
   );
 }
 

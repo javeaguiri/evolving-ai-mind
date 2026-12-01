@@ -14,6 +14,7 @@ import { useEffect, useState }  from 'react';
 import { useTranslation }       from 'react-i18next';
 import { SignInRequired }       from '../auth/session.mjs';
 import { Drawer }               from '../shell/Drawer.jsx';
+import { ErrorBoundary, Failed } from '../ErrorBoundary.jsx';
 import { setLeaveGuard }        from '../router.mjs';
 import { PageBody }             from '../panels/PageBody.jsx';
 import { NO_CHOICE, choiceKey, readChoice, writeChoice, choiceFor, hasFilters } from '../records/sort-filter.mjs';
@@ -153,16 +154,22 @@ export function PageEditor({ initial, page, pages, context, onSaved, onDiscard, 
       <p className="addpanel">
         <button type="button" className={draft.panels.length ? 'btn' : 'btn primary'} onClick={() => setSheet({ kind: 'add' })}>{t('editor.addPanel')}</button>
       </p>
-      {sheet?.kind === 'add' && (
-        <AddPanel context={context} onClose={() => setSheet(null)}
-          onAdd={choice => { setDraft(d => addPanel(d, panelFrom(choice, d.panels))); setSheet(null); }} />
-      )}
-      {sheet?.kind === 'settings' && (
-        <PanelSettings panel={draft.panels[sheet.index]} pageKey={draft.pageKey} context={context} onClose={() => setSheet(null)}
-          onDone={(panel, keptChoice) => {
-            setDraft(d => ({ ...setPanel(d, sheet.index, panel), keptChoices: keptChoice ? [...new Set([...d.keptChoices, panel.id])] : d.keptChoices }));
-            setSheet(null);
-          }} />
+      {(sheet?.kind === 'add' || sheet?.kind === 'settings') && (
+        // A sheet that fails closes on its error; the draft, held here, is kept.
+        <ErrorBoundary key={`${sheet.kind}\n${sheet.index}`} name={`editor ${sheet.kind} sheet`}
+          fallback={message => <SheetFailed message={message} onClose={() => setSheet(null)} />}>
+          {sheet.kind === 'add' && (
+            <AddPanel context={context} onClose={() => setSheet(null)}
+              onAdd={choice => { setDraft(d => addPanel(d, panelFrom(choice, d.panels))); setSheet(null); }} />
+          )}
+          {sheet.kind === 'settings' && (
+            <PanelSettings panel={draft.panels[sheet.index]} pageKey={draft.pageKey} context={context} onClose={() => setSheet(null)}
+              onDone={(panel, keptChoice) => {
+                setDraft(d => ({ ...setPanel(d, sheet.index, panel), keptChoices: keptChoice ? [...new Set([...d.keptChoices, panel.id])] : d.keptChoices }));
+                setSheet(null);
+              }} />
+          )}
+        </ErrorBoundary>
       )}
       {sheet?.kind === 'delete' && (
         <Drawer centered title={t('editor.deleteTitle', { title: draft.title })} onClose={() => setSheet(null)}>
@@ -174,6 +181,18 @@ export function PageEditor({ initial, page, pages, context, onSaved, onDiscard, 
         </Drawer>
       )}
     </>
+  );
+}
+
+/** An editor's sheet that failed while it drew: its error, and the way back to the page being edited. */
+export function SheetFailed({ message, onClose }) {
+  const { t } = useTranslation();
+  return (
+    <Drawer title={t('failed.title')} onClose={onClose}>
+      <Failed lead={t('failed.sheet')} message={message}>
+        <p className="btnrow end"><button type="button" className="btn" onClick={onClose}>{t('shell.close')}</button></p>
+      </Failed>
+    </Drawer>
   );
 }
 
@@ -207,6 +226,22 @@ function useSources(api, domain, onSignInRequired) {
 }
 
 /**
+ * A records panel's source among its domain's. The draw that follows a domain's choice comes before
+ * its read begins, so `null` — not read yet — is drawn as loading, as the read itself is.
+ *
+ * @param {object} props
+ * @param {null|'loading'|'failed'|object[]} props.sources  useSources's state
+ */
+export function SourceChoices({ sources, which, onPick }) {
+  const { t } = useTranslation();
+  if (sources === null || sources === 'loading') return <p className="muted">{t('shell.loading')}</p>;
+  if (sources === 'failed') return <p className="msg error">{t('editor.sourcesFailed')}</p>;
+  if (sources.length === 0) return <p className="muted">{t('editor.noSources')}</p>;
+  return <Choices label={t('editor.which')} value={which} onPick={onPick}
+    items={sources.map(s => ({ key: s.source, label: s.label, hint: SOURCE_KIND[s.kind]?.(t) }))} />;
+}
+
+/**
  * + Add panel (§4.2.1): what it is about, which domain — or, for Novia, a topic of the person's own —
  * which one, then its title and width. Every choice is offered from the registry's reads.
  */
@@ -235,11 +270,7 @@ function AddPanel({ context, onAdd, onClose }) {
 
   let step3 = null;
   if (kind === 'records' && domain) {
-    step3 = sources === 'loading' ? <p className="muted">{t('shell.loading')}</p>
-      : sources === 'failed' ? <p className="msg error">{t('editor.sourcesFailed')}</p>
-      : sources?.length === 0 ? <p className="muted">{t('editor.noSources')}</p>
-      : <Choices label={t('editor.which')} value={which} onPick={k => { setWhich(k); setTitle(null); }}
-          items={sources.map(s => ({ key: s.source, label: s.label, hint: SOURCE_KIND[s.kind]?.(t) }))} />;
+    step3 = <SourceChoices sources={sources} which={which} onPick={k => { setWhich(k); setTitle(null); }} />;
   } else if ((kind === 'workflow' || kind === 'report') && d) {
     const items = d.workflows.map(w => ({ key: w.name, label: w.label }));
     step3 = <Choices label={t('editor.which')} value={which} onPick={k => { setWhich(k); setTitle(null); }}

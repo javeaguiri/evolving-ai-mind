@@ -111,6 +111,12 @@
     "failed": "This panel ran into a problem:",
     "retry": "Try again"
   },
+  "failed": {
+    "title": "Something went wrong",
+    "sheet": "This ran into a problem — your page's changes are kept:",
+    "page": "This page ran into a problem:",
+    "app": "The site ran into a problem:"
+  },
   "editor": {
     "editPage": "Edit page",
     "newPage": "New page",

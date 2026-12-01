@@ -1103,6 +1103,7 @@ for every message, Slack's included; that is how a Slack-started run also appear
 | **Invalid fields (`422`)** | The offending cells outlined, each with its message; nothing is sent to the run |
 | **Workflow error** | The summarised error in the run, with *Ask Novia about this* carrying the run id |
 | **Source missing** | A panel whose `source` is gone draws a frame naming it and offers *Ask Novia about this*; the rest of the page draws normally |
+| **Failed while drawing** | Caught where it happened, never a blank screen: a panel in its frame with *Try again*; an editor's sheet in a drawer that closes it, the page's changes kept; a page's body under the top bar with *Try again*; the site itself with *Reload*. Each shows the error's message |
 | **Offline / API failure** | A banner, *Can't reach the home brain — retrying*; polling backs off; typed values are kept |
 | **Signed out** | The token is refreshed silently; when that fails, the user returns to sign-in and then to the same page |
 

@@ -170,8 +170,9 @@ describe('the editor drawn', () => {
     const out = await esbuild.build({
       stdin: {
         contents: `export { renderToString } from 'react-dom/server';
-                   export { PageEditor } from './pages/PageEditor.jsx';
-                   export { Shell } from './App.jsx';
+                   export { PageEditor, SourceChoices, SheetFailed } from './pages/PageEditor.jsx';
+                   export { Shell, AppFailed } from './App.jsx';
+                   export { ErrorBoundary } from './ErrorBoundary.jsx';
                    export { initI18n } from './i18n.mjs';
                    export { createElement } from 'react';
                    export { matchLocation } from './router.mjs';`,
@@ -217,6 +218,37 @@ describe('the editor drawn', () => {
     assert.doesNotMatch(fresh, />Delete</);
     assert.match(fresh, /This page has no panels yet\./);
     assert.match(fresh, /class="btn sm primary" disabled="">Save/, 'no title, no Save');
+  });
+
+  // + Add panel → A domain's records → Inventory (Javear's iPhone, 2026-12-01): the draw after the
+  // domain's choice comes before its read begins, and drew `null.map` — a black screen.
+  it('a records panel\'s domain chosen: loading before its read begins, then its sources', () => {
+    const step = sources => html(ui.createElement(ui.SourceChoices, { sources, which: null, onPick() {} }));
+    assert.match(step(null), /<p class="muted">Loading…<\/p>/);
+    assert.match(step('loading'), /<p class="muted">Loading…<\/p>/);
+    const read = step(INVENTORY.sources);
+    assert.match(read, /<div class="choices" role="group" aria-label="Which one">/);
+    assert.match(read, />Inventory<small>Records with their details<\/small><\/button>/);
+    assert.match(read, />Inventory category<small>Table<\/small><\/button>/);
+  });
+
+  // The same draw failing anywhere it is not a panel: a message and a way on, never a black screen.
+  const failedWith = (element, error) => {
+    const boundary = new ui.ErrorBoundary(element.props);
+    boundary.state = ui.ErrorBoundary.getDerivedStateFromError(error);
+    return html(boundary.render());
+  };
+  const error = new TypeError("Cannot read properties of null (reading 'map')");
+
+  it('an editor sheet that fails says so in a drawer that closes it; a site that fails, with Reload', () => {
+    const sheet = failedWith(ui.createElement(ui.ErrorBoundary, { name: 'editor add sheet',
+      fallback: message => ui.createElement(ui.SheetFailed, { message, onClose() {} }) }), error);
+    assert.match(sheet, /role="dialog" aria-modal="true" aria-label="Something went wrong"/);
+    assert.match(sheet, /<div class="failed" role="alert"><p class="msg error">This ran into a problem — your page(&#x27;|')s changes are kept: <code>Cannot read properties of null \(reading (&#x27;|')map(&#x27;|')\)<\/code><\/p>/);
+    assert.match(sheet, />Close<\/button>/);
+    const app = failedWith(ui.createElement(ui.ErrorBoundary, { name: 'app', fallback: message => ui.createElement(ui.AppFailed, { message }) }), error);
+    assert.match(app, /<h1>Home Brain<\/h1><div class="failed" role="alert"><p class="msg error">The site ran into a problem: <code>/);
+    assert.match(app, /<button type="button">Reload<\/button>/);
   });
 
   it('a household page has the pencil beside its title; a domain page offers its copy, no pencil', () => {

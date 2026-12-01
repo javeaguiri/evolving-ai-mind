@@ -34,7 +34,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 |---|---|
 | **1** | ✅ DONE **The editor's spec and mock-up**: `arch-web-app.md` §4.2 settled for building — *+ New page*, *Edit page*, *+ Add panel* (what each kind asks, in what order, which choices come from which read), reorder with up and down, width, a panel's title, remove, delete a page, the page's title and menu position; what an editor reads to offer sources, entities, workflows and domains; a mock-up with the review. Approved before code |
 | **2** | ✅ DONE **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
-| **3** | 🟡 deployed, live checks pending — **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone; *Copy to a new page* on a domain page (AM) |
+| **3** | 🟡 deployed, live checks pending — **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone; *Copy to a new page* on a domain page (AM). **Fixed 2026-12-01 (session 2):** *+ Add panel* → *A domain's records* → a domain went to a black screen (Javear's iPhone; every device) — the draw after the choice comes before the read begins and drew `null.map`; error boundaries added for the editor's sheets, the page body and the site |
 | **4** | ✅ DONE **The file follows the database** (AH): `dev_scripts/pull-page.mjs`; `upsert-page.mjs` refuses a page whose live version is newer than the file's; `household/pages.json` pulled once the editor is live |
 | **5** | 🟡 deployed, live check pending — **A turn with one call folds as one with several** (added 2026-12-01, Javear): in Novia's conversation on the web, a turn that called one tool shows its call and detail inline, while a turn of two or more is one collapsed line (*Turn 3 · 2 calls*) opened to list them. Every turn is the collapsed line, one call too (*Turn 3 · 1 call*). Mechanism confirmed: `TurnLine` in `src/ui/web/app/minds-eye/Region.jsx` branches on `calls.length === 1`; the `turnCalls` string already pluralises. Web renderer only — Execution; no `/proc` change |
 
@@ -101,3 +101,13 @@ records, workflow and Novia panels), AC3 (an existing page edited on desktop and
 he made deleted) — and AC9 (a one-call turn folded in her region, at his next web session with her);
 after any web edit, `node dev_scripts/pull-page.mjs` and commit `household/pages.json`. AC8 (alias tick
 boxes) at his next receipt. AC7 by review at close. Then sprint close.
+
+**2026-12-01 (session 2).** Javear's first live check (AC2) hit a black screen on his iPhone: *+ New page*, a
+title, *+ Add panel* → *A domain's records* → Inventory. Cause (Execution, web renderer only, nothing
+written): `AddPanel`'s step 3 is drawn once after the domain is chosen and before `useSources`'s effect
+starts the read — `sources` still `null`, which fell through to `sources.map`; with no boundary above the
+editor React unmounted the site. Every device, not the phone's. Fixed: `SourceChoices` draws `null` as
+loading, tested on that draw and on the real Inventory read (the test fails on the old code with the same
+error). And `ErrorBoundary.jsx`, shared with `PanelBoundary`: an editor sheet that fails closes in a drawer
+with its error, the draft kept; a page body that fails keeps the top bar with *Try again*; the site with
+*Reload* (`arch-web-app.md` §9 *Failed while drawing*). 2389 → 2392 tests.

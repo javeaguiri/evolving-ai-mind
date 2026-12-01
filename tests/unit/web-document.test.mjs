@@ -145,6 +145,7 @@ describe('drawn', () => {
         contents: `export { renderToString } from 'react-dom/server';
                    export { RootForm, DocumentView } from './records/DocumentView.jsx';
                    export { PanelBoundary } from './panels/PanelBoundary.jsx';
+                   export { ErrorBoundary } from './ErrorBoundary.jsx';
                    export { initI18n } from './i18n.mjs';
                    export { createElement } from 'react';`,
         resolveDir: APP_DIR, loader: 'jsx',
@@ -188,8 +189,8 @@ describe('drawn', () => {
   });
 
   it('a panel that fails keeps its error in its frame', () => {
-    const boundary = new ui.PanelBoundary({ title: 'Stock', width: '1/2' });
-    boundary.state = ui.PanelBoundary.getDerivedStateFromError(new TypeError('x.map is not a function'));
+    const boundary = new ui.ErrorBoundary(ui.PanelBoundary({ title: 'Stock', width: '1/2', children: null }).props);
+    boundary.state = ui.ErrorBoundary.getDerivedStateFromError(new TypeError('x.map is not a function'));
     const html = ui.renderToString(boundary.render());
     assert.match(html, /<section class="panel w-half" aria-label="Stock">/);
     assert.match(html, /This panel ran into a problem:(<!-- -->)? <code>x\.map is not a function<\/code>/);
