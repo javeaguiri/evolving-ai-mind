@@ -1,0 +1,73 @@
+# Sprint 21 — The page editor
+
+**Status: ACTIVE — opened 2026-12-01.** Goal chosen by Javear at "start sprint" from the Sprint 20
+candidates. The prior sprint's retro is `docs/sprints/sprint-20.md`.
+
+**Branch:** `sprint/21-page-editor`
+
+---
+
+## Sprint Goal
+
+**The household builds its own pages on the web.** Javear makes a new page, adds panels to it — a
+domain's records, its workflows, a Novia topic, a workflow's report — and changes the pages he has:
+retitled, reordered, resized, a panel removed, a page deleted. Each save is a new version, checked
+by the same contract `upsert-page.mjs` applies, and nothing is written from a page that fails it.
+`household/pages.json` is no longer where pages are made.
+
+---
+
+## Decided at scoping
+
+| Question | Decision |
+|---|---|
+| **AH — where a page lives** (Javear, 2026-12-01) | `PGC_Page` is the source of truth. A new `dev_scripts/pull-page.mjs` writes the live pages back to `household/pages.json` as a committed record, as `pull-prompt.mjs` does for prompts; `upsert-page.mjs` refuses to write over a version newer than the one the file was pulled from |
+| **AI — Novia's `propose_page_change`** (Javear, 2026-12-01) | A later sprint. This sprint builds the person's editor and the page write; her tool will reuse the same write and check |
+
+## Scope
+
+| # | Item |
+|---|---|
+| **1** | ⬜ **The editor's spec and mock-up**: `arch-web-app.md` §4.2 settled for building — *+ New page*, *Edit page*, *+ Add panel* (what each kind asks, in what order, which choices come from which read), reorder with up and down, width, a panel's title, remove, delete a page, the page's title and menu position; what an editor reads to offer sources, entities, workflows and domains; a mock-up with the review. Approved before code |
+| **2** | ⬜ **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
+| **3** | ⬜ **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone |
+| **4** | ⬜ **The file follows the database** (AH): `dev_scripts/pull-page.mjs`; `upsert-page.mjs` refuses a page whose live version is newer than the file's; `household/pages.json` pulled once the editor is live |
+
+## Acceptance Criteria
+
+| # | Status | Criterion | Scope | Threshold |
+|---|---|---|---|---|
+| **AC1** | ⬜ | The editor's spec and mock-up approved by Javear before any of it is built | 1 | Javear's approval |
+| **AC2** | ⬜ | Javear creates a page on the web, adds a records panel, a workflow panel and a Novia panel, and saves; it appears in the Pages menu and draws its panels | 2, 3 | Shown live; `PGC_Page` read back |
+| **AC3** | ⬜ | Javear edits an existing household page — a panel reordered, resized, retitled and one removed — on desktop and on his iPhone; each save a new version, the earlier kept | 3 | Shown live; versions read back |
+| **AC4** | ⬜ | A page failing its contract is refused whole, every problem named against its panel; a save onto a page that moved is refused; Home cannot be deleted; nothing written in any case | 2 | Each refusal tested through its route |
+| **AC5** | ⬜ | Javear deletes a page he made; it leaves the Pages menu | 2, 3 | Shown live |
+| **AC6** | ⬜ | `pull-page.mjs` writes the live pages to `household/pages.json`; `upsert-page.mjs` then prints "no changes"; run from a file older than the live page, it refuses and writes nothing | 4 | Shown, and tests |
+| **AC7** | ⬜ | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every view test is fed a read shaped by a real page and the live registry, captured after the state it shows exists | all | Review as each lands, and tests |
+| **AC8** | 🟡 carried from Sprint 20 AC9 | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | Sprint 20 item 8 | Shown live at his next receipt (after his changes in Novia session 1426) |
+
+## Retro lessons to apply (sprint-20)
+
+- **When a decision promises an effect in another panel, the test is the sequence across both** — a
+  panel added here, then drawn there; a page saved, then in the Pages menu.
+- **Before recommending a change to a registry row, list everything that reads it**, in code and in
+  live data — `PGC_Page` is read by `pages.mjs`, the web's shell and menus, and `upsert-page.mjs`.
+- **A scope item records what the person saw; the mechanism is confirmed in the code first.**
+- **Capture a live read for a test after the state it is meant to show exists.**
+
+## Out of scope
+
+| Item | Why |
+|---|---|
+| Novia's `propose_page_change` | Decided (AI) |
+| `chart` and `metric` widgets | Not built; the editor offers only widgets that exist (`report`) |
+| Drag-and-drop layout | `arch-web-app.md` §4.2: up and down first |
+| A person's view presets; `GET /domains` (Phase 1 navigation read) | Not needed by the editor unless item 1 finds otherwise |
+
+## Session notes
+
+**2026-12-01 (session 1).** Sprint scoped with Javear: goal the page editor; decisions AH (the
+database is the source of truth, the file pulled) and AI (Novia's tool later). Branch created.
+Existing: `PGC_Page` versioned by `page_key`, `pageProblems` (`src/proc/page-config.mjs`) the page
+contract, `GET /proc/pages`, `upsert-page.mjs` (its own registry read, a new version whenever the file
+differs). **Next:** item 1 — the editor's spec and mock-up.
