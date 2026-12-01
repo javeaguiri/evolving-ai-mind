@@ -32,6 +32,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | **2** | ⬜ **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
 | **3** | ⬜ **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone |
 | **4** | ⬜ **The file follows the database** (AH): `dev_scripts/pull-page.mjs`; `upsert-page.mjs` refuses a page whose live version is newer than the file's; `household/pages.json` pulled once the editor is live |
+| **5** | ⬜ **A turn with one call folds as one with several** (added 2026-12-01, Javear): in Novia's conversation on the web, a turn that called one tool shows its call and detail inline, while a turn of two or more is one collapsed line (*Turn 3 · 2 calls*) opened to list them. Every turn is the collapsed line, one call too (*Turn 3 · 1 call*). Mechanism confirmed: `TurnLine` in `src/ui/web/app/minds-eye/Region.jsx` branches on `calls.length === 1`; the `turnCalls` string already pluralises. Web renderer only — Execution; no `/proc` change |
 
 ## Acceptance Criteria
 
@@ -45,6 +46,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | **AC6** | ⬜ | `pull-page.mjs` writes the live pages to `household/pages.json`; `upsert-page.mjs` then prints "no changes"; run from a file older than the live page, it refuses and writes nothing | 4 | Shown, and tests |
 | **AC7** | ⬜ | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every view test is fed a read shaped by a real page and the live registry, captured after the state it shows exists | all | Review as each lands, and tests |
 | **AC8** | 🟡 carried from Sprint 20 AC9 | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | Sprint 20 item 8 | Shown live at his next receipt (after his changes in Novia session 1426) |
+| **AC9** | ⬜ | In Novia's conversation on the web, a turn with one tool call shows as a collapsed line like a turn with several, opened to show the call | 5 | Shown live, and a test drawing a real one-call turn |
 
 ## Retro lessons to apply (sprint-20)
 
