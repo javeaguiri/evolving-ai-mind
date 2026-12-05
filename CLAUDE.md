@@ -251,7 +251,9 @@ Full data/SERV API + curl cookbook: `docs/arch-data.md` — PGC schema, SERV end
 
 ## Current State
 
-Sprints 7–20: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-20.md` (outcome, validation, retro).
+Sprints 7–21: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-21.md` (outcome, validation, retro).
+
+**Sprint 21 closed 2026-12-05 → 5 days, branch `sprint/21-page-editor`. 2350 → 2398 unit tests. All 13 ACs met, eleven live, AC4/AC6 also by tests, AC7 by review.** **The household builds its own pages on the web.** The page editor: a page edited where it is drawn — the pencil beside a household page's title, *+ New page*, *+ Add panel* (records, workflows, a report, Novia), each panel's ✎, *Copy to a new page* a copy icon on a domain page — saved as one new version by `PUT /proc/pages/{pageKey}` (`baseVersion` → `409`, every problem placed on its panel → `422`), deleted by `DELETE` (every version, never Home). `PGC_Page` the source of truth: `pull-page.mjs` writes `household/pages.json`, `upsert-page.mjs` refuses a stale file; the registry read shared (`readPageRegistry`). `ErrorBoundary.jsx` for an editor's sheet, a page body and the site. A Novia turn always one folded line. A workflow panel's runs read on as scrolled (`MoreRows.jsx`); `GET /runs` lists `limit` runs the principal may see, reading on past Novia's test runs. A long text by its length, not its type. Spec 3.19.2; `arch-web-app.md` v0.14.
 
 **Sprint 20 closed 2026-11-30 → 8 days, branch `sprint/20-web-usability`. 2178 → 2350 unit tests. AC1–AC6, AC8, AC11 met; AC9 built, its live check at the next receipt; AC7, AC10 withdrawn (no defect).** **The web is comfortable for everyday editing.** A column's display in the registry — `PGC_Schema.display` (label, `hidden`, format) from `household/display.json`, read by every view; currency in its row's currency, percent, number, date. A grid sorted and filtered on the server from its column menus. An entity's grid edits its root table. A row never its own ancestor in a self-referencing table (SERV `422 ancestor_cycle`). The edit policy's `defaults` and a column's **stamp** — `{ "stamp": "<timestamptz column>" }`, set by PROC to the save's time on every direct save that sets the column (an inventory quantity keeps `quantity_as_of`, the decay's anchor). A foreign key's choices read again at each Edit. A pick-several field as tick boxes; a long text opening over its cell. The household's policy opens flashcards, spending categories, budgets (no adds), recurring expenses, inventory with aliases and categories, ingredients; Flashcards page, Money v9, Inventory v4. Spec 3.18.0.
 
@@ -261,11 +263,11 @@ Sprints 7–20: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-20.
 
 **Sprint 17 closed 2026-11-17 → 3 days, branch `sprint/17-web-front`. 1571 → 1774 unit tests.** The household uses the brain from a web page — Phase 0's front end: the SPA on S3 + CloudFront (`dxghnv4qmxz62.cloudfront.net`), Cognito sign-in with TOTP, `WebApiFunction` an allow-list calling PROC as the token's `sub`; shipped by `dev_scripts/deploy-web.mjs`, not `sam deploy`. Pages of panels from `PGC_Page`; every gate type answered in the browser.
 
-Read `docs/sprints/sprint-20.md` (outcome, retro) before scoping Sprint 21.
+Read `docs/sprints/sprint-21.md` (outcome, retro) before scoping Sprint 22.
 
 ### Open Work
 
-None — Sprint 21 not yet scoped. Carried: AC9's live check (the alias picker as tick boxes) at the next receipt. Candidates: the page editor (its prerequisite, the registry's `display`, is built); *Ask Novia about this*; `chart`/`metric` panels; Novia's domain procedure setting the edit policy, display and stamps (backlog); a person's view presets (backlog); the registry's `Spendingcategorie` entity, deliberately (Slack's generic CRUD reads a domain's first entity row); the backlog's web items (custom domain, managing a session's topic).
+None — Sprint 22 not yet scoped. Candidates: Novia's `propose_page_change` (reusing the page write and check); widening a grid's column on desktop; *Ask Novia about this*; `chart`/`metric` panels; Novia's domain procedure setting the edit policy, display and stamps (backlog); a person's view presets (backlog); the registry's `Spendingcategorie` entity, deliberately (Slack's generic CRUD reads a domain's first entity row); the backlog's web items (custom domain, managing a session's topic).
 
 ### Deferred
 

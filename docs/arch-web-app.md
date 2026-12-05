@@ -3,11 +3,12 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 0.13
+Version: 0.14
 Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.13 the page editor (Javear, 2026-12-01); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
-Last updated: 2026-12-01 (v0.13, proposed for Sprint 21 — the page editor: a page edited live where it is drawn, saved as one version (§4.2.1); `PUT`/`DELETE /pages/{pageKey}` and a page's place in the menu (§3.2); the database where pages live, `household/pages.json` pulled from it (§2.3); *Copy to a new page* (§4.4))
+Last updated: 2026-12-05 (v0.14, Sprint 21 close — a workflow panel's runs read on as scrolled (§4.3); *Copy to a new page* a copy icon beside a domain page's title (§4.4); a long text opened by its length, not its type (§6.1))
+Previously: 2026-12-01 (v0.13, proposed for Sprint 21 — the page editor: a page edited live where it is drawn, saved as one version (§4.2.1); `PUT`/`DELETE /pages/{pageKey}` and a page's place in the menu (§3.2); the database where pages live, `household/pages.json` pulled from it (§2.3); *Copy to a new page* (§4.4))
 Previously: 2026-11-29 (v0.12, Sprint 20 — a grid sorted and filtered by the viewer, on the server (§6.2.1))
 Previously: 2026-11-28 (v0.11, Sprint 20 — a column's display in the registry: `label`, `hidden` and the formats, from `household/display.json` (§6.3.1–§6.3.3); a new row's values from the edit policy's `defaults` (§6.4.1))
 Previously: 2026-11-17 (v0.10 — Phase 0 built, Sprint 17: a grid split at each `group`, a subheading over its own table (§5.2, decision K); `followup_prompt` drawn as Slack draws it (§5.2); a records column's `label` and `format` (§4.2); menus from data (§13); §7.2's code layout as built)
@@ -518,7 +519,7 @@ the latest version in edit mode.
 |---|---|
 | **The run** | What Slack shows as a thread: the run's messages and questions in order, each question answered in place, the next step's output appearing below it. The backend sends what it sends Slack (§5); only the rendering differs, without Slack's limits (§5.4) |
 | **Where a run is shown** | In the workflow panel that started it, which widens to `full` while the run is active; **⤢** opens it as the run page, `/runs/{runId}`. A run started anywhere else — from Slack, the command bar, Novia, a schedule, a report's Refresh — opens in the **run drawer** over the page, from 🔔 or from its label in a list |
-| **History** | A workflow panel lists its runs by label (§2.4); opening a finished run shows its thread, read-only. *Ask Novia about this* carries the run id |
+| **History** | A workflow panel lists its runs by label (§2.4), newest first, `limit` at a time (5 unless the panel says), in its own scrolling body that reads on as its end comes into view, as a records panel does — `GET /runs` lists `limit` runs the person may see while that many exist, Novia's test runs never among them; opening a finished run shows its thread, read-only. *Ask Novia about this* carries the run id |
 | **Empty** | *"You don't have any {workflow} runs yet — they will be shown here."* with *Start* |
 | **Refreshing a report** | ↻ starts the report's workflow (`POST /runs`). A run that stops at a question opens in the run drawer; when it completes, the report redraws from the new output, under *Updated {date}, from {run label}* |
 
@@ -534,7 +535,7 @@ in place of its root table, and its rows open as documents; its child tables are
 documents, not as panels of their own, unless a child table is itself an entity's root — an
 expense is a spending category's child and an entity of its own (`GET /domains/{domain}`). This is where anything not yet on a household page is
 found. **Phase 0 draws the workflow panel only**; Phase 1 adds the records panels and *Copy to a new
-page*, which turns the domain page into a household page the user can rearrange: its panels — the
+page* — a copy icon beside the domain page's title, as ✎ is beside a household page's, its words its name on hover and to a screen reader — which turns the domain page into a household page the user can rearrange: its panels — the
 workflow panel and each records panel, titled and sized as drawn — become a new page titled by the
 domain's label, opened in edit mode (§4.2.1) and written at its first Save.
 

@@ -1,6 +1,6 @@
 # Sprint 21 — The page editor
 
-**Status: ACTIVE — opened 2026-12-01.** Goal chosen by Javear at "start sprint" from the Sprint 20
+**Status: CLOSED — 2026-12-01 to 2026-12-05, three sessions.** Goal chosen by Javear at "start sprint" from the Sprint 20
 candidates. The prior sprint's retro is `docs/sprints/sprint-20.md`.
 
 **Branch:** `sprint/21-page-editor`
@@ -34,13 +34,13 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 |---|---|
 | **1** | ✅ DONE **The editor's spec and mock-up**: `arch-web-app.md` §4.2 settled for building — *+ New page*, *Edit page*, *+ Add panel* (what each kind asks, in what order, which choices come from which read), reorder with up and down, width, a panel's title, remove, delete a page, the page's title and menu position; what an editor reads to offer sources, entities, workflows and domains; a mock-up with the review. Approved before code |
 | **2** | ✅ DONE **The page write, spec first** (`openapi.yaml`, own commit): `PUT /pages/{pageKey}` (create or new version, `baseVersion` → `409` when the page moved, `422` naming every problem from `pageProblems`, `created_by 'user'`), `DELETE /pages/{pageKey}` (never Home; what a delete leaves in a versioned table settled at the spec). PROC checks against the live registry — the registry read moved out of `upsert-page.mjs` into PROC so script and route share it; `WEB_ROUTES` gains both |
-| **3** | 🟡 deployed, live checks pending — **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone; *Copy to a new page* on a domain page (AM). **Fixed 2026-12-01 (session 2):** *+ Add panel* → *A domain's records* → a domain went to a black screen (Javear's iPhone; every device) — the draw after the choice comes before the read begins and drew `null.map`; error boundaries added for the editor's sheets, the page body and the site |
+| **3** | ✅ DONE — **The editor on the web**: *Edit page* on every page and *+ New page* in the Pages menu, per item 1; a refusal shown against the panel it names, a conflict offering the page read again; desktop and phone; *Copy to a new page* on a domain page (AM). **Fixed 2026-12-01 (session 2):** *+ Add panel* → *A domain's records* → a domain went to a black screen (Javear's iPhone; every device) — the draw after the choice comes before the read begins and drew `null.map`; error boundaries added for the editor's sheets, the page body and the site |
 | **4** | ✅ DONE **The file follows the database** (AH): `dev_scripts/pull-page.mjs`; `upsert-page.mjs` refuses a page whose live version is newer than the file's; `household/pages.json` pulled once the editor is live |
 | **5** | ✅ DONE — **A turn with one call folds as one with several** (added 2026-12-01, Javear): in Novia's conversation on the web, a turn that called one tool shows its call and detail inline, while a turn of two or more is one collapsed line (*Turn 3 · 2 calls*) opened to list them. Every turn is the collapsed line, one call too (*Turn 3 · 1 call*). Mechanism confirmed: `TurnLine` in `src/ui/web/app/minds-eye/Region.jsx` branches on `calls.length === 1`; the `turnCalls` string already pluralises. Web renderer only — Execution; no `/proc` change |
-| **6** | 🟡 deployed 2026-12-05, live check pending — ***Copy to a new page* as a copy icon** (added 2026-12-05, Javear): the domain page's text button becomes an icon button beside the title, as ✎ is — two superimposed pages, an inline SVG; its words kept as its label and tooltip. Web renderer only |
-| **7** | 🟡 deployed 2026-12-05, live check pending — **A workflow panel's runs read on as scrolled** (added 2026-12-05, Javear): today a workflow panel lists its newest `limit` runs (5 unless set) and stops — on Home's *Budget* and a domain page's *Workflows* alike. Its list reads on as its end comes into view, a page of `limit` at a time, from `GET /runs`'s `cursor` and `more`, as a records panel does (*Show more* too). Web renderer only |
-| **8** | 🟡 deployed 2026-12-05, live check pending — **A runs page lists `limit` runs the principal may see** (added 2026-12-05, Javear: *runs listed* seemed to do nothing on Home's *Inventory Workflows*). Cause (Execution, `/proc`): `toRunsPage` drops Novia's test runs after the bound — Inventory's newest 10 runs hold five of hers (1111–1115, 2026-12-01), so 10 showed five and 5 showed four. `GET /runs` reads on past runs it may not list until `limit` are found or none remain; `more` true only when another listed run remains. Spec first (`openapi.yaml`, own commit) |
-| **9** | 🟡 deployed 2026-12-05, live check pending — **A long text by its length, not its type** (added 2026-12-05, Javear): decision AF gave the opening box to `text` columns only — but a `varchar` with no length is the same type to Postgres, and which a column got was the table's designer's choice: `PGD_RecipeIngredients.preparation_note` (`varchar`) is one line, while `item_type`, `unit_size`, `tags` (`text`) open a box. Every free-text column — `text` or `varchar`, not a key, not a fixed set of values — is a long text, and it opens larger only when its text does not fit its cell or holds a line break, typing past the edge included (option 1). Web renderer only |
+| **6** | ✅ DONE — ***Copy to a new page* as a copy icon** (added 2026-12-05, Javear): the domain page's text button becomes an icon button beside the title, as ✎ is — two superimposed pages, an inline SVG; its words kept as its label and tooltip. Web renderer only |
+| **7** | ✅ DONE — **A workflow panel's runs read on as scrolled** (added 2026-12-05, Javear): today a workflow panel lists its newest `limit` runs (5 unless set) and stops — on Home's *Budget* and a domain page's *Workflows* alike. Its list reads on as its end comes into view, a page of `limit` at a time, from `GET /runs`'s `cursor` and `more`, as a records panel does (*Show more* too). Web renderer only |
+| **8** | ✅ DONE — **A runs page lists `limit` runs the principal may see** (added 2026-12-05, Javear: *runs listed* seemed to do nothing on Home's *Inventory Workflows*). Cause (Execution, `/proc`): `toRunsPage` drops Novia's test runs after the bound — Inventory's newest 10 runs hold five of hers (1111–1115, 2026-12-01), so 10 showed five and 5 showed four. `GET /runs` reads on past runs it may not list until `limit` are found or none remain; `more` true only when another listed run remains. Spec first (`openapi.yaml`, own commit) |
+| **9** | ✅ DONE — **A long text by its length, not its type** (added 2026-12-05, Javear): decision AF gave the opening box to `text` columns only — but a `varchar` with no length is the same type to Postgres, and which a column got was the table's designer's choice: `PGD_RecipeIngredients.preparation_note` (`varchar`) is one line, while `item_type`, `unit_size`, `tags` (`text`) open a box. Every free-text column — `text` or `varchar`, not a key, not a fixed set of values — is a long text, and it opens larger only when its text does not fit its cell or holds a line break, typing past the edge included (option 1). Web renderer only |
 
 ## Acceptance Criteria
 
@@ -52,13 +52,13 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | **AC4** | ✅ | A page failing its contract is refused whole, every problem named against its panel; a save onto a page that moved is refused; Home cannot be deleted; nothing written in any case | 2 | Each refusal tested through its route |
 | **AC5** | ✅ confirmed live by Javear 2026-12-05 | Javear deletes a page he made; it leaves the Pages menu | 2, 3 | Shown live |
 | **AC6** | ✅ | `pull-page.mjs` writes the live pages to `household/pages.json`; `upsert-page.mjs` then prints "no changes"; run from a file older than the live page, it refuses and writes nothing | 4 | Shown, and tests |
-| **AC7** | 🟡 held so far, review at close | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every view test is fed a read shaped by a real page and the live registry, captured after the state it shows exists | all | Review as each lands, and tests |
+| **AC7** | ✅ reviewed at close — the three spec commits (3.19.0, 3.19.1, 3.19.2) touch only `openapi.yaml` and the design doc, each before its code; every view test fed a live capture | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every view test is fed a read shaped by a real page and the live registry, captured after the state it shows exists | all | Review as each lands, and tests |
 | **AC8** | ✅ confirmed live by Javear 2026-12-05 — the alias choices read whole as tick boxes | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | Sprint 20 item 8 | Shown live at his next receipt (after his changes in Novia session 1426) |
 | **AC9** | ✅ confirmed live by Javear 2026-12-05 | In Novia's conversation on the web, a turn with one tool call shows as a collapsed line like a turn with several, opened to show the call | 5 | Shown live, and a test drawing a real one-call turn |
-| **AC10** | 🟡 deployed, live check pending | A domain page offers *Copy to a new page* as a copy icon beside its title, named on hover and to a screen reader | 6 | Shown live |
-| **AC11** | 🟡 deployed, live check pending | A workflow panel with more runs than its `limit` reads the rest as Javear scrolls, on Home's *Budget* and a domain page's *Workflows* | 7 | Shown live, and a test drawing a real runs read with `more` |
-| **AC12** | 🟡 deployed; live `GET /proc/runs?domain=inventory` lists 5 at `limit` 5 and 10 at 10, Novia's 1111–1115 skipped — Javear's look at the panel pending | Home's *Inventory Workflows* lists as many runs as *runs listed* says while that many exist, Novia's test runs never among them or counted | 8 | Shown live; tested on Inventory's real run sequence |
-| **AC13** | 🟡 deployed, live check pending | In an edit grid a long `varchar` (*Preparation note*) opens larger when its text does not fit, and a short `text` (*Unit size*) stays one line when it does | 9 | Shown live, and a test on a live schema read |
+| **AC10** | ✅ confirmed live by Javear 2026-12-05 | A domain page offers *Copy to a new page* as a copy icon beside its title, named on hover and to a screen reader | 6 | Shown live |
+| **AC11** | ✅ confirmed live by Javear 2026-12-05 | A workflow panel with more runs than its `limit` reads the rest as Javear scrolls, on Home's *Budget* and a domain page's *Workflows* | 7 | Shown live, and a test drawing a real runs read with `more` |
+| **AC12** | ✅ confirmed live by Javear 2026-12-05; live `GET /proc/runs?domain=inventory` lists 5 at `limit` 5 and 10 at 10, Novia's 1111–1115 skipped | Home's *Inventory Workflows* lists as many runs as *runs listed* says while that many exist, Novia's test runs never among them or counted | 8 | Shown live; tested on Inventory's real run sequence |
+| **AC13** | ✅ confirmed live by Javear 2026-12-05 | In an edit grid a long `varchar` (*Preparation note*) opens larger when its text does not fit, and a short `text` (*Unit size*) stays one line when it does | 9 | Shown live, and a test on a live schema read |
 
 ## Retro lessons to apply (sprint-20)
 
@@ -136,3 +136,79 @@ Then (Javear): an apostrophe in a new page's title is dropped from its key, not 
 *Laurie’s* → `lauries` (`slugOf`, `page-edit.mjs`; panel ids likewise). Web deployed. The existing page
 keeps `laurie-s` — a key is never changed by an edit; moving it is a new page and a delete, his call next
 session (it can double as AC5).
+
+**2026-12-05 (session 3).** Live checks read back from `PGC_Page`: AC5 and AC9 confirmed (Javear); AC2
+— *Laurie’s* gained *Add Recipe*, a Workflows panel (v7), and Home v7 one over all of Inventory's
+workflows; AC3 — Home v6–v10 on desktop (resized, reordered, panels added, `budget` removed), *Laurie’s*
+v9 on iPhone (a panel retitled); every version kept; pulled each time. AC8 confirmed at his receipt
+(Javear). Javear's website notes became items 6–9: the copy icon; a workflow panel's runs read on as
+scrolled (`MoreRows.jsx` moved out of `RecordsPanel.jsx` and shared); `GET /runs` listing `limit` runs
+— an Execution defect since Sprint 16, the test runs dropped after the bound (spec 3.19.2, `ab82696`,
+then `e3c117f`, tested on Inventory's live run sequence, `tests/fixtures/runs-inventory.json`); a long
+text by its length, not its type (option 1 of three, Javear). Column widening on desktop to the
+backlog. Deployed (`sam deploy`, web); all four confirmed live (Javear). 2392 → 2398 tests.
+
+## Outcome — closed 2026-12-05
+
+**The household builds its own pages on the web.** Javear made *Laurie’s* on his iPhone — an
+Inventory records panel, a Novia panel on Recipes, *Process Receipt*'s report, *Add Recipe* — and
+reshaped Home on his PC: panels resized, reordered, added and removed, one retitled on the phone. Each
+save is a new version, checked by the same contract `upsert-page.mjs` applies; a page he made was
+deleted and left the Pages menu. `household/pages.json` is now pulled from the database, no longer where
+pages are made.
+
+**ACs:** all thirteen met. AC1–AC6, AC8–AC13 shown live by Javear, the page ones read back from
+`PGC_Page`; AC4 and AC6 also by tests through their routes; AC7 by review.
+
+**Built:** `PUT`/`DELETE /proc/pages/{pageKey}` (`baseVersion` → `409`, every problem placed on its
+panel → `422`, never Home), the live registry read shared by PROC and `upsert-page.mjs`
+(`readPageRegistry`), `placePage`. The editor: the pencil beside a household page's title, *+ New
+page*, *+ Add panel* (records, workflows, a report, Novia), each panel's ✎, *Copy to a new page* (a
+copy icon), the router's leave guard. `pull-page.mjs`; `upsert-page.mjs` refusing a stale file;
+`upsert-table-map.mjs`. `ErrorBoundary.jsx` for an editor's sheet, a page body and the site. A Novia
+turn always one folded line. A workflow panel's runs read on as scrolled; `GET /runs` lists `limit` runs
+the principal may see. A long text by its length. Spec 3.18.0 → 3.19.2; `arch-web-app.md` v0.14.
+Unit tests 2350 → 2398. No schema change.
+
+**Stays out:** Novia's `propose_page_change` (decision AI, backlog); column widening (backlog);
+*Laurie’s* keeps its key `laurie-s` — a key is never changed by an edit.
+
+## Retro
+
+**What went right.**
+
+*Every live check was read back from `PGC_Page`, and the read said more than the screen.* It found the
+Workflows panel Javear had already put on Home, settled AC3 from five versions without a re-test, and
+caught a records panel gone from *Laurie’s* v9 that was worth asking about.
+
+*Spec first held without exception.* Three spec commits, each alone and before its code; the page
+contract written once (`pageProblems`) and shared by the route and the script, so the editor could not
+save what the file would refuse.
+
+*Javear's usability notes were diagnosed before anything was built.* Of three notes, one turned out a
+`/proc` defect, one a web feature and one cosmetic, and each was scoped with its fault domain before a
+line was written; the ambiguous one (*scroll to show all*) was asked, not guessed.
+
+**What went wrong, and what it says.**
+
+*A black screen on the first live use.* *+ Add panel*'s step 3 is drawn once between the domain chosen
+and its read starting; `null` fell through to `.map`, and nothing above the editor caught it. The tests
+drew each step with its read already landed. **A sheet's every step is tested in the draw before its
+read lands, not only after** — and a failure boundary is built with the first view it covers (Sprint
+19's lesson, applied late).
+
+*A defect was written into the spec as the contract.* `GET /runs` dropped Novia's test runs after the
+bound; the spec said "a page can hold fewer than `limit`", and a test asserted it. It went unseen from
+Sprint 16 until five of Novia's test runs crowded a panel's newest ten. That is Sprint 11's silent bound again, accepted
+because it was documented. **A filter applied after a bound is a silent bound even when the spec names
+it: read on until the page is full, or say on the page what was withheld.**
+
+*A rendering rule was keyed on a schema detail with no meaning.* Decision AF opened the long text for
+`text` and not `varchar`; the household's schemas were designed by an LLM, and to Postgres an unbounded
+`varchar` is `text`. A long `varchar` note was one line while a short `text` unit opened a box. **Before
+a rule keys on a column's type, check it against the live registry: does the distinction carry the
+meaning the rule needs?**
+
+*Small: a new page's key from an apostrophe.* *Laurie’s* became `laurie-s`; fixed for new pages, the
+existing key kept by design.
+
