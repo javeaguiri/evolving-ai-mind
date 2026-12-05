@@ -59,6 +59,8 @@ registration or since).
 | **4** | ✅ BUILT 2026-12-05 — **Troubleshooting what a panel shows** — an SOP row for page and panel data (page → panel config → source or entity → `PGC_EntitySchema` joins → registered foreign keys → the read's error), what she needs to correct an entity's joins, and a check that an entity's joins agree with the registry's foreign keys (Validation) |
 | **5** | **A long text in a read-only grid** (backlog, 2026-12-05) — clamped, the whole text where it already opens (drawer, document, a tap on a phone). Mock-up on Money and Inventory, desktop and phone, before code |
 | **6** | **Widening a grid's column on desktop** (backlog, 2026-12-05) — dragging a heading's edge, grid and edit grid alike, the width remembered per panel on the device |
+| **7** | ✅ BUILT 2026-12-05 — **A long text's column fits its text** (added 2026-12-05, Javear: the document's aliases showed about 15 characters with room to spare). Cause (Execution, web renderer): a long text fills its cell, so it gives the table only its minimum (`.ltwrap` 10rem) and the table, with no width of its own, draws every long text column at that. The column is drawn to fit its longest line (`longTextFit`, up to 40 characters; 60vw on a phone); longer still opens over its cell |
+| **8** | ✅ BUILT 2026-12-05 — **An entity's dates read as dates** (added 2026-12-05, Javear: Purchase date showed `[object Object]` in the Inventory document). Cause (Execution, SERV): `stripVectors` (`entity.mjs`) copied every object in an entity read, and a date column comes back as a `Date`, with no own keys — every date and timestamp on an entity's root row read as `{}`, for the web and for workflows alike. A `Date` is kept as it is |
 
 ## Acceptance Criteria
 
@@ -72,6 +74,8 @@ registration or since).
 | **AC6** | ✅ tested 2026-12-05 — `entityJoinProblems` on the live capture (`tests/fixtures/entity-registry.json`): Inventory and Spendingcategorie fail, Recipe, Flashcard and the rest pass | An entity whose join disagrees with the registry's foreign keys is caught by the new check | 4 | Tests on the live Inventory row (before) and Recipe (passing) |
 | **AC7** | ⬜ | A long text in a read-only grid is clamped and read whole, on desktop and iPhone | 5 | Shown live, and a test on a live read |
 | **AC8** | ⬜ | Javear widens a column on desktop; its width is kept on reload | 6 | Shown live |
+| **AC10** | ⬜ | In the Inventory document an item's aliases show whole when the panel has the room | 7 | Shown live, and a test on a live alias read |
+| **AC11** | ⬜ | In the Inventory document Purchase date shows as a date | 8 | Shown live; `getEntity` read back; a test on the row as pg returns it |
 | **AC9** | ⬜ | Spec before code for every contract change, its own commit; every view test fed a live capture taken after the state it shows exists | all | Review as each lands, and tests |
 
 ## Retro lessons to apply (sprint-21)
@@ -112,6 +116,9 @@ tool schemas, `sop_page_config`, `sop_panel_data`, `sop_fix_authority` v3, the s
 list (v43); the web region reloads the pages on a newer `pageChanged`. The check found
 `Spendingcategorie` broken too (above). The tests caught her refusal losing its explanation to the
 save's code. 2398 → 2418 tests; web build checked.
+
+Javear confirmed AC5. Items 7 and 8 from his look at the document (aliases cut short, Purchase date
+`[object Object]`), each diagnosed before code (`8fe291a`); 2418 → 2421 tests.
 
 Deployed 2026-12-05: `sam deploy`; `upsert-system-context.mjs` — `sop_fix_authority` v3,
 `minds_eye_tool_schemas` v19, `minds_eye_system_prompt` v43 (read back), `sop_page_config` and
