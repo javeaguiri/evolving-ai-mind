@@ -1,13 +1,14 @@
 [
   {
     "page_key": "home",
-    "version": 5,
+    "version": 10,
     "title": "Home",
     "position": 0,
     "panels": [
       {"id":"budget-report","kind":"summary","title":"Budget vs spending","width":"1/2","config":{"widget":"report","workflow":"budget_vs_expense_report"}},
-      {"id":"budget","kind":"workflow","title":"Budget","width":"1/2","config":{"workflow":"edit_budget"}},
-      {"id":"stock","kind":"records","title":"Stock","width":"full","config":{"source":"PGD_Inventory","columns":["name","quantity","unit"],"order_by":"name ASC","title_column":"name"}}
+      {"id":"review-inventory","kind":"summary","title":"Review Inventory","width":"1/2","config":{"widget":"report","workflow":"review_inventory"}},
+      {"id":"workflows","kind":"workflow","title":"Inventory Workflows","width":"1/2","config":{"limit":10,"domain":"inventory"}},
+      {"id":"stock","kind":"records","title":"Stock","width":"1/2","config":{"source":"PGD_Inventory","columns":["name","quantity","unit"],"order_by":"name ASC","title_column":"name"}}
     ]
   },
   {
@@ -49,13 +50,14 @@
   },
   {
     "page_key": "laurie-s",
-    "version": 2,
+    "version": 7,
     "title": "Laurie’s",
     "position": 40,
     "panels": [
-      {"id":"inventory","kind":"records","title":"Inventory","width":"full","config":{"entity":"Inventory","columns":["name","quantity","unit","consumption_rate_source","item_type","target_quantity","unit_weight_kg","unit_size","notes"]}},
+      {"id":"inventory","kind":"records","title":"Inventory","width":"full","config":{"entity":"Inventory","columns":["name","quantity","unit","item_type","target_quantity","unit_weight_kg","unit_size","purchase_date","consumption_rate_per_day","notes"]}},
       {"id":"process-receipt","kind":"summary","title":"Process Receipt","width":"1/2","config":{"widget":"report","workflow":"process_receipt"}},
-      {"id":"ask-about-recipes","kind":"minds_eye","title":"Ask about Recipes","width":"1/2","config":{"domain":"recipes"}}
+      {"id":"ask-about-recipes","kind":"minds_eye","title":"Ask about Recipes","width":"1/2","config":{"domain":"recipes"}},
+      {"id":"add-recipe","kind":"workflow","title":"Add Recipe","width":"1/2","config":{"workflow":"add_recipe"}}
     ]
   }
 ]

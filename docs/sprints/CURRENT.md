@@ -43,14 +43,14 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
 | **AC1** | ✅ | The editor's spec and mock-up approved by Javear before any of it is built | 1 | Javear's approval |
-| **AC2** | 🟡 a page made live (*Laurie’s*: records, report, Novia), a *Workflows* panel not yet added | Javear creates a page on the web, adds a records panel, a workflow panel and a Novia panel, and saves; it appears in the Pages menu and draws its panels | 2, 3 | Shown live; `PGC_Page` read back |
-| **AC3** | 🟡 deployed, live check pending | Javear edits an existing household page — a panel reordered, resized, retitled and one removed — on desktop and on his iPhone; each save a new version, the earlier kept | 3 | Shown live; versions read back |
+| **AC2** | ✅ confirmed by Javear 2026-12-05 — *Laurie’s* made on the web (records, Novia, reports); a *Workflows* panel (all of Inventory's) on Home v7, and *Add Recipe* on *Laurie’s* v7; pulled | Javear creates a page on the web, adds a records panel, a workflow panel and a Novia panel, and saves; it appears in the Pages menu and draws its panels | 2, 3 | Shown live; `PGC_Page` read back |
+| **AC3** | 🟡 Home v6–v10 read back: resized, reordered, panels added, `budget` removed, every version kept; a retitle not yet seen, desktop vs iPhone to confirm | Javear edits an existing household page — a panel reordered, resized, retitled and one removed — on desktop and on his iPhone; each save a new version, the earlier kept | 3 | Shown live; versions read back |
 | **AC4** | ✅ | A page failing its contract is refused whole, every problem named against its panel; a save onto a page that moved is refused; Home cannot be deleted; nothing written in any case | 2 | Each refusal tested through its route |
-| **AC5** | 🟡 deployed, live check pending | Javear deletes a page he made; it leaves the Pages menu | 2, 3 | Shown live |
+| **AC5** | ✅ confirmed live by Javear 2026-12-05 | Javear deletes a page he made; it leaves the Pages menu | 2, 3 | Shown live |
 | **AC6** | ✅ | `pull-page.mjs` writes the live pages to `household/pages.json`; `upsert-page.mjs` then prints "no changes"; run from a file older than the live page, it refuses and writes nothing | 4 | Shown, and tests |
 | **AC7** | 🟡 held so far, review at close | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every view test is fed a read shaped by a real page and the live registry, captured after the state it shows exists | all | Review as each lands, and tests |
 | **AC8** | 🟡 carried from Sprint 20 AC9 | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | Sprint 20 item 8 | Shown live at his next receipt (after his changes in Novia session 1426) |
-| **AC9** | 🟡 deployed, live check pending | In Novia's conversation on the web, a turn with one tool call shows as a collapsed line like a turn with several, opened to show the call | 5 | Shown live, and a test drawing a real one-call turn |
+| **AC9** | ✅ confirmed live by Javear 2026-12-05 | In Novia's conversation on the web, a turn with one tool call shows as a collapsed line like a turn with several, opened to show the call | 5 | Shown live, and a test drawing a real one-call turn |
 
 ## Retro lessons to apply (sprint-20)
 
