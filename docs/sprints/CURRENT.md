@@ -118,7 +118,8 @@ list (v43); the web region reloads the pages on a newer `pageChanged`. The check
 save's code. 2398 → 2418 tests; web build checked.
 
 Javear confirmed AC5. Items 7 and 8 from his look at the document (aliases cut short, Purchase date
-`[object Object]`), each diagnosed before code (`8fe291a`); 2418 → 2421 tests.
+`[object Object]`), each diagnosed before code (`8fe291a`); 2418 → 2421 tests. Deployed (`sam deploy`,
+web); `getEntity` Inventory 2 now reads `purchase_date` 2026-11-25, `created_at`, `quantity_as_of` as dates.
 
 Deployed 2026-12-05: `sam deploy`; `upsert-system-context.mjs` — `sop_fix_authority` v3,
 `minds_eye_tool_schemas` v19, `minds_eye_system_prompt` v43 (read back), `sop_page_config` and
