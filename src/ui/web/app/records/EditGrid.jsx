@@ -7,8 +7,8 @@
 // cell the policy opens an input (gates/Input.jsx) — a foreign key a select of the rows it may
 // name — the rest shown as read. A changed cell is marked; new rows come first; a removed row is
 // struck through and can be put back. Enter and the up and down arrows move between rows, left
-// and right between cells at the text's edge, as in a gate's grid (moveCell). A long text is one
-// line that opens larger when focused (LongText.jsx); reached by the keys, its text is not
+// and right between cells at the text's edge, as in a gate's grid (moveCell). A free text is one
+// line that opens larger when it needs the room (LongText.jsx); reached by the keys, its text is not
 // selected, so a key pressed cannot replace it whole. Nothing is saved here: the panel saves
 // every edit at once.
 
