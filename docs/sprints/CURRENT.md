@@ -24,9 +24,10 @@ corrects what she finds. And the web's grids read more easily.
 | Question | Decision |
 |---|---|
 | **AN — how Novia sees pages** (Javear, 2026-12-05) | A `read_pages` tool: each page's latest version, with its `version`. The panel contract — the kinds and what each config accepts — stated in a `PGC_SystemContext` row as what the engine accepts (bridge, not template), checked by a test against `pageProblems`' kinds so the two cannot drift. Session 1439 is the evidence: with neither, she inferred the contract from rows, could not say how a page is deleted or which version is live, and offered an SOP that inserts rows directly, past the contract |
-| **AO — the tool's shape** (Javear, 2026-12-05) | A patch merged by panel `id`, as `propose_workflow_fix` merges by `step`: `{ pageKey, baseVersion, title?, after?, panels, removePanels? }`, and a new page. Refused before the gate and again at the write by the editor's own check (`placedPageProblems` against `readPageRegistry`), and by `baseVersion` when the page moved. Deleting a page stays the person's, in the editor. Written `created_by 'novia'` (already allowed by `chk_page_created_by`; no schema change) |
-| **AP — what the gate shows** (Javear, 2026-12-05) | **Text**: the page, its version step and each change — panels added (kind, source, width, where), moved, retitled, resized, removed — as her other gates describe theirs, the same on the web and in Slack. Drawing the proposed page itself in the gate is not built (backlog) |
+| **AO — the tool's shape** (Javear, 2026-12-05; revised the same day) | ~~A patch merged by panel `id`~~ — a page is a handful of small panels, not a workflow's steps. **The whole page**: `{ pageKey, baseVersion?, title, after?, panels }`, exactly what the page editor's Save sends; a panel left out is removed. Checked before the gate and again at the write by the editor's own save (`preparePage`, `placedPageProblems` against `readPageRegistry`), and refused by `baseVersion` when the page moved. One approval, *Apply*, and done — no test. Deleting a page stays the person's, in the editor. Written `created_by 'novia'` (already allowed by `chk_page_created_by`; no schema change) |
+| **AP — what the gate shows** (Javear, 2026-12-05) | **Text**, the same on the web and in Slack: the page, its version step, and one line per panel added, removed, retitled, resized, moved or reconfigured, compared by panel `id`. Drawing the proposed page itself in the gate is not built |
 | **AQ — after an approved write** (Javear, 2026-12-05) | The open page and the Pages menu read again on the web, so the change shows without a reload. `pull-page.mjs` stays manual, as for the editor's saves. No sandbox or test mode for pages |
+| **AS — pages and entities by their own tools only** (Javear, 2026-12-05) | Found at design: her data tools could write `PGC_Page` and `PGC_EntitySchema` with no gate and no check (`PGC_TableMap` opens both; `sop_fix_authority` said "any PGC_* config value"). `update_data`, `insert_data`, `upsert_data` and `delete_data` refuse both tables, naming the tool to use; `sop_fix_authority` says so. Entities are corrected by a gated `propose_entity_fix`, checked by `entityJoinProblems` against the registry's foreign keys; `check_entity` reads the same check |
 | **AR — the Inventory document** (Javear, 2026-12-05) | Not fixed by hand. Novia is given what she needs to find and correct it herself (item 4), and Javear's question to her is the live test |
 
 ## Found at scoping — the Inventory document (2026-12-05)
@@ -48,7 +49,7 @@ registration or since).
 
 | # | Item |
 |---|---|
-| **1** | **The design** — `arch-minds-eye.md` (`read_pages`, `propose_page_change`: params, refusals, the gate's text, memory after approval) and `arch-web-app.md` §2.3/§4.2 (Novia's write); the page-contract context row; and for item 4 the SOP's path and how Novia corrects an entity's joins (which tool reaches `PGC_EntitySchema` today, and the gap if none). Approved before code |
+| **1** | ✅ DONE 2026-12-05 — **The design** — `arch-minds-eye.md` (`read_pages`, `propose_page_change`: params, refusals, the gate's text, memory after approval) and `arch-web-app.md` §2.3/§4.2 (Novia's write); the page-contract context row; and for item 4 the SOP's path and how Novia corrects an entity's joins (which tool reaches `PGC_EntitySchema` today, and the gap if none). Approved before code |
 | **2** | **Spec first** where a contract changes (`openapi.yaml` if any route or body does; the gate's payload), its own commit |
 | **3** | **Novia's page tools** — `read_pages` and gated `propose_page_change` in `minds-eye.mjs`, written through the page editor's write; her tool schemas and catalogue; the page-contract `PGC_SystemContext` row; on the web, the page and Pages menu read again after her write (AQ) |
 | **4** | **Troubleshooting what a panel shows** — an SOP row for page and panel data (page → panel config → source or entity → `PGC_EntitySchema` joins → registered foreign keys → the read's error), what she needs to correct an entity's joins, and a check that an entity's joins agree with the registry's foreign keys (Validation) |
@@ -59,7 +60,7 @@ registration or since).
 
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
-| **AC1** | ⬜ | The design (item 1) and the grid mock-up (item 5) approved by Javear before any of it is built | 1, 5 | Javear's approval |
+| **AC1** | 🟡 design approved by Javear 2026-12-05 (`arch-minds-eye.md` §4.1–§4.2, `arch-web-app.md` v0.15 §2.3, §4.5); the grid mock-up (item 5) to come | The design (item 1) and the grid mock-up (item 5) approved by Javear before any of it is built | 1, 5 | Javear's approval |
 | **AC2** | ⬜ | On the web Javear asks Novia to add a panel to a page; the gate describes the change, he approves, the page draws the panel without a reload | 3 | Shown live; `PGC_Page` read back, `created_by 'novia'` |
 | **AC3** | ⬜ | In Slack Javear asks Novia to make a new page; he approves her gate and it is in the web's Pages menu | 3 | Shown live; `PGC_Page` read back |
 | **AC4** | ⬜ | A proposal failing the page contract, or onto a page that moved since she read it, is refused before the gate and at the write; nothing written | 3 | Tested through the real write, on real pages and a live registry capture |
@@ -91,3 +92,10 @@ registration or since).
 **2026-12-05 (session 1).** Sprint scoped with Javear: decisions AN–AR. Read Novia's session 1439
 (no page SOP, contract inferred from rows). Diagnosed the Inventory document (above). Branch
 created. 2398 unit tests passing.
+
+Design (item 1): reading her code found decision AS — her data tools could write pages and
+entities ungated. AO revised to the whole page (Javear: page changes are one approve and done).
+Tools: `read_pages`, `check_entity` (read); `propose_page_change`, `propose_entity_fix` (gated);
+`sop_page_config`, `sop_panel_data`; `pageChanged` on her notification after a page write. No
+`openapi.yaml` change — neither tool is a route; the notification's fact is in `arch-web-app.md`
+§4.5. Approved by Javear ("complete the design and implement").
