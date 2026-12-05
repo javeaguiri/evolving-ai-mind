@@ -23,6 +23,7 @@ import { relativeAge }         from '../shell/nav.mjs';
 import {
   sessionName, addConversation, groupTurns, repliesMissing, conversationDelay, LIST_POLL_MS,
   answerable, answerField, answersFrom, stillExpecting, personCount, sessionsQuery, startBody, labelBody,
+  latestPageChange,
 } from './conversation.mjs';
 
 /** Her sessions — a topic's, for a panel — read when the region opens, after the person sends, and now and then. */
@@ -463,6 +464,16 @@ export function MindsEyeRegion({ context, sessionId, onOpen, active = true, topi
   useEffect(() => {
     if (renamed && convo.session?.label === renamed.label) setRenamed(null);
   }, [renamed, convo.session]);
+  // A page she wrote while the conversation is open is drawn again at once (§4.5); one written
+  // before it was opened is already what the pages show.
+  const seenPageChange = useRef(null);
+  useEffect(() => { seenPageChange.current = null; }, [sessionId]);
+  useEffect(() => {
+    if (!convo.session) return;
+    const latest = latestPageChange(convo.messages);
+    if (seenPageChange.current === null) { seenPageChange.current = latest; return; }
+    if (latest > seenPageChange.current) { seenPageChange.current = latest; context.reloadPages?.(); }
+  }, [convo.session, convo.messages, context]);
   const rename = async text => {
     const renamedTo = await api.patch(`minds-eye/sessions/${sessionId}`, labelBody(text));
     setRenamed(renamedTo);

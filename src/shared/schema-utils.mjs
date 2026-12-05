@@ -76,6 +76,91 @@ export function childTablesOf(entity, tables) {
   });
 }
 
+const JOIN_ON = /^\s*(\w+)\.(\w+)\s*=\s*(\w+)\.(\w+)\s*$/;
+
+/**
+ * Why an entity's joins and aggregations cannot be read, against the registry, and what each join
+ * is (docs/arch-minds-eye.md §4.2, propose_entity_fix and check_entity). SERV splices `on` into
+ * its SELECT (entity.mjs buildSelectSQL), so a join that names a column the table does not hold
+ * fails every read of the entity. A join is read as one equality between its alias and the root
+ * `r`, and must agree with a registered foreign key: a **child** — the join table's key references
+ * the root (`alias.<fk> = r.id`) — or a **parent** — the root's key references the join table
+ * (`alias.id = r.<fk>`). Every column named exists; every aggregation names a join's alias, its
+ * table's columns and an `outputKey`; aliases are unique. Pure.
+ *
+ * @param {{ entity_name?: string, root_table: string, joins?: object[], aggregations?: object[] }} entity
+ * @param {object[]} tables  PGC_Schema rows { table_name, columns, foreign_keys }
+ * @returns {{ problems: string[], joins: { alias: string, table: string, relation: 'child'|'parent'|null }[] }}
+ */
+export function entityJoinProblems(entity, tables) {
+  const byName = new Map((tables ?? []).map(t => [t.table_name, t]));
+  const columnsOf = name => new Set((byName.get(name)?.columns ?? []).map(c => c.name));
+  const keysOf = name => byName.get(name)?.foreign_keys ?? [];
+  const problems = [];
+  const joins = [];
+  const root = entity?.root_table;
+  if (!byName.has(root)) return { problems: [`root table ${root} is not registered`], joins };
+  if (entity.joins !== undefined && !Array.isArray(entity.joins)) problems.push('joins is an array');
+  if (entity.aggregations !== undefined && !Array.isArray(entity.aggregations)) problems.push('aggregations is an array');
+  if (problems.length) return { problems, joins };
+
+  const aliasTable = new Map();
+  (entity.joins ?? []).forEach((join, i) => {
+    const alias = join?.alias || join?.table;
+    const at = what => problems.push(`join ${alias ?? i}: ${what}`);
+    if (!join?.table || !byName.has(join.table)) { at(`table ${join?.table} is not registered`); return; }
+    if (alias === 'r') { at('the alias r is the root\'s'); return; }
+    if (aliasTable.has(alias)) { at('alias used twice'); return; }
+    aliasTable.set(alias, join.table);
+    if (join.type !== undefined && !['LEFT', 'INNER'].includes(String(join.type).toUpperCase())) at(`type is LEFT or INNER, not ${join.type}`);
+
+    const m = JOIN_ON.exec(String(join.on ?? ''));
+    const sides = m ? [[m[1], m[2]], [m[3], m[4]]] : null;
+    const own = sides?.find(([a]) => a === alias);
+    const rootSide = sides?.find(([a]) => a === 'r');
+    if (!own || !rootSide || own === rootSide) {
+      at(`on is one equality between ${alias}.<column> and r.<column>, not "${join.on}"`);
+      joins.push({ alias, table: join.table, relation: null });
+      return;
+    }
+    const [, joinCol] = own;
+    const [, rootCol] = rootSide;
+    const missing = [
+      ...(columnsOf(join.table).has(joinCol) ? [] : [`${join.table} has no column ${joinCol}`]),
+      ...(columnsOf(root).has(rootCol) ? [] : [`${root} has no column ${rootCol}`]),
+    ];
+    if (missing.length) { missing.forEach(at); joins.push({ alias, table: join.table, relation: null }); return; }
+
+    const child = keysOf(join.table).some(fk => fk.column === joinCol && fk.references?.table === root && (fk.references.column ?? 'id') === rootCol);
+    const parent = keysOf(root).some(fk => fk.column === rootCol && fk.references?.table === join.table && (fk.references.column ?? 'id') === joinCol);
+    const relation = child ? 'child' : parent ? 'parent' : null;
+    if (!relation) {
+      const fromJoin = keysOf(join.table).filter(fk => fk.references?.table === root).map(fk => `${alias}.${fk.column} = r.${fk.references.column ?? 'id'} (child)`);
+      const fromRoot = keysOf(root).filter(fk => fk.references?.table === join.table).map(fk => `${alias}.${fk.references.column ?? 'id'} = r.${fk.column} (parent)`);
+      const known = [...fromJoin, ...fromRoot];
+      at(`no registered foreign key joins ${join.table} to ${root} on ${joinCol} = ${rootCol}` +
+        (known.length ? ` — the registry's: ${known.join('; ')}` : ' — the registry holds none between them'));
+    }
+    joins.push({ alias, table: join.table, relation });
+  });
+
+  const outputKeys = new Set();
+  (entity.aggregations ?? []).forEach((agg, i) => {
+    const at = what => problems.push(`aggregation ${agg?.outputKey ?? agg?.alias ?? i}: ${what}`);
+    const table = aliasTable.get(agg?.alias);
+    if (!table) { at(`alias ${agg?.alias} names no join`); return; }
+    if (typeof agg.outputKey !== 'string' || agg.outputKey === '') at('outputKey is required');
+    else if (outputKeys.has(agg.outputKey)) at('outputKey used twice');
+    else outputKeys.add(agg.outputKey);
+    if (agg.columns !== undefined && !Array.isArray(agg.columns)) { at('columns is an array'); return; }
+    const columns = columnsOf(table);
+    if (!columns.has('id')) at(`${table} has no id column, which an aggregation counts its rows by`);
+    const absent = (agg.columns ?? []).filter(c => !columns.has(c));
+    if (absent.length) at(`${table} has no column${absent.length > 1 ? 's' : ''} ${absent.join(', ')}`);
+  });
+  return { problems, joins };
+}
+
 /**
  * The values a `col IN ('a', 'b')` check constraint allows, by column. Other checks say nothing
  * here. Shared by step-executor (a reference table's allowed values) and PROC's edit policy (a

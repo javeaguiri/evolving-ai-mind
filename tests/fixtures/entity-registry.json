@@ -1,0 +1,913 @@
+{
+ "captured": "2026-12-05T16:24:35.477Z",
+ "note": "The live reads behind check_entity and propose_entity_fix (src/proc/minds-eye.mjs readEntityRegistry): every PGC_EntitySchema row, and the PGD tables with their column names and foreign keys. Captured 2026-12-05 with Inventory and Spendingcategorie failing every read (Sprint 22 item 4).",
+ "PGC_EntitySchema": [
+  {
+   "id": 32,
+   "entity_name": "Recipe",
+   "domain": "recipes",
+   "root_table": "PGD_Recipes",
+   "joins": [
+    {
+     "on": "recipeingredients.recipe_id = r.id",
+     "type": "LEFT",
+     "alias": "recipeingredients",
+     "table": "PGD_RecipeIngredients"
+    },
+    {
+     "on": "recipesteps.recipe_id = r.id",
+     "type": "LEFT",
+     "alias": "recipesteps",
+     "table": "PGD_RecipeSteps"
+    }
+   ],
+   "aggregations": [
+    {
+     "alias": "recipeingredients",
+     "columns": [
+      "recipe_id",
+      "ingredient_id",
+      "quantity",
+      "unit",
+      "preparation_note"
+     ],
+     "outputKey": "recipeingredients"
+    },
+    {
+     "alias": "recipesteps",
+     "columns": [
+      "recipe_id",
+      "step_number",
+      "instruction_text",
+      "duration_minutes"
+     ],
+     "outputKey": "recipesteps"
+    }
+   ]
+  },
+  {
+   "id": 40,
+   "entity_name": "Spendingcategorie",
+   "domain": "budgets_expenses",
+   "root_table": "PGD_SpendingCategories",
+   "joins": [
+    {
+     "on": "budgets.category_id = r.id",
+     "type": "LEFT",
+     "alias": "budgets",
+     "table": "PGD_Budgets"
+    },
+    {
+     "on": "expenses.category_id = r.id",
+     "type": "LEFT",
+     "alias": "expenses",
+     "table": "PGD_Expenses"
+    },
+    {
+     "on": "recurringexpenses.category_id = r.id",
+     "type": "LEFT",
+     "alias": "recurringexpenses",
+     "table": "PGD_RecurringExpenses"
+    }
+   ],
+   "aggregations": [
+    {
+     "alias": "budgets",
+     "columns": [
+      "year",
+      "month",
+      "category_id",
+      "planned_amount",
+      "currency",
+      "type",
+      "notes",
+      "notes_embedding",
+      "deleted_at"
+     ],
+     "outputKey": "budgets"
+    },
+    {
+     "alias": "expenses",
+     "columns": [
+      "date",
+      "title",
+      "title_embedding",
+      "amount",
+      "currency",
+      "category_id",
+      "payment_method",
+      "description",
+      "description_embedding",
+      "deleted_at"
+     ],
+     "outputKey": "expenses"
+    },
+    {
+     "alias": "recurringexpenses",
+     "columns": [
+      "title",
+      "title_embedding",
+      "amount",
+      "currency",
+      "category_id",
+      "payment_method",
+      "frequency",
+      "next_due_date",
+      "description",
+      "description_embedding",
+      "deleted_at"
+     ],
+     "outputKey": "recurringexpenses"
+    }
+   ]
+  },
+  {
+   "id": 41,
+   "entity_name": "Budget",
+   "domain": "budgets_expenses",
+   "root_table": "PGD_Budgets",
+   "joins": [],
+   "aggregations": []
+  },
+  {
+   "id": 42,
+   "entity_name": "Expense",
+   "domain": "budgets_expenses",
+   "root_table": "PGD_Expenses",
+   "joins": [],
+   "aggregations": []
+  },
+  {
+   "id": 43,
+   "entity_name": "Recurringexpense",
+   "domain": "budgets_expenses",
+   "root_table": "PGD_RecurringExpenses",
+   "joins": [],
+   "aggregations": []
+  },
+  {
+   "id": 37,
+   "entity_name": "Flashcard",
+   "domain": "flashcards",
+   "root_table": "PGD_Decks",
+   "joins": [
+    {
+     "on": "cards.deck_id = r.id",
+     "type": "LEFT",
+     "alias": "cards",
+     "table": "PGD_Cards"
+    }
+   ],
+   "aggregations": [
+    {
+     "alias": "cards",
+     "columns": [
+      "deck_id",
+      "front",
+      "back",
+      "front_image_path",
+      "back_image_path",
+      "front_audio_path",
+      "back_audio_path",
+      "interval",
+      "easiness_factor",
+      "next_review_date",
+      "tags",
+      "category",
+      "source"
+     ],
+     "outputKey": "cards"
+    }
+   ]
+  },
+  {
+   "id": 47,
+   "entity_name": "Inventory",
+   "domain": "inventory",
+   "root_table": "PGD_Inventory",
+   "joins": [
+    {
+     "on": "inventorycategory.inventory_id = r.id",
+     "type": "LEFT",
+     "alias": "inventorycategory",
+     "table": "PGD_InventoryCategory"
+    },
+    {
+     "on": "inventoryalias.inventory_id = r.id",
+     "type": "LEFT",
+     "alias": "inventoryalias",
+     "table": "PGD_InventoryAlias"
+    }
+   ],
+   "aggregations": [
+    {
+     "alias": "inventorycategory",
+     "columns": [
+      "inventory_id",
+      "name",
+      "description"
+     ],
+     "outputKey": "inventorycategory"
+    },
+    {
+     "alias": "inventoryalias",
+     "columns": [
+      "inventory_id",
+      "alias_name"
+     ],
+     "outputKey": "inventoryalias"
+    }
+   ]
+  }
+ ],
+ "PGC_Schema": [
+  {
+   "table_name": "PGD_Cards",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "deck_id"
+    },
+    {
+     "name": "front"
+    },
+    {
+     "name": "back"
+    },
+    {
+     "name": "front_image_path"
+    },
+    {
+     "name": "back_image_path"
+    },
+    {
+     "name": "front_audio_path"
+    },
+    {
+     "name": "back_audio_path"
+    },
+    {
+     "name": "interval"
+    },
+    {
+     "name": "easiness_factor"
+    },
+    {
+     "name": "next_review_date"
+    },
+    {
+     "name": "tags"
+    },
+    {
+     "name": "category"
+    },
+    {
+     "name": "source"
+    },
+    {
+     "name": "front_embedding"
+    },
+    {
+     "name": "back_embedding"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_cards_decks",
+     "column": "deck_id",
+     "onDelete": "CASCADE",
+     "references": {
+      "table": "PGD_Decks",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Ingredients",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "name_embedding"
+    }
+   ],
+   "foreign_keys": []
+  },
+  {
+   "table_name": "PGD_ReviewLog",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "card_id"
+    },
+    {
+     "name": "review_date"
+    },
+    {
+     "name": "grade"
+    },
+    {
+     "name": "time_spent_seconds"
+    },
+    {
+     "name": "interval_before"
+    },
+    {
+     "name": "easiness_factor_before"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_reviewlog_cards",
+     "column": "card_id",
+     "onDelete": "CASCADE",
+     "references": {
+      "table": "PGD_Cards",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_RecipeIngredients",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "recipe_id"
+    },
+    {
+     "name": "ingredient_id"
+    },
+    {
+     "name": "quantity"
+    },
+    {
+     "name": "unit"
+    },
+    {
+     "name": "preparation_note"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_recipeingredients_recipes",
+     "column": "recipe_id",
+     "onDelete": "CASCADE",
+     "references": {
+      "table": "PGD_Recipes",
+      "column": "id"
+     }
+    },
+    {
+     "name": "fk_recipeingredients_ingredients",
+     "column": "ingredient_id",
+     "onDelete": "CASCADE",
+     "references": {
+      "table": "PGD_Ingredients",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_RecipeSteps",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "recipe_id"
+    },
+    {
+     "name": "step_number"
+    },
+    {
+     "name": "instruction_text"
+    },
+    {
+     "name": "duration_minutes"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_recipesteps_recipes",
+     "column": "recipe_id",
+     "onDelete": "CASCADE",
+     "references": {
+      "table": "PGD_Recipes",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Recipes",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "title"
+    },
+    {
+     "name": "title_embedding"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "description_embedding"
+    },
+    {
+     "name": "servings"
+    },
+    {
+     "name": "prep_time_minutes"
+    },
+    {
+     "name": "cook_time_minutes"
+    },
+    {
+     "name": "category"
+    },
+    {
+     "name": "difficulty_level"
+    },
+    {
+     "name": "source_url"
+    },
+    {
+     "name": "personal_notes"
+    },
+    {
+     "name": "protein_g_per_serving"
+    },
+    {
+     "name": "carbs_g_per_serving"
+    },
+    {
+     "name": "macro_source"
+    }
+   ],
+   "foreign_keys": []
+  },
+  {
+   "table_name": "PGD_BudgetExpenseSummary",
+   "columns": [
+    {
+     "name": "year"
+    },
+    {
+     "name": "month"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "category_name"
+    },
+    {
+     "name": "type"
+    },
+    {
+     "name": "total_budgeted"
+    },
+    {
+     "name": "total_actual"
+    },
+    {
+     "name": "variance"
+    }
+   ],
+   "foreign_keys": []
+  },
+  {
+   "table_name": "PGD_InventoryCategory",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "name_embedding"
+    }
+   ],
+   "foreign_keys": []
+  },
+  {
+   "table_name": "PGD_Budgets",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "year"
+    },
+    {
+     "name": "month"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "planned_amount"
+    },
+    {
+     "name": "currency"
+    },
+    {
+     "name": "notes"
+    },
+    {
+     "name": "notes_embedding"
+    },
+    {
+     "name": "deleted_at"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_budgets_spendingcategories",
+     "column": "category_id",
+     "onDelete": "SET NULL",
+     "references": {
+      "table": "PGD_SpendingCategories",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_SpendingCategories",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "deleted_at"
+    },
+    {
+     "name": "type"
+    }
+   ],
+   "foreign_keys": []
+  },
+  {
+   "table_name": "PGD_InventoryAlias",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "inventory_id"
+    },
+    {
+     "name": "alias_name"
+    },
+    {
+     "name": "alias_name_embedding"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_inventoryalias_inventory",
+     "column": "inventory_id",
+     "onDelete": "CASCADE",
+     "references": {
+      "table": "PGD_Inventory",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Inventory",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "name_embedding"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "quantity"
+    },
+    {
+     "name": "unit"
+    },
+    {
+     "name": "location"
+    },
+    {
+     "name": "purchase_date"
+    },
+    {
+     "name": "expiry_date"
+    },
+    {
+     "name": "value"
+    },
+    {
+     "name": "condition"
+    },
+    {
+     "name": "notes"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "consumption_rate_per_day"
+    },
+    {
+     "name": "quantity_as_of"
+    },
+    {
+     "name": "last_purchase_qty"
+    },
+    {
+     "name": "consumption_rate_source"
+    },
+    {
+     "name": "item_type"
+    },
+    {
+     "name": "target_quantity"
+    },
+    {
+     "name": "unit_weight_kg"
+    },
+    {
+     "name": "unit_size"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_inventory_category",
+     "column": "category_id",
+     "onDelete": "SET NULL",
+     "references": {
+      "table": "PGD_InventoryCategory",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Expenses",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "date"
+    },
+    {
+     "name": "title"
+    },
+    {
+     "name": "title_embedding"
+    },
+    {
+     "name": "amount"
+    },
+    {
+     "name": "currency"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "payment_method"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "description_embedding"
+    },
+    {
+     "name": "deleted_at"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_expenses_spendingcategories",
+     "column": "category_id",
+     "onDelete": "SET NULL",
+     "references": {
+      "table": "PGD_SpendingCategories",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Decks",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "title"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "parent_id"
+    },
+    {
+     "name": "card_count"
+    },
+    {
+     "name": "learned_count"
+    },
+    {
+     "name": "due_count"
+    },
+    {
+     "name": "last_review_date"
+    },
+    {
+     "name": "title_embedding"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_decks_decks",
+     "column": "parent_id",
+     "onDelete": "CASCADE",
+     "references": {
+      "table": "PGD_Decks",
+      "column": "id"
+     }
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_RecurringExpenses",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "title"
+    },
+    {
+     "name": "title_embedding"
+    },
+    {
+     "name": "amount"
+    },
+    {
+     "name": "currency"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "payment_method"
+    },
+    {
+     "name": "frequency"
+    },
+    {
+     "name": "next_due_date"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "description_embedding"
+    },
+    {
+     "name": "deleted_at"
+    }
+   ],
+   "foreign_keys": [
+    {
+     "name": "fk_recurringexpenses_spendingcategories",
+     "column": "category_id",
+     "onDelete": "SET NULL",
+     "references": {
+      "table": "PGD_SpendingCategories",
+      "column": "id"
+     }
+    }
+   ]
+  }
+ ]
+}

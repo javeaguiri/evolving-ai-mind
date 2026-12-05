@@ -41,6 +41,10 @@ has no `inventory_id` — a category is the item's **parent** (`PGD_Inventory.ca
 reaches its alias rows; the grid works because it reads the root table. The alias join is correct
 (`fk_inventoryalias_inventory`).
 
+**A second, found by the new check (2026-12-05):** `Spendingcategorie` (row 40) aggregates a `type`
+column from `PGD_Budgets`, which has none — every read of it fails the same way (`column budgets.type
+does not exist`, confirmed live). Left for Novia by the same procedure (AR).
+
 **Fault domains:** Generation (the domain's build wrote a child join for a parent table) — corrected
 by Novia; and Validation (nothing checks an entity's joins against the registry's foreign keys, at
 registration or since).
@@ -50,9 +54,9 @@ registration or since).
 | # | Item |
 |---|---|
 | **1** | ✅ DONE 2026-12-05 — **The design** — `arch-minds-eye.md` (`read_pages`, `propose_page_change`: params, refusals, the gate's text, memory after approval) and `arch-web-app.md` §2.3/§4.2 (Novia's write); the page-contract context row; and for item 4 the SOP's path and how Novia corrects an entity's joins (which tool reaches `PGC_EntitySchema` today, and the gap if none). Approved before code |
-| **2** | **Spec first** where a contract changes (`openapi.yaml` if any route or body does; the gate's payload), its own commit |
-| **3** | **Novia's page tools** — `read_pages` and gated `propose_page_change` in `minds-eye.mjs`, written through the page editor's write; her tool schemas and catalogue; the page-contract `PGC_SystemContext` row; on the web, the page and Pages menu read again after her write (AQ) |
-| **4** | **Troubleshooting what a panel shows** — an SOP row for page and panel data (page → panel config → source or entity → `PGC_EntitySchema` joins → registered foreign keys → the read's error), what she needs to correct an entity's joins, and a check that an entity's joins agree with the registry's foreign keys (Validation) |
+| **2** | ✅ DONE 2026-12-05 — no `openapi.yaml` change (neither tool is a route); the `pageChanged` fact in `arch-web-app.md` §4.5, committed with the design before code — **Spec first** where a contract changes (`openapi.yaml` if any route or body does; the gate's payload), its own commit |
+| **3** | ✅ BUILT 2026-12-05 — **Novia's page tools** — `read_pages` and gated `propose_page_change` in `minds-eye.mjs`, written through the page editor's write; her tool schemas and catalogue; the page-contract `PGC_SystemContext` row; on the web, the page and Pages menu read again after her write (AQ) |
+| **4** | ✅ BUILT 2026-12-05 — **Troubleshooting what a panel shows** — an SOP row for page and panel data (page → panel config → source or entity → `PGC_EntitySchema` joins → registered foreign keys → the read's error), what she needs to correct an entity's joins, and a check that an entity's joins agree with the registry's foreign keys (Validation) |
 | **5** | **A long text in a read-only grid** (backlog, 2026-12-05) — clamped, the whole text where it already opens (drawer, document, a tap on a phone). Mock-up on Money and Inventory, desktop and phone, before code |
 | **6** | **Widening a grid's column on desktop** (backlog, 2026-12-05) — dragging a heading's edge, grid and edit grid alike, the width remembered per panel on the device |
 
@@ -63,9 +67,9 @@ registration or since).
 | **AC1** | 🟡 design approved by Javear 2026-12-05 (`arch-minds-eye.md` §4.1–§4.2, `arch-web-app.md` v0.15 §2.3, §4.5); the grid mock-up (item 5) to come | The design (item 1) and the grid mock-up (item 5) approved by Javear before any of it is built | 1, 5 | Javear's approval |
 | **AC2** | ⬜ | On the web Javear asks Novia to add a panel to a page; the gate describes the change, he approves, the page draws the panel without a reload | 3 | Shown live; `PGC_Page` read back, `created_by 'novia'` |
 | **AC3** | ⬜ | In Slack Javear asks Novia to make a new page; he approves her gate and it is in the web's Pages menu | 3 | Shown live; `PGC_Page` read back |
-| **AC4** | ⬜ | A proposal failing the page contract, or onto a page that moved since she read it, is refused before the gate and at the write; nothing written | 3 | Tested through the real write, on real pages and a live registry capture |
+| **AC4** | ✅ tested 2026-12-05 — `minds-eye-pages-entities.test.mjs`: her real gate and write functions against the household's pages, the live page registry; a contract failure and a page moved between gate and write each refused, nothing written | A proposal failing the page contract, or onto a page that moved since she read it, is refused before the gate and at the write; nothing written | 3 | Tested through the real write, on real pages and a live registry capture |
 | **AC5** | ⬜ | Javear asks Novia why the Inventory document shows no aliases; she finds row 47's category join by the SOP, corrects it behind her gate, and the document shows the aliases | 4 | Shown live; her session read back |
-| **AC6** | ⬜ | An entity whose join disagrees with the registry's foreign keys is caught by the new check | 4 | Tests on the live Inventory row (before) and Recipe (passing) |
+| **AC6** | ✅ tested 2026-12-05 — `entityJoinProblems` on the live capture (`tests/fixtures/entity-registry.json`): Inventory and Spendingcategorie fail, Recipe, Flashcard and the rest pass | An entity whose join disagrees with the registry's foreign keys is caught by the new check | 4 | Tests on the live Inventory row (before) and Recipe (passing) |
 | **AC7** | ⬜ | A long text in a read-only grid is clamped and read whole, on desktop and iPhone | 5 | Shown live, and a test on a live read |
 | **AC8** | ⬜ | Javear widens a column on desktop; its width is kept on reload | 6 | Shown live |
 | **AC9** | ⬜ | Spec before code for every contract change, its own commit; every view test fed a live capture taken after the state it shows exists | all | Review as each lands, and tests |
@@ -99,3 +103,13 @@ Tools: `read_pages`, `check_entity` (read); `propose_page_change`, `propose_enti
 `sop_page_config`, `sop_panel_data`; `pageChanged` on her notification after a page write. No
 `openapi.yaml` change — neither tool is a route; the notification's fact is in `arch-web-app.md`
 §4.5. Approved by Javear ("complete the design and implement").
+
+Items 3 and 4 built: `preparePage` split from `savePage` (the editor's check, shared by her gate and
+write; `createdBy`), `pageChangeLines` (the gate's text); `entityJoinProblems` (`schema-utils.mjs`);
+in `minds-eye.mjs` `read_pages`, `check_entity`, `propose_page_change`, `propose_entity_fix`,
+`directWriteRefusal` (AS), the `pageChanged` notification, memory of both writes; seeds — the four
+tool schemas, `sop_page_config`, `sop_panel_data`, `sop_fix_authority` v3, the system prompt's SOP
+list (v43); the web region reloads the pages on a newer `pageChanged`. The check found
+`Spendingcategorie` broken too (above). The tests caught her refusal losing its explanation to the
+save's code. 2398 → 2418 tests; web build checked. **Next:** deploy (`sam deploy`, the
+system-context upsert, `deploy-web.mjs`), then Javear's live checks AC2, AC3, AC5; item 5's mock-up.

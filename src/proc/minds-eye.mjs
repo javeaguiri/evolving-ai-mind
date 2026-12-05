@@ -45,6 +45,8 @@ import { buildDialog }                                    from './step-executor.
 import { answerGate }                                     from './gates.mjs';
 import { displayProblem }                                 from './workflow-display.mjs';
 import { createReplayRun, applyBreakResolution, breakReport } from './replay.mjs';
+import { preparePage, savePage, latestRows, pageChangeLines } from './pages.mjs';
+import { entityJoinProblems }                             from '../shared/schema-utils.mjs';
 
 // The columns every read of one run takes — read_workflow_run and a test run's wake — so the two
 // cannot disagree about what she sees of a run.
@@ -84,6 +86,7 @@ const READ_TOOLS = new Set([
   'search_domain_help', 'list_tables', 'list_physical_tables',
   'run_sql', 'read_session_entry',
   'list_capabilities', 'list_schedules',
+  'read_pages', 'check_entity',
 ]);
 
 // Inline write tools — execute immediately, no confirmation gate required.
@@ -100,7 +103,8 @@ const INLINE_WRITE_TOOLS = new Set([
 // tightening later means the tightening is a thing someone has to remember.
 const GATED_WRITE_TOOLS = new Set([
   'register_workflow',
-  'propose_workflow_fix', 'propose_schema_fix', 'delete_data', 'drop_table',
+  'propose_workflow_fix', 'propose_schema_fix', 'propose_page_change', 'propose_entity_fix',
+  'delete_data', 'drop_table',
   'create_view', 'drop_view',
   'register_capability', 'call_capability', 'schedule_workflow', 'cancel_schedule',
 ]);
@@ -133,6 +137,30 @@ const SANDBOXABLE_TOOLS = new Set([
 const WAITING_TOOLS = new Set([
   'answer_gate', 'run_workflow', 'replay_run', 'resolve_replay_break',
 ]);
+
+// Tables written only by their own gated tool (docs/arch-minds-eye.md §4.2, decision AS): each has
+// a contract a generic write would step around — a page the page editor's check, an entity's joins
+// the registry's foreign keys.
+const OWN_TOOL_TABLES = {
+  PGC_Page:         'propose_page_change',
+  PGC_EntitySchema: 'propose_entity_fix',
+};
+const DATA_TOOLS = new Set(['update_data', 'insert_data', 'upsert_data', 'delete_data']);
+
+/**
+ * Why a data tool may not write this table, or null. Pure — exported for test.
+ *
+ * @param {string} action
+ * @param {object} params
+ * @returns {{ error: string } | null}
+ */
+export function directWriteRefusal(action, params = {}) {
+  if (!DATA_TOOLS.has(action)) return null;
+  const tool = OWN_TOOL_TABLES[params?.tableName];
+  return tool
+    ? { error: `${params.tableName} is written only by ${tool}, which checks it before writing — ${action} refuses it. Nothing was written.` }
+    : null;
+}
 
 /**
  * The result of a tool that is declared but not yet wired up.
@@ -663,6 +691,7 @@ async function handleGateResume(body, callback, traceId, req) {
   workingHistory.push({ role: 'tool', content: resultStr, sequence_number: currentSeq });
 
   await writeFactualMemory(action, params, result, session.id, traceId);
+  if (action === 'propose_page_change') await notifyPageChanged(callback, session.id, result, traceId);
 
   // Any gate resumption is a human touchpoint, so the action count resets here
   // rather than accumulating across approvals — this action becomes the first
@@ -1432,6 +1461,7 @@ export function gateButtonConfig(action, params = {}) {
   // plan one (sop_test_cycle). Not offered for a test copy, which is never gated.
   if (action === 'register_workflow')    return { confirmLabel: 'Register', confirmStyle: null, testLabel: 'Register and test' };
   if (action === 'propose_workflow_fix') return { confirmLabel: 'Apply',  confirmStyle: null, testLabel: 'Apply and test' };
+  if (action === 'propose_page_change' || action === 'propose_entity_fix') return { confirmLabel: 'Apply', confirmStyle: null };
   if (action === 'propose_schema_fix') {
     const isDrop = schemaOperations(params).some(op => op.operation === 'dropColumn');
     return { confirmLabel: isDrop ? 'Drop' : 'Apply', confirmStyle: isDrop ? 'danger' : null };
@@ -1612,7 +1642,7 @@ async function simulateForRegistration(steps, traceId) {
  * reports better than a simulation would, and for every other gated write, whose outcome
  * genuinely is the human's to determine.
  */
-async function preGateRefusal(action, params, traceId) {
+export async function preGateRefusal(action, params, traceId) {
   const planRefusal = testPlanRefusal(params);
   if (planRefusal) return planRefusal;
 
@@ -1656,7 +1686,77 @@ async function preGateRefusal(action, params, traceId) {
 
   if (action === 'propose_schema_fix') return schemaOperationsRefusal(params);
 
+  if (action === 'delete_data') return directWriteRefusal(action, params);
+
+  if (action === 'propose_page_change') {
+    const prepared = await preparePage(params?.pageKey, pageBody(params));
+    return prepared.refusal ? pageRefusal(prepared.refusal) : null;
+  }
+
+  if (action === 'propose_entity_fix') {
+    const checked = await checkEntityFix(params);
+    return checked.error ? checked : null;
+  }
+
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// propose_page_change and propose_entity_fix (docs/arch-minds-eye.md §4.2)
+// ---------------------------------------------------------------------------
+
+/** The page editor's save body from her call: the page whole. */
+function pageBody(params = {}) {
+  const { baseVersion, title, after, panels } = params;
+  return { baseVersion, title, after, panels };
+}
+
+/** A refused page save, told to her: the save's own code and detail, and that nothing was written. */
+function pageRefusal({ status, body }, { approved = false } = {}) {
+  const why = {
+    page_moved:   'the page moved since you read it — read_pages again and send its latest version as baseVersion',
+    page_exists:  'a page with this key exists — send its latest version as baseVersion to change it, or choose another key',
+    invalid_page: 'the page fails its contract (sop_page_config) — correct every problem and send the whole page again',
+  }[body.error] ?? body.message ?? body.error;
+  return { ...body, code: body.error, status, error: `${approved ? 'Approved, but not written' : 'Not sent for approval — nothing was written'}: ${why}.` };
+}
+
+/** Every entity and the PGD tables, as entityJoinProblems reads them. */
+async function readEntityRegistry() {
+  const [entities, tables] = await Promise.all([
+    getRows('PGC_EntitySchema', [], 'entity_name ASC', 1000, undefined, ['id', 'entity_name', 'domain', 'root_table', 'joins', 'aggregations']),
+    getRows('PGC_Schema', [{ column: 'target', op: 'eq', value: 'pgd' }], undefined, 1000, undefined, ['table_name', 'columns', 'foreign_keys']),
+  ]);
+  if (entities.truncated || tables.truncated) throw new Error('the registry read was cut short — nothing checked');
+  return { entities: entities.rows ?? [], tables: tables.rows ?? [] };
+}
+
+/** An entity fix checked against the registry: the entity as it is, and as proposed, or why not. */
+async function checkEntityFix(params = {}) {
+  const { entityName, joins, aggregations } = params;
+  if (!entityName || !Array.isArray(joins) || !Array.isArray(aggregations)) {
+    return { error: 'entityName, joins and aggregations are required — the joins and aggregations whole, as they should be. Nothing was written.' };
+  }
+  const { entities, tables } = await readEntityRegistry();
+  const entity = entities.find(e => e.entity_name === entityName);
+  if (!entity) return { error: `No entity "${entityName}" in PGC_EntitySchema. Nothing was written.` };
+  const proposed = { ...entity, joins, aggregations };
+  const { problems, joins: relations } = entityJoinProblems(proposed, tables);
+  if (problems.length) return { error: 'Not sent for approval — nothing was written: the entity would still fail its reads. Correct these and send it again.', problems };
+  return { entity, proposed, relations };
+}
+
+/** Novia's notification that a page was written, with the fact the web draws it again by (arch-web-app.md §4.5). */
+async function notifyPageChanged(callback, sessionId, result, traceId) {
+  if (!callback || !result?.success) return;
+  await enqueueCallback(callback, {
+    type:        'HUMAN_NOTIFICATION',
+    format:      'markdown',
+    traceId,
+    message:     `Page \`${result.pageKey}\` saved as v${result.version}.`,
+    sessionId,
+    pageChanged: { pageKey: result.pageKey, version: result.version },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -2055,7 +2155,7 @@ export function displayLine(display) {
   return parts.join(' · ') || '_(empty)_';
 }
 
-async function buildGateText(action, params, traceId) {
+export async function buildGateText(action, params, traceId) {
   try {
     switch (action) {
 
@@ -2347,6 +2447,30 @@ async function buildGateText(action, params, traceId) {
         return `**Cancel schedule: \`${scheduleName}\`**\n\nIt stops firing. The workflow it runs is not affected.`;
       }
 
+      case 'propose_page_change': {
+        const prepared = await preparePage(params.pageKey, pageBody(params));
+        const current  = prepared.current ?? (prepared.latest ?? []).find(p => p.pageKey === params.pageKey);
+        return [
+          ...pageChangeLines(current, { pageKey: params.pageKey, title: params.title, panels: params.panels ?? [], after: params.after }),
+          '',
+          prepared.refusal ? `Checked against the page contract: **refused** (${prepared.refusal.body.error}) — applying will write nothing.` : 'Checked against the page contract: **passed**',
+        ].join('\n');
+      }
+
+      case 'propose_entity_fix': {
+        const checked = await checkEntityFix(params);
+        const show = e => [
+          ...(e.joins ?? []).map(j => `- join \`${j.alias || j.table}\` → \`${j.table}\` on \`${j.on}\``),
+          ...(e.aggregations ?? []).map(a => `- aggregation \`${a.outputKey}\` from \`${a.alias}\`: ${(a.columns ?? []).join(', ') || 'every column'}`),
+        ].join('\n') || '- _none_';
+        if (checked.error) return `**Fix entity: \`${params.entityName}\`**\n\n${checked.error}`;
+        return [
+          `**Fix entity: \`${params.entityName}\`** (root \`${checked.entity.root_table}\`)`,
+          '', '**Now:**', show(checked.entity), '', '**After:**', show(checked.proposed), '',
+          `Checked against the registry's foreign keys: **passed** — ${checked.relations.map(r => `\`${r.alias}\` a ${r.relation}`).join(', ') || 'no joins'}`,
+        ].join('\n');
+      }
+
       default:
         return `**Proposed action:** \`${action}\`\n\`\`\`json\n${JSON.stringify(params, null, 2)}\n\`\`\``;
     }
@@ -2360,9 +2484,30 @@ async function buildGateText(action, params, traceId) {
 // Execute a write tool (inline or gated)
 // ---------------------------------------------------------------------------
 
-async function executeWriteTool(action, params, traceId) {
+export async function executeWriteTool(action, params, traceId) {
   try {
+    const ownTool = directWriteRefusal(action, params);
+    if (ownTool) return ownTool;
     switch (action) {
+
+      case 'propose_page_change': {
+        const saved = await savePage(params.pageKey, pageBody(params), { createdBy: 'novia' });
+        if (saved.status !== 200) return pageRefusal(saved, { approved: true });
+        return { success: true, ...saved.body };
+      }
+
+      case 'propose_entity_fix': {
+        const checked = await checkEntityFix(params);
+        if (checked.error) return checked;
+        const resp = await updateRows('PGC_EntitySchema', [{ column: 'id', op: 'eq', value: checked.entity.id }],
+          { joins: checked.proposed.joins, aggregations: checked.proposed.aggregations });
+        return {
+          success: resp.success !== false,
+          entityName: params.entityName,
+          joins: { from: checked.entity.joins, to: checked.proposed.joins },
+          aggregations: { from: checked.entity.aggregations, to: checked.proposed.aggregations },
+        };
+      }
 
       case 'update_data': {
         const { tableName, filters = [], updates = {} } = params;
@@ -3035,6 +3180,18 @@ async function writeFactualMemory(action, params, result, sessionId, traceId) {
         : '';
       const displayNote = result.display ? ` display: ${JSON.stringify(result.display.from)} → ${JSON.stringify(result.display.to)}.` : '';
       content = `Session ${sessionId}: fixed ${workflowName} v${(result.newVersion ?? 1) - 1}→v${result.newVersion ?? '?'}. ${diffSummary}${countNote}.${displayNote} Outcome: ${result.success ? 'success' : 'failed'}.`;
+
+    } else if (action === 'propose_page_change') {
+      scope   = { table: 'PGC_Page', page: params.pageKey };
+      content = result.success
+        ? `Session ${sessionId}: page ${params.pageKey} written as v${result.version} (${(params.panels ?? []).length} panels) through propose_page_change.`
+        : `Session ${sessionId}: page ${params.pageKey} change refused at the write — ${result.error}`;
+
+    } else if (action === 'propose_entity_fix') {
+      scope   = { table: 'PGC_EntitySchema', entity: params.entityName };
+      content = result.success
+        ? `Session ${sessionId}: entity ${params.entityName} joins ${JSON.stringify((result.joins?.to ?? []).map(j => j.on))} and aggregations ${JSON.stringify((result.aggregations?.to ?? []).map(a => a.outputKey))} through propose_entity_fix (were joins ${JSON.stringify((result.joins?.from ?? []).map(j => j.on))}).`
+        : `Session ${sessionId}: entity ${params.entityName} fix refused at the write — ${result.error}`;
 
     } else if (action === 'register_workflow') {
       const { name, domain = null } = params;
@@ -3772,7 +3929,7 @@ export function projectWorkflowRun({ run, workflow = null, stepRows = [], outlin
 // Execute a read tool and return the result object
 // ---------------------------------------------------------------------------
 
-async function executeReadTool(action, params, traceId, session) {
+export async function executeReadTool(action, params, traceId, session) {
   try {
     switch (action) {
 
@@ -4040,6 +4197,24 @@ async function executeReadTool(action, params, traceId, session) {
             columns: (r.columns ?? []).map(c => c.name),
           })),
         };
+      }
+
+      case 'read_pages': {
+        const resp = await getRows('PGC_Page', [], 'id DESC', undefined, undefined, ['page_key', 'version', 'title', 'position', 'panels']);
+        if (resp.truncated) return { error: 'PGC_Page read was cut short — pages withheld', total_matching: resp.total_matching };
+        // Titles as stored (text or a language map), so a page sent back whole keeps its own.
+        const pages = latestRows(resp.rows ?? []).map(r => ({ pageKey: r.page_key, version: r.version, title: r.title, position: r.position, panels: r.panels }));
+        if (params.pageKey === undefined) return { count: pages.length, pages };
+        const page = pages.find(p => p.pageKey === params.pageKey);
+        return page ?? { error: `No page "${params.pageKey}". Pages: ${pages.map(p => p.pageKey).join(', ')}` };
+      }
+
+      case 'check_entity': {
+        const { entities, tables } = await readEntityRegistry();
+        const chosen = params.entityName === undefined ? entities : entities.filter(e => e.entity_name === params.entityName);
+        if (!chosen.length) return { error: `No entity "${params.entityName}". Entities: ${entities.map(e => e.entity_name).join(', ')}` };
+        const results = chosen.map(e => ({ entityName: e.entity_name, domain: e.domain, rootTable: e.root_table, ...entityJoinProblems(e, tables) }));
+        return { count: results.length, failing: results.filter(r => r.problems.length).length, entities: results };
       }
 
       case 'list_physical_tables': {
