@@ -50,13 +50,13 @@
   },
   {
     "page_key": "laurie-s",
-    "version": 7,
+    "version": 9,
     "title": "Laurie’s",
     "position": 40,
     "panels": [
-      {"id":"inventory","kind":"records","title":"Inventory","width":"full","config":{"entity":"Inventory","columns":["name","quantity","unit","item_type","target_quantity","unit_weight_kg","unit_size","purchase_date","consumption_rate_per_day","notes"]}},
+      {"id":"review-inventory","kind":"summary","title":"Review Inventory","width":"full","config":{"widget":"report","workflow":"review_inventory"}},
       {"id":"process-receipt","kind":"summary","title":"Process Receipt","width":"1/2","config":{"widget":"report","workflow":"process_receipt"}},
-      {"id":"ask-about-recipes","kind":"minds_eye","title":"Ask about Recipes","width":"1/2","config":{"domain":"recipes"}},
+      {"id":"ask-about-recipes","kind":"minds_eye","title":"Ask Novia about Recipes","width":"1/2","config":{"domain":"recipes"}},
       {"id":"add-recipe","kind":"workflow","title":"Add Recipe","width":"1/2","config":{"workflow":"add_recipe"}}
     ]
   }
