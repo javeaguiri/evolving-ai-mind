@@ -8,6 +8,7 @@
 
 import { describe, it, afterEach } from 'node:test';
 import assert                      from 'node:assert/strict';
+import { readFileSync }            from 'node:fs';
 import { SQSClient }               from '@aws-sdk/client-sqs';
 
 import { displayProblem, resolveRunLabel }                     from '../../src/proc/workflow-display.mjs';
@@ -95,18 +96,20 @@ describe('parseRunsQuery', () => {
   });
 });
 
-describe('toRunsPage — visibility after the bound, cursor at the last run examined', () => {
+describe('toRunsPage — the first limit runs the principal may see', () => {
   const wfs = new Map([[1, { name: 'w', display: { label: 'Do it' } }]]);
   const row = (id, callback) => ({ id, workflow_id: 1, label: id === 9 ? 'Nov' : null, status: 'completed', started_at: null, created_at: `t${id}`, callback });
   const member = { user: 'sub-a', roles: ['household'] };
 
-  it('drops runs the principal may not see without moving the cursor back', () => {
+  it('drops runs the principal may not see; more when another listed run remains, the cursor at the page\'s last', () => {
     const rows = [row(9, { provider: 'web', channel: 'sub-b' }), row(8, { provider: 'slack', channel: 'C1' }), row(7, null)];
-    const page = toRunsPage(rows, wfs, member, 2);
+    const page = toRunsPage(rows, wfs, member, 1);
     assert.deepEqual(page.runs.map(r => r.runId), [8]);
     assert.equal(page.cursor, 8);
     assert.equal(page.more, true);
     assert.deepEqual(page.runs[0], { runId: 8, workflowName: 'w', workflowLabel: 'Do it', labelFallback: false, label: null, status: 'completed', startedAt: 't8' });
+    const all = toRunsPage(rows, wfs, member, 2);
+    assert.deepEqual([all.runs.map(r => r.runId), all.cursor, all.more], [[8, 7], 7, false]);
   });
 
   it('names a workflow with no stored label — a system workflow — by its humanised name', () => {
@@ -116,15 +119,60 @@ describe('toRunsPage — visibility after the bound, cursor at the last run exam
     assert.deepEqual([gone.runs[0].workflowName, gone.runs[0].workflowLabel], [null, null]);
   });
 
-  it('Novia\'s test runs are never listed, and the cursor still passes them', () => {
-    const page = toRunsPage([row(9, { provider: 'novia', sessionId: 1 }), row(8, { provider: 'slack', channel: 'C1' })], wfs, member, 1);
-    assert.deepEqual(page.runs, []);
-    assert.equal(page.cursor, 9);
-    assert.equal(page.more, true);
+  it('Novia\'s test runs are never listed, nor make more; the cursor passes them', () => {
+    const page = toRunsPage([row(9, { provider: 'slack', channel: 'C1' }), row(8, { provider: 'novia', sessionId: 1 })], wfs, member, 1);
+    assert.deepEqual(page.runs.map(r => r.runId), [9]);
+    assert.equal(page.cursor, 8);
+    assert.equal(page.more, false);
   });
 
   it('an empty page has no cursor', () => {
     assert.deepEqual(toRunsPage([], wfs, member, 20), { runs: [], cursor: null, more: false });
+  });
+});
+
+describe('GET /proc/runs — reads on past runs it does not list (Sprint 21 item 8)', () => {
+  afterEach(() => { globalThis.fetch = realFetch; });
+  // Inventory's runs as read live: Novia's five test runs of 2026-12-01 (1111-1115) among the newest ten.
+  const inventory = JSON.parse(readFileSync(new URL('../fixtures/runs-inventory.json', import.meta.url))).rows;
+  const sub = inventory.find(r => r.callback?.provider === 'web').callback.channel;
+
+  /** SERV answering from the live rows: workflow ids, then runs below `id lt`, newest first, `limit` of them. */
+  function stubInventory() {
+    return stubServ((path, body) => {
+      if (body.tableName === 'PGC_Workflow') return { rows: [{ id: 358, name: 'process_receipt', display: null }, { id: 359, name: 'review_inventory', display: null }] };
+      const below = body.filters.find(f => f.column === 'id')?.value ?? Infinity;
+      return { rows: inventory.filter(r => r.id < below).slice(0, body.limit) };
+    });
+  }
+  const list = query => handle({ method: 'GET', proxy: 'runs', route: 'runs', headers: { 'x-principal-user': sub }, query: { domain: 'inventory', ...query }, correlationId: 'c' });
+
+  it('a page of 10 holds ten runs, none of Novia\'s, and more', async () => {
+    process.env.HOUSEHOLD_PRINCIPALS = sub;
+    const calls = stubInventory();
+    const body = JSON.parse((await list({ limit: '10' })).body);
+    const expected = inventory.filter(r => r.callback?.provider !== 'novia').slice(0, 10).map(r => r.id);
+    assert.deepEqual(body.runs.map(r => r.runId), expected);
+    assert.equal(body.more, true);
+    assert.equal(body.cursor, expected.at(-1));
+    assert.ok(calls.filter(c => c.body.tableName === 'PGC_WorkflowRun').length >= 2, 'read on past the test runs');
+  });
+
+  it('5 holds five, and the next page starts at the cursor with no run twice', async () => {
+    process.env.HOUSEHOLD_PRINCIPALS = sub;
+    stubInventory();
+    const first = JSON.parse((await list({ limit: '5' })).body);
+    const next  = JSON.parse((await list({ limit: '5', before: String(first.cursor) })).body);
+    const shown = [...first.runs, ...next.runs].map(r => r.runId);
+    assert.deepEqual(shown, inventory.filter(r => r.callback?.provider !== 'novia').slice(0, 10).map(r => r.id));
+  });
+
+  it('the last page says no more', async () => {
+    process.env.HOUSEHOLD_PRINCIPALS = sub;
+    stubInventory();
+    const body = JSON.parse((await list({ limit: '100' })).body);
+    assert.equal(body.runs.length, inventory.filter(r => r.callback?.provider !== 'novia').length);
+    assert.equal(body.more, false);
   });
 });
 

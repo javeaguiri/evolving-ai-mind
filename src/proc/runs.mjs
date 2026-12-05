@@ -59,18 +59,22 @@ export function toRunSummary(r, wf, locale = process.env.HOUSEHOLD_LOCALE) {
 }
 
 /**
- * Shape one page from up to limit + 1 runs, newest first. Runs the principal may not see, and
- * Novia's test runs, are dropped after the bound, so the cursor is the last run examined, not the
- * last returned.
+ * Shape one page from runs read newest first: the first `limit` the principal may see, Novia's
+ * test runs never among them. `more` when another listed run remains past the page; the cursor is
+ * then the page's last run, else the last run examined — so a read past it starts where it stops.
  *
- * @param {object[]} rows        PGC_WorkflowRun rows (RUN_COLUMNS)
+ * @param {object[]} rows        PGC_WorkflowRun rows (RUN_COLUMNS), newest first
  * @param {Map<number, object>} workflows  id → { name, display }
  */
 export function toRunsPage(rows, workflows, principal, limit) {
-  const examined = rows.slice(0, limit);
-  const runs = examined.filter(r => !isNoviaTestRun(r) && canSeeRun(principal, r)).map(r => toRunSummary(r, workflows.get(r.workflow_id)));
-  return { runs, cursor: examined.length ? examined[examined.length - 1].id : null, more: rows.length > limit };
+  const listed = rows.filter(isListed(principal));
+  const page   = listed.slice(0, limit);
+  const more   = listed.length > limit;
+  const cursor = more ? page.at(-1).id : rows.at(-1)?.id ?? null;
+  return { runs: page.map(r => toRunSummary(r, workflows.get(r.workflow_id))), cursor, more };
 }
+
+const isListed = principal => r => !isNoviaTestRun(r) && canSeeRun(principal, r);
 
 async function listRuns(principal, { workflow, domain, status, limit, before }) {
   const filters = [];
@@ -83,11 +87,18 @@ async function listRuns(principal, { workflow, domain, status, limit, before }) 
     if (!ids.length) return { runs: [], cursor: null, more: false };
     filters.push({ column: 'workflow_id', op: 'in', value: ids });
   }
-  if (status)          filters.push({ column: 'status', op: 'eq', value: status });
-  if (before !== null) filters.push({ column: 'id',     op: 'lt', value: before });
+  if (status) filters.push({ column: 'status', op: 'eq', value: status });
 
-  const runResp = await getRows('PGC_WorkflowRun', filters, 'id DESC', limit + 1, undefined, RUN_COLUMNS);
-  const rows    = runResp.rows ?? [];
+  // Read on past runs that are not listed until one more than the page is found, or none remain.
+  const rows = [];
+  for (let from = before; ;) {
+    const read  = await getRows('PGC_WorkflowRun', [...filters, ...(from !== null ? [{ column: 'id', op: 'lt', value: from }] : [])],
+      'id DESC', limit + 1, undefined, RUN_COLUMNS);
+    const batch = read.rows ?? [];
+    rows.push(...batch);
+    if (batch.length < limit + 1 || rows.filter(isListed(principal)).length > limit) break;
+    from = batch.at(-1).id;
+  }
   const wfIds   = [...new Set(rows.map(r => r.workflow_id))];
   const wfResp  = wfIds.length
     ? await getRows('PGC_Workflow', [{ column: 'id', op: 'in', value: wfIds }], undefined, undefined, undefined, ['id', 'name', 'display'])
