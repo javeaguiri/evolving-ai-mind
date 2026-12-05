@@ -40,6 +40,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | **6** | ⬜ ***Copy to a new page* as a copy icon** (added 2026-12-05, Javear): the domain page's text button becomes an icon button beside the title, as ✎ is — two superimposed pages, an inline SVG; its words kept as its label and tooltip. Web renderer only |
 | **7** | ⬜ **A workflow panel's runs read on as scrolled** (added 2026-12-05, Javear): today a workflow panel lists its newest `limit` runs (5 unless set) and stops — on Home's *Budget* and a domain page's *Workflows* alike. Its list reads on as its end comes into view, a page of `limit` at a time, from `GET /runs`'s `cursor` and `more`, as a records panel does (*Show more* too). Web renderer only |
 | **8** | ⬜ **A runs page lists `limit` runs the principal may see** (added 2026-12-05, Javear: *runs listed* seemed to do nothing on Home's *Inventory Workflows*). Cause (Execution, `/proc`): `toRunsPage` drops Novia's test runs after the bound — Inventory's newest 10 runs hold five of hers (1111–1115, 2026-12-01), so 10 showed five and 5 showed four. `GET /runs` reads on past runs it may not list until `limit` are found or none remain; `more` true only when another listed run remains. Spec first (`openapi.yaml`, own commit) |
+| **9** | ⬜ **A long text by its length, not its type** (added 2026-12-05, Javear): decision AF gave the opening box to `text` columns only — but a `varchar` with no length is the same type to Postgres, and which a column got was the table's designer's choice: `PGD_RecipeIngredients.preparation_note` (`varchar`) is one line, while `item_type`, `unit_size`, `tags` (`text`) open a box. Every free-text column — `text` or `varchar`, not a key, not a fixed set of values — is a long text, and it opens larger only when its text does not fit its cell or holds a line break, typing past the edge included (option 1). Web renderer only |
 
 ## Acceptance Criteria
 
@@ -57,6 +58,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | **AC10** | ⬜ | A domain page offers *Copy to a new page* as a copy icon beside its title, named on hover and to a screen reader | 6 | Shown live |
 | **AC11** | ⬜ | A workflow panel with more runs than its `limit` reads the rest as Javear scrolls, on Home's *Budget* and a domain page's *Workflows* | 7 | Shown live, and a test drawing a real runs read with `more` |
 | **AC12** | ⬜ | Home's *Inventory Workflows* lists as many runs as *runs listed* says while that many exist, Novia's test runs never among them or counted | 8 | Shown live; tested on Inventory's real run sequence |
+| **AC13** | ⬜ | In an edit grid a long `varchar` (*Preparation note*) opens larger when its text does not fit, and a short `text` (*Unit size*) stays one line when it does | 9 | Shown live, and a test on a live schema read |
 
 ## Retro lessons to apply (sprint-20)
 
