@@ -24,7 +24,7 @@ import { Drawer }              from './shell/Drawer.jsx';
 import { ErrorBoundary, Failed } from './ErrorBoundary.jsx';
 import { NeedsYou }            from './shell/NeedsYou.jsx';
 import { NewBuild }            from './shell/NewBuild.jsx';
-import { GearIcon, PencilIcon } from './shell/icons.jsx';
+import { CopyIcon, GearIcon, PencilIcon } from './shell/icons.jsx';
 import { Settings, SETTINGS_ENTRIES } from './pages/Settings.jsx';
 import { PageBody }            from './panels/PageBody.jsx';
 import { WorkflowPanel }       from './panels/WorkflowPanel.jsx';
@@ -254,8 +254,9 @@ export function Shell({ route, me, pages, domains, problem, api, onSignInRequire
               </button>
             )}
             {page.page === 'domain' && domains?.some(d => d.domain === page.params.domain) && (
-              <button type="button" className="btn sm" onClick={() => navigate(`/p/new?from=${encodeURIComponent(page.params.domain)}`)}>
-                {t('editor.copyDomain')}
+              <button type="button" className="ib" onClick={() => navigate(`/p/new?from=${encodeURIComponent(page.params.domain)}`)}
+                aria-label={t('editor.copyDomain')} title={t('editor.copyDomain')}>
+                <CopyIcon />
               </button>
             )}
           </div>

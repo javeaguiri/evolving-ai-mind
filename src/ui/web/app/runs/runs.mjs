@@ -46,6 +46,18 @@ export function panelWorkflows(config, domains) {
 }
 
 /**
+ * A workflow panel's runs with the next page of GET /runs added: each run once, newest first; the
+ * page's cursor and `more` now the read's.
+ *
+ * @param {{ runs: object[] }} held
+ * @param {{ runs: object[], cursor: number|null, more: boolean }} page
+ */
+export function addRunsPage(held, page) {
+  const seen = new Set(held.runs.map(r => r.runId));
+  return { runs: [...held.runs, ...page.runs.filter(r => !seen.has(r.runId))], cursor: page.cursor, more: page.more };
+}
+
+/**
  * The thread with a new page of messages added: each message once, in the order sent.
  *
  * @param {object[]} held

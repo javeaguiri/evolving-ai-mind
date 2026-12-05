@@ -23,9 +23,10 @@ import { formatValue, isNumericColumn }   from '../../src/ui/web/app/records/for
 import { rowsRequest, appendPage, mergeColumns, titleColumn, initialView, viewKey } from '../../src/ui/web/app/records/query.mjs';
 import { inputsOf, initialValues, isChanged, fieldProblems, formValues, answerFor, gridOf, gridSections, moveCell, listColumns, revealContent } from '../../src/ui/web/app/gates/gate.mjs';
 import { liveScript, isNewBuild } from '../../src/ui/web/app/shell/version.mjs';
-import { runName, panelWorkflows, foldPoint, addMessages, threadDelay, isActive, isWorking, THREAD_POLL_MS, THREAD_POLL_MAX_MS } from '../../src/ui/web/app/runs/runs.mjs';
+import { runName, panelWorkflows, foldPoint, addMessages, addRunsPage, threadDelay, isActive, isWorking, THREAD_POLL_MS, THREAD_POLL_MAX_MS } from '../../src/ui/web/app/runs/runs.mjs';
 import { pageItems, domainItems, sectionOf, currentItem, gateHeadline, relativeAge, pollDelay, POLL_MS, POLL_MAX_MS } from '../../src/ui/web/app/shell/nav.mjs';
 import { mergeConversation } from '../../src/proc/minds-eye-sessions.mjs';
+import { toRunsPage }        from '../../src/proc/runs.mjs';
 import { sessionName, addConversation, groupTurns, repliesMissing, conversationDelay, readCollapsed, writeCollapsed, withSession, answerable, answerField, answersFrom, RADIO_LIMIT, stillExpecting, personCount, panelTopic, sessionsQuery, startBody, labelBody, clampWidth, readWidth, writeWidth, WIDTH_KEY, DEFAULT_WIDTH, MIN_WIDTH, EXPECT_MS, COLLAPSED_KEY, WORKING_POLL_MS, WAITING_POLL_MS, POLL_MAX_MS as CONVO_MAX_MS, ROUND_CEILING_MS } from '../../src/ui/web/app/minds-eye/conversation.mjs';
 
 const APP_DIR = new URL('../../src/ui/web/app/', import.meta.url).pathname;
@@ -722,7 +723,7 @@ describe('components and catalog', () => {
 
   it('a domain page draws its workflow panel; a run page its thread', () => {
     const domains = [{ domain: 'pantry', label: 'Pantry', workflows: [{ name: 'restock', label: 'Restock' }] }];
-    assert.match(draw('/d/pantry', { domains }), /<h1>Pantry<\/h1><button type="button" class="btn sm">Copy to a new page<\/button><\/div><div class="panels"><section class="panel w-full" aria-label="Workflows"><div class="phead"><h2>Workflows<\/h2><\/div><div class="btnrow"><button type="button" class="btn primary">Restock<\/button>/);
+    assert.match(draw('/d/pantry', { domains }), /<h1>Pantry<\/h1><button type="button" class="ib" aria-label="Copy to a new page" title="Copy to a new page"><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><\/button><\/div><div class="panels"><section class="panel w-full" aria-label="Workflows"><div class="phead"><h2>Workflows<\/h2><\/div><div class="btnrow"><button type="button" class="btn primary">Restock<\/button>/);
     assert.match(draw('/runs/42'), /<h1>Run 42<\/h1><\/div><div class="panel w-full"><p class="muted">Loading…<\/p><\/div>/);
     assert.match(draw('/p/money?run=42'), /aria-label="Run 42"><div class="dh">.*<a href="\/runs\/42">Open as a page<\/a>.*Loading…/);
   });
@@ -742,6 +743,34 @@ describe('components and catalog', () => {
     assert.match(html, /<span class="lbl">November<\/span><span class="pill wait">Needs you<\/span><span class="when"><time dateTime="2026-11-17T10:00:00Z">2 hours ago<\/time> · #9<\/span>/);
     assert.match(html, /<span class="lbl">Edit budget · Nov 1<\/span><span class="pill bad">Failed<\/span>/);
     assert.match(html, /<span class="lbl">October<\/span><span class="when">/, 'a finished run says nothing of its state');
+  });
+
+  // Inventory's runs as GET /proc/runs read them live (Sprint 21 item 7): a page of five with more.
+  const INVENTORY_RUNS = JSON.parse(readFileSync(new URL('../fixtures/runs-inventory.json', import.meta.url))).rows;
+  const RUNS_WFS = new Map([[358, { name: 'process_receipt', display: null }], [359, { name: 'review_inventory', display: null }]]);
+  const runsPage = (rows, limit) => toRunsPage(rows, RUNS_WFS, { user: INVENTORY_RUNS[0].callback.channel, roles: ['household'] }, limit);
+
+  it('the workflow list reads on: its runs in a scrolling body that ends in Show more while GET /runs has more', () => {
+    const page = runsPage(INVENTORY_RUNS, 5);
+    assert.equal(page.more, true);
+    const list = more => ui.renderToString(ui.createElement(ui.WorkflowList, {
+      workflows: [{ name: 'process_receipt', label: 'Process receipt' }, { name: 'review_inventory', label: 'Review inventory' }],
+      runs: page.runs, where: WHERE, onStart() {}, onOpen() {}, problem: null, starting: false, more, onMore() {},
+    })).replace(/<!-- -->/g, '');
+    const html = list(true);
+    assert.match(html, /<div class="pbody"><ul class="runs">/);
+    assert.equal((html.match(/<li>/g) ?? []).length, 5);
+    assert.match(html, /<\/ul><div class="more"><button type="button" class="btn">Show more<\/button><\/div><\/div>/);
+    assert.doesNotMatch(list(false), /Show more/, 'the last page ends without it');
+  });
+
+  it('the next page of runs adds on: each run once, newest first, the read\'s cursor and more', () => {
+    const first = runsPage(INVENTORY_RUNS, 5);
+    const next  = runsPage(INVENTORY_RUNS.filter(r => r.id < first.cursor), 5);
+    const held  = addRunsPage(addRunsPage(first, next), next);
+    const listed = INVENTORY_RUNS.filter(r => r.callback?.provider !== 'novia').slice(0, 10).map(r => r.id);
+    assert.deepEqual(held.runs.map(r => r.runId), listed);
+    assert.deepEqual([held.cursor, held.more], [next.cursor, next.more]);
   });
 
   it('the workflow list, empty: one workflow named, or the domain\'s', () => {

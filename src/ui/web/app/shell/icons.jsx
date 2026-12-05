@@ -23,3 +23,7 @@ export const GearIcon = () => (
 export const PencilIcon = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" {...svg}><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
 );
+
+export const CopyIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" {...svg}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>
+);

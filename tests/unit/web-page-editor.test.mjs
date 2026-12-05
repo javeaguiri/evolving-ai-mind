@@ -265,7 +265,7 @@ describe('the editor drawn', () => {
     assert.match(shell('/'), /<h1>Home<\/h1><button type="button" class="ib" aria-label="Edit page"/);
     const domain = shell('/d/inventory');
     assert.doesNotMatch(domain, /Edit page/);
-    assert.match(domain, />Copy to a new page<\/button>/);
+    assert.match(domain, /<h1>Inventory<\/h1><button type="button" class="ib" aria-label="Copy to a new page" title="Copy to a new page"><svg/, 'a copy icon, named');
     assert.match(shell('/p/new'), /<h1>New page<\/h1>|Loading…/);
   });
 });
