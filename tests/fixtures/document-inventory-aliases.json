@@ -1,0 +1,66 @@
+{
+ "captured": "2026-12-05T16:45:54.399Z",
+ "note": "SERV getEntity Inventory 2 withVersion, after session 1443 fixed the entity (Sprint 22): its PGD_InventoryAlias children as the document reads them, and the alias table's registered columns.",
+ "children": {
+  "PGD_InventoryAlias": [
+   {
+    "id": 2,
+    "created_at": {},
+    "updated_at": {},
+    "inventory_id": 2,
+    "alias_name": "CAFE MOLIDO TUESTE NAT",
+    "_version": "2026-08-16 07:41:05.256321+00"
+   },
+   {
+    "id": 115,
+    "created_at": {},
+    "updated_at": {},
+    "inventory_id": 2,
+    "alias_name": "CAFÉ MOLIDO 100% ARABICA INTENS.",
+    "_version": "2026-09-06 06:26:19.687465+00"
+   },
+   {
+    "id": 168,
+    "created_at": {},
+    "updated_at": {},
+    "inventory_id": 2,
+    "alias_name": "CAFE MOLIDO COLOMBIA",
+    "_version": "2026-11-03 15:29:33.333823+00"
+   },
+   {
+    "id": 488,
+    "created_at": {},
+    "updated_at": {},
+    "inventory_id": 2,
+    "alias_name": "CAFE GRAN NAT",
+    "_version": "2026-11-25 11:22:58.224269+00"
+   }
+  ]
+ },
+ "columns": [
+  {
+   "name": "id",
+   "type": "serial"
+  },
+  {
+   "name": "created_at",
+   "type": "timestamptz",
+   "nullable": false
+  },
+  {
+   "name": "updated_at",
+   "type": "timestamptz",
+   "nullable": false
+  },
+  {
+   "name": "inventory_id",
+   "type": "integer",
+   "nullable": false
+  },
+  {
+   "name": "alias_name",
+   "type": "varchar",
+   "nullable": false
+  }
+ ]
+}

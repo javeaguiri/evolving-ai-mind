@@ -49,6 +49,22 @@ export function editorFor(column) {
  */
 export const isLongText = column => editorFor(column)?.input_type === 'text';
 
+/** The widest a long text's column is drawn to fit its text, in characters; longer opens over its cell. */
+export const LONG_TEXT_FIT_MAX = 40;
+
+/**
+ * How wide a long text's column is drawn, in characters: its longest line among the grid's texts,
+ * up to LONG_TEXT_FIT_MAX. A cell sized to its column gives the table only its minimum, so without
+ * this every long text column is drawn at the minimum, whatever room the panel has. Pure.
+ *
+ * @param {string[]} texts  The column's text in every line of the grid, edits included
+ * @returns {number}
+ */
+export function longTextFit(texts) {
+  const longest = texts.reduce((most, text) => Math.max(most, ...String(text ?? '').split('\n').map(line => [...line].length)), 0);
+  return Math.min(longest, LONG_TEXT_FIT_MAX);
+}
+
 /**
  * Whether a long text's one line holds it: no line break, and no wider than its cell. Pure.
  *

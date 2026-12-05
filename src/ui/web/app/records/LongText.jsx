@@ -18,12 +18,13 @@ const PHONE = '(max-width: 640px)';
  * @param {object} props
  * @param {{ name: string, label: string }} props.field
  * @param {string} props.value
+ * @param {number} [props.fit]   The characters its column is drawn to fit (longTextFit)
  * @param {string} [props.problem]
  * @param {boolean} [props.disabled]
  * @param {(text: string) => void} props.onChange
  * @param {{ 'data-cell': string, onKeyDown: (e: object) => void }} props.inputProps  The grid's keys, while closed
  */
-export function LongText({ field, value, problem, disabled, onChange, inputProps }) {
+export function LongText({ field, value, fit = 0, problem, disabled, onChange, inputProps }) {
   const holder = useRef(null);
   const [at, setAt] = useState(null);   // where the open text area sits; null while closed
 
@@ -47,7 +48,7 @@ export function LongText({ field, value, problem, disabled, onChange, inputProps
   };
 
   return (
-    <div ref={holder} className="ltwrap">
+    <div ref={holder} className="ltwrap" style={{ '--lt-fit': `${fit}ch` }}>
       <textarea id={`f-${field.name}`} name={field.name} aria-label={field.label} aria-invalid={problem ? true : undefined} aria-expanded={open}
         data-cell={inputProps['data-cell']} className={open ? 'cell longtext open' : 'cell longtext'} rows={open ? 8 : 1} value={value}
         disabled={disabled} spellCheck

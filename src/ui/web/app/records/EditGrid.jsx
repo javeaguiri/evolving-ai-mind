@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Input }          from '../gates/Input.jsx';
 import { moveCell }       from '../gates/gate.mjs';
 import { formatValue, isNumericColumn } from './format.mjs';
-import { editorFor, editsInGrid, cellText, isLongText } from './edits.mjs';
+import { editorFor, editsInGrid, cellText, isLongText, longTextFit } from './edits.mjs';
 import { LongText }       from './LongText.jsx';
 
 /**
@@ -44,6 +44,12 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
   ];
   const editable = columns.filter(editsInGrid);
   const size     = { rows: lines.length, columns: editable.length };
+  const textOf   = (line, column) => {
+    const cells = line.added ? line.added.cells : edits.changes[line.row.id] ?? {};
+    return column.name in cells ? cells[column.name] : line.row ? cellText(line.row[column.name], column) : '';
+  };
+  // A long text's column drawn to fit its longest text, up to a limit (Sprint 22).
+  const fits = Object.fromEntries(editable.filter(isLongText).map(column => [column.name, longTextFit(lines.map(line => textOf(line, column)))]));
 
   function onKeyDown(r, c) {
     return e => {
@@ -98,7 +104,7 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
                     return <td key={column.name} className={numeric(column) ? 'num' : undefined}>{value}</td>;
                   }
                   const changed = column.name in cells;
-                  const text    = changed ? cells[column.name] : line.row ? cellText(line.row[column.name], column) : '';
+                  const text    = textOf(line, column);
                   const problem = problems[`${line.key}:${column.name}`];
                   const field    = fieldOf(column, line.key, `${lineLabel(line)} — ${column.label}`);
                   const onChange = v => (line.added ? onAddedCell(line.key, column, v) : onCell(line.row, column, v));
@@ -106,7 +112,7 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
                   return (
                     <td key={column.name} className={[changed && line.row && 'changed', problem && 'bad'].filter(Boolean).join(' ') || undefined}>
                       {isLongText(column)
-                        ? <LongText field={field} value={text} problem={problem} disabled={disabled || removed} onChange={onChange} inputProps={keys} />
+                        ? <LongText field={field} value={text} fit={fits[column.name]} problem={problem} disabled={disabled || removed} onChange={onChange} inputProps={keys} />
                         : <Input bare field={field} value={text} problem={problem} disabled={disabled || removed} onChange={onChange}
                             inputProps={{ ...keys, className: 'cell' }} />}
                     </td>

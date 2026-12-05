@@ -473,7 +473,8 @@ td.bad .cell { border-color: var(--bad); }
 select.cell { min-inline-size: 9rem; }
 /* a long text (decision AF): one line in the grid; focused, the same box opens over the page,
    anchored to its cell — the cell keeps its place while it is open */
-.ltwrap { min-inline-size: 10rem; min-block-size: 32px; }
+/* its column drawn to fit its longest text (--lt-fit, from longTextFit), between 10rem and --lt-max */
+.ltwrap { --lt-max: 40ch; min-inline-size: max(10rem, min(calc(var(--lt-fit, 0ch) + 1.5rem), var(--lt-max))); min-block-size: 32px; }
 textarea.longtext { display: block; block-size: 32px; resize: none; overflow: hidden; white-space: pre; line-height: 22px; }
 textarea.longtext.open { position: fixed; z-index: 25; block-size: auto; max-block-size: 50vh; overflow: auto; resize: vertical;
   white-space: pre-wrap; overflow-wrap: anywhere; border-color: var(--control); background: var(--paper); box-shadow: 0 10px 30px var(--shadow); }
@@ -609,6 +610,7 @@ fieldset.rest.body { display: flex; flex-direction: column; gap: 10px; }
 .cols li { display: flex; align-items: center; gap: 4px; }
 .cols label { flex: 1 1 auto; min-inline-size: 0; }
 @media (max-width: 640px) {
+  .ltwrap { --lt-max: 60vw; }
   .pctl { flex-basis: 100%; }
   .phead { flex-wrap: wrap; }
   .sheet .text { inline-size: 100%; }
