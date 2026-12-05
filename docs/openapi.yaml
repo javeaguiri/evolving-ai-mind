@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.19.1
+  version: 3.19.2
   description: >
     Self-evolving cognitive automation system.
     Slack → Lambda → PostgreSQL → LLM pipeline.
@@ -2853,9 +2853,10 @@ paths:
         the stack. Each run is checked against the principal: a web-started run must be the
         principal's own, any other needs the 'household' role. Novia's test runs (callback
         provider `novia`) are never listed — they ran against the sandbox and their messages
-        went to her session, as GET /gates leaves them out. Up to `limit` runs are examined
-        and those the principal may not see are dropped, so a page can hold fewer than `limit`;
-        `cursor` is the id of the last run examined, and `more` is true when runs past it remain.
+        went to her session, as GET /gates leaves them out. Runs are read newest first past those
+        that are not listed until `limit` are found or none remain, so a page holds `limit` runs
+        while that many exist. `more` is true when another listed run remains past the page;
+        `cursor` is then the id of the page's last run, else of the last run examined.
         `label` is the run's own label (its workflow's display.run_label, resolved once every token
         has a value) or null; the app then shows `workflowLabel` and `startedAt`. `workflowLabel`
         is resolved as a waiting gate's is, so a run and its gate name the workflow alike.
@@ -2879,7 +2880,7 @@ paths:
                 required: [runs, cursor, more]
                 properties:
                   runs:   { type: array, items: { $ref: '#/components/schemas/RunSummary' } }
-                  cursor: { type: integer, nullable: true, description: The id of the last run examined, or null when none were. }
+                  cursor: { type: integer, nullable: true, description: "The id the next page reads before: the page's last run when more remain, else the last run examined, or null when none were." }
                   more:   { type: boolean }
         '400': { description: "invalid_query — limit, before or status out of range." }
         '401': { description: principal_required }
