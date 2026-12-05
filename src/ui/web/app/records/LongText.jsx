@@ -4,13 +4,13 @@
 // src/ui/web/app/records/LongText.jsx
 //
 // A long text cell of an edit grid (docs/arch-web-app.md §6.1, decision AF): one line in the grid;
-// focused, the same text area opens larger over the page, anchored to its cell — on a phone the
-// width of the screen. Enter is a new line; Escape closes it, leaving the cell focused, and so
+// focused when its text does not fit that line, or typed past its edge, the same text area opens
+// larger over the page, anchored to its cell — on a phone the width of the screen. Enter is a new line; Escape closes it, leaving the cell focused, and so
 // does leaving it. One element throughout, so focus never moves and a phone's keyboard stays up.
 // Closed, the grid's keys move between cells as from any other.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { longTextPlace } from './edits.mjs';
+import { longTextPlace, fitsCell } from './edits.mjs';
 
 const PHONE = '(max-width: 640px)';
 
@@ -52,8 +52,8 @@ export function LongText({ field, value, problem, disabled, onChange, inputProps
         data-cell={inputProps['data-cell']} className={open ? 'cell longtext open' : 'cell longtext'} rows={open ? 8 : 1} value={value}
         disabled={disabled} spellCheck
         style={open ? { insetBlockStart: `${at.top}px`, insetInlineStart: `${at.left}px`, inlineSize: `${at.width}px` } : undefined}
-        onFocus={place} onBlur={() => setAt(null)} onKeyDown={onKeyDown}
-        onChange={e => { onChange(e.target.value); if (!open) place(); }} />
+        onFocus={e => { if (!fitsCell(e.target.value, e.target)) place(); }} onBlur={() => setAt(null)} onKeyDown={onKeyDown}
+        onChange={e => { onChange(e.target.value); if (!open && !fitsCell(e.target.value, e.target)) place(); }} />
     </div>
   );
 }

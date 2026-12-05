@@ -135,17 +135,9 @@ export function SessionList({ sessions, currentId, problem, now, locale, onOpen 
   );
 }
 
-/** A turn's calls as one line: one call says what it did; several are counted and listed under it. */
+/** A turn's calls as one folded line — Turn 3 · 1 call, Turn 4 · 3 calls — opened to list them. */
 function TurnLine({ item }) {
   const { t } = useTranslation();
-  const [first] = item.calls;
-  if (item.calls.length === 1) {
-    return (
-      <div className="turn">
-        <Markdown text={`_${t('mindsEye.turn', { turn: item.turn })} · ${first.call}_${first.detail ? ` — ${first.detail}` : ''}`} />
-      </div>
-    );
-  }
   return (
     <details className="turn">
       <summary>{t('mindsEye.turnCalls', { turn: item.turn, count: item.calls.length })}</summary>

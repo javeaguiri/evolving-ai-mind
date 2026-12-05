@@ -41,6 +41,7 @@ import { ColumnMenu, FilterChips } from '../records/SortFilter.jsx';
 import { NO_CHOICE, hasFilters, columnKind, viewerQuery, choiceFor, rowsReady, choiceKey, readChoice, writeChoice,
          withSort, withFilter, clearColumn } from '../records/sort-filter.mjs';
 import { PanelFrame }          from './PanelFrame.jsx';
+import { MoreRows }            from './MoreRows.jsx';
 
 const NONE = [];
 
@@ -141,30 +142,6 @@ function useSchema(api, config, locale, onSignInRequired, round) {
   const options = useMemo(() => Object.fromEntries(keys.filter(c => byTable[c.references.table])
     .map(c => [c.name, byTable[c.references.table]])), [keys, byTable]);
   return { schema, status, options };
-}
-
-/**
- * The end of a read that has more: read on when it scrolls into view (unless the last page was
- * refused — then only the button tries again), or when *Show more* is pressed.
- */
-function MoreRows({ onMore, paging }) {
-  const { t } = useTranslation();
-  const at = useRef(null);
-  useEffect(() => {
-    const el = at.current;
-    if (!el || paging.failed || typeof IntersectionObserver === 'undefined') return undefined;
-    const seen = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) onMore(); },
-      { root: el.closest('.pbody'), rootMargin: '0px 0px 200px 0px' });
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [onMore, paging.failed]);
-  return (
-    <div ref={at} className="more">
-      {paging.busy
-        ? <span className="muted">{t('shell.loading')}</span>
-        : <button type="button" className="btn" onClick={onMore}>{paging.failed ? t('records.moreFailed') : t('records.more')}</button>}
-    </div>
-  );
 }
 
 /**

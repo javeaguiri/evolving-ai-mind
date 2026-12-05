@@ -14,7 +14,7 @@ import * as esbuild             from 'esbuild';
 
 import { editorFor, editsInGrid, withSchema, canEdit, gridTable, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
          dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions, readReferences,
-         isLongText, longTextPlace } from '../../src/ui/web/app/records/edits.mjs';
+         isLongText, fitsCell, longTextPlace } from '../../src/ui/web/app/records/edits.mjs';
 import { rowsRequest, addPageTo, mergeColumns, shownReferences } from '../../src/ui/web/app/records/query.mjs';
 import { ApiError }    from '../../src/ui/web/app/api/client.mjs';
 
@@ -218,11 +218,11 @@ describe('what a save asks, and what it leaves', () => {
     assert.equal(addPageTo(fresh, page, 3), fresh, 'the new read arrived first: the old page is not its');
   });
   it('ApiError keeps a conflict\'s rows', () => {
-    assert.deepEqual(new ApiError(409, 'version_conflict', 'm', undefined, [{ id: 1 }]).conflicts, [{ id: 1 }]);
+    assert.deepEqual(new ApiError(409, 'version_conflict', 'm', { conflicts: [{ id: 1 }] }).conflicts, [{ id: 1 }]);
   });
   it('ApiError keeps a cycle\'s rows; cycleNames names them by label', () => {
     const cycles = [{ table: 'PGD_X', id: 1, column: 'parent_id' }, { table: 'PGD_X', id: 99, column: 'parent_id' }];
-    assert.deepEqual(new ApiError(422, 'ancestor_cycle', 'm', undefined, undefined, cycles).cycles, cycles);
+    assert.deepEqual(new ApiError(422, 'ancestor_cycle', 'm', { cycles }).cycles, cycles);
     assert.deepEqual(cycleNames(cycles, ROWS, COLUMNS), ['Shop A', '#99']);
   });
 });
@@ -255,9 +255,9 @@ describe('drawn', () => {
     onCell() {}, onAddedCell() {}, onRemove() {}, onDropAdded() {}, ...extra,
   }));
 
-  it('an editable cell is an input; a foreign key a select of its rows by label; the rest shown as read', () => {
+  it('an editable cell is an input — a free text a long text; a foreign key a select of its rows by label; the rest shown as read', () => {
     const html = grid(noEdits());
-    assert.match(html, /<input[^>]*name="1-title"[^>]*value="Shop A"/);
+    assert.match(html, /<textarea[^>]*name="1-title"[^>]*class="cell longtext" rows="1"[^>]*>Shop A<\/textarea>/);
     assert.match(html, /<select[^>]*name="1-kind_id"[^>]*><option value="">[^<]*<\/option><option value="8" selected="">Travel<\/option><\/select>/);
     assert.doesNotMatch(html, /name="1-stamp"/);
   });
@@ -266,7 +266,7 @@ describe('drawn', () => {
     let e = setCell(noEdits(), ROWS[0], by('title'), 'Shop Z');
     e = addRow(toggleRemoved(e, 2), 'new-1');
     const html = grid(e, { problems: { 'new-1:title': 'is required' } });
-    assert.match(html, /<td class="changed"><input[^>]*value="Shop Z"/);
+    assert.match(html, /<td class="changed"><div class="ltwrap"><textarea[^>]*>Shop Z<\/textarea>/);
     assert.match(html, /<tr class="new"><td class="bad">/);
     assert.match(html, /<tr class="removed">/);
     assert.match(html, /aria-label="Keep #2"[^>]*>↺</);
@@ -355,10 +355,20 @@ describe('a long text in the grid', () => {
   const READ   = readJson('tests/fixtures/source-schema-cards.json').table;
   const shown  = withSchema(mergeColumns(CARDS, READ.columns, 'en'), READ).filter(c => c.shown);
 
-  it('isLongText: a text column the grid edits — not a key, not a varchar, not a fixed set of values', () => {
+  it('isLongText: every free text the grid edits, text or varchar — not a key, not a fixed set of values (Sprint 21 item 9)', () => {
     assert.deepEqual(shown.filter(isLongText).map(c => c.name), ['front', 'back', 'tags', 'category', 'source']);
-    assert.equal(isLongText({ type: 'varchar', editable: true }), false);
+    // The live Expenses schema read: title and payment_method are varchar, description text.
+    const expenses = readJson('tests/fixtures/source-schema-expenses.json').table.columns;
+    assert.deepEqual(expenses.filter(isLongText).map(c => c.name), ['title', 'currency', 'payment_method', 'description']);
+    assert.equal(isLongText({ type: 'varchar', references: { table: 'PGD_A' } }), false);
     assert.equal(isLongText({ type: 'text', values: ['a', 'b'] }), false);
+  });
+
+  it('fitsCell: opens only when the line does not hold the text — wider than its cell, or a line break', () => {
+    assert.equal(fitsCell('kg', { scrollWidth: 60, clientWidth: 120 }), true, 'a short unit size stays one line');
+    assert.equal(fitsCell('finely chopped, then soaked overnight', { scrollWidth: 310, clientWidth: 120 }), false);
+    assert.equal(fitsCell('Iron gate,\nwrought-iron gate', { scrollWidth: 100, clientWidth: 120 }), false);
+    assert.equal(fitsCell(null, { scrollWidth: 0, clientWidth: 120 }), true);
   });
 
   it('longTextPlace: over its cell, at least 22rem, kept on the screen; a phone\'s full width', () => {

@@ -42,10 +42,20 @@ export function editorFor(column) {
 }
 
 /**
- * A long text — a `text` column without a fixed set of values — edited in a grid as one line that
- * opens larger when focused (LongText.jsx, decision AF). A `varchar` stays a one-line box.
+ * A long text — any free-text column, `text` or `varchar`, not a key and without a fixed set of
+ * values — edited in a grid as one line that opens larger when its text needs the room
+ * (LongText.jsx, decision AF; Sprint 21 item 9). The type says nothing of a text's length: an
+ * unbounded `varchar` is `text` to Postgres.
  */
-export const isLongText = column => typeOf(column) === 'text' && editorFor(column)?.input_type === 'text';
+export const isLongText = column => editorFor(column)?.input_type === 'text';
+
+/**
+ * Whether a long text's one line holds it: no line break, and no wider than its cell. Pure.
+ *
+ * @param {string} text
+ * @param {{ scrollWidth: number, clientWidth: number }} box  The closed text area's measures
+ */
+export const fitsCell = (text, box) => !String(text ?? '').includes('\n') && box.scrollWidth <= box.clientWidth;
 
 export const LONG_TEXT_WIDTH  = 352;   // 22rem: an open long text is at least this wide
 export const LONG_TEXT_HEIGHT = 220;   // room it needs below its top

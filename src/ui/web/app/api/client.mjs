@@ -13,22 +13,22 @@ import { SignInRequired } from '../auth/session.mjs';
 
 export const API_BASE = '/api/v1/ui/web';
 
+/** What a refusal carries past its code (docs/openapi.yaml WebError), kept as the error's own fields. */
+const EXTRAS = ['fields', 'conflicts', 'cycles', 'problems', 'latestVersion'];
+
 export class ApiError extends Error {
   /**
    * @param {number} status
    * @param {string} code
    * @param {string} message
-   * @param {object[]} [fields]
-   * @param {object[]} [conflicts]  version_conflict's rows that moved
-   * @param {object[]} [cycles]     ancestor_cycle's rows that would become their own ancestors
+   * @param {object} [extras]  Any of EXTRAS: invalid_fields' fields, version_conflict's conflicts,
+   *                           ancestor_cycle's cycles, invalid_page's problems, page_moved's latestVersion
    */
-  constructor(status, code, message, fields, conflicts, cycles) {
+  constructor(status, code, message, extras = {}) {
     super(message);
-    this.status    = status;
-    this.code      = code;
-    this.fields    = fields;
-    this.conflicts = conflicts;
-    this.cycles    = cycles;
+    this.status = status;
+    this.code   = code;
+    for (const key of EXTRAS) this[key] = extras?.[key];
   }
 }
 
@@ -68,7 +68,7 @@ export function createApiClient({ session, fetch }) {
     if (res.ok) return parsed;
     const error = parsed?.error;
     if (res.status === 502 || !error?.code) throw new ApiError(res.status, 'upstream_unavailable', error?.message ?? "Can't reach the home brain.");
-    throw new ApiError(res.status, error.code, error.message, error.fields, error.conflicts, error.cycles);
+    throw new ApiError(res.status, error.code, error.message, error);
   }
 
   return {
@@ -76,5 +76,7 @@ export function createApiClient({ session, fetch }) {
     get:  (path, query)  => request('GET', path, { query }),
     post: (path, body)   => request('POST', path, { body }),
     patch: (path, body)  => request('PATCH', path, { body }),
+    put:  (path, body)   => request('PUT', path, { body }),
+    delete: (path, query) => request('DELETE', path, { query }),
   };
 }

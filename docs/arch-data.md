@@ -729,9 +729,10 @@ nothing; its gates reach the web's *Needs you* from `PGC_WorkflowRun`, not from 
 ##### PGC_Page — Phase 0
 
 The household's pages (`arch-web-app.md` §2.3, §4.2): one row per page version, the latest drawn.
-An evolving artifact — written from *+ Add panel* or by Novia's gated `propose_page_change`
-(Phase 1), or until then by `dev_scripts/upsert-page.mjs` from `household/pages.json`, outside the system
-seeds; seeded with a generic, empty Home only, never a domain-specific page.
+An evolving artifact — written by the page editor (`PUT /proc/pages/{pageKey}`, Sprint 21) and, later,
+Novia's gated `propose_page_change`; `dev_scripts/upsert-page.mjs` writes from `household/pages.json`,
+outside the system seeds. Deleting a page removes every version of it (`DELETE /proc/pages/{pageKey}`;
+`PGC_TableMap.allow_delete` true). Seeded with a generic, empty Home only, never a domain-specific page.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -744,7 +745,7 @@ seeds; seeded with a generic, empty Home only, never a domain-specific page.
 | created_by | text | `seed`, `user` (the page editor or `upsert-page.mjs`), `novia` |
 | created_at | timestamptz | |
 
-**Read by** `GET /proc/pages`; Phase 0 builds the table, the seed and the read, Phase 1 the writes.
+**Read by** `GET /proc/pages`; **written by** `PUT` and `DELETE /proc/pages/{pageKey}` and `upsert-page.mjs`.
 
 ##### PGC_ChangeLog — Phase 1 (Sprint 19)
 

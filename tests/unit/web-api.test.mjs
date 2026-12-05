@@ -4,7 +4,7 @@
 // tests/unit/web-api.test.mjs
 //
 // Sprint 17 scope 1, phase B (docs/arch-web-app.md §1, §3.1, §11): WebApiFunction — the real
-// handler, with fetch stubbed so nothing reaches the network. Only the spec's eleven operations
+// handler, with fetch stubbed so nothing reaches the network. Only the spec's operations
 // reach PROC; every PROC call carries the internal key and the token's sub and nothing the
 // browser sent; errors are WebError bodies.
 
@@ -54,12 +54,12 @@ beforeEach(() => {
 afterEach(() => { globalThis.fetch = realFetch; });
 
 describe('routes — an allow-list of the spec, never a proxy', () => {
-  it('holds exactly the twenty-four UI-Web operations', () => {
+  it('holds exactly the twenty-six UI-Web operations', () => {
     assert.deepEqual(WEB_ROUTES.map(r => r.operationId).sort(), [
-      'webAnswerGate', 'webAnswerMindsEyeGate', 'webCreateSourceRecord', 'webGetDomain', 'webGetGate', 'webGetMe', 'webGetOutput', 'webGetRun',
+      'webAnswerGate', 'webAnswerMindsEyeGate', 'webCreateSourceRecord', 'webDeletePage', 'webGetDomain', 'webGetGate', 'webGetMe', 'webGetOutput', 'webGetRun',
       'webListGates', 'webListMindsEyeSessions', 'webListPages', 'webListRuns', 'webListWorkflows', 'webReadInbox',
       'webReadMindsEyeMessages', 'webReadSourceRecord', 'webReadSourceRows', 'webReadSourceSchema', 'webRenameMindsEyeSession',
-      'webSaveSourceRecord', 'webSaveSourceRows', 'webSendMindsEyeMessage', 'webStartMindsEyeSession', 'webStartRun',
+      'webSavePage', 'webSaveSourceRecord', 'webSaveSourceRows', 'webSendMindsEyeMessage', 'webStartMindsEyeSession', 'webStartRun',
     ]);
   });
 
@@ -74,6 +74,8 @@ describe('routes — an allow-list of the spec, never a proxy', () => {
     ['GET', 'sources/Thing/records'], ['PUT', 'sources/PGD_x/rows'], ['GET', 'sources/Thing/records/0'],
     ['DELETE', 'sources/Thing/records/5'], ['POST', 'sources/PGD_x/schema'], ['GET', 'sources/Thing/records/5/x'],
     ['GET', 'domains'], ['POST', 'domains/stuff'], ['GET', 'domains/stuff/x'], ['GET', 'domains/a;b'],
+    ['GET', 'pages/money'], ['PUT', 'pages'], ['DELETE', 'pages'], ['PUT', 'pages/Money'], ['PUT', 'pages/my_page'],
+    ['DELETE', 'pages/money/1'], ['POST', 'pages/money'], ['PUT', 'pages/-x'],
   ]) {
     it(`refuses ${method} /${proxy} with 404 route_not_found and calls nothing`, async () => {
       const res = await handler(event(method, proxy));
@@ -229,6 +231,32 @@ describe('errors — PROC\'s code kept, a codeless failure is 502', () => {
     answers.push(() => json(400, { success: false, error: 'invalid_query', message: 'limit must be between 1 and 100' }));
     const res = await handler(event('GET', 'runs', { query: { limit: '900' } }));
     assert.deepEqual(parse(res), { error: { code: 'invalid_query', message: 'limit must be between 1 and 100' } });
+  });
+
+  it('PUT /pages/{pageKey} passes the page on; a 422 invalid_page carries its problems, a 409 page_moved the latest version', async () => {
+    const problems = [{ panel: 'expenses', message: 'no column "notes"' }, { message: 'title: text, or a language map such as { "en": "…" }' }];
+    answers.push(() => json(422, { success: false, error: 'invalid_page', problems }));
+    const page = { baseVersion: 9, title: 'Money', panels: [] };
+    const res = await handler(event('PUT', 'pages/money', { body: JSON.stringify(page) }));
+    assert.equal(calls[0].url, `${PROC_URL}/api/v1/proc/pages/money`);
+    assert.equal(calls[0].init.method, 'PUT');
+    assert.deepEqual(JSON.parse(calls[0].init.body), page);
+    assert.equal(res.statusCode, 422);
+    assert.deepEqual(parse(res), { error: { code: 'invalid_page', message: 'The page was not saved — fix what is marked and save again.', problems } });
+
+    answers.push(() => json(409, { success: false, error: 'page_moved', latestVersion: 10 }));
+    const moved = await handler(event('PUT', 'pages/money', { body: JSON.stringify(page) }));
+    assert.equal(moved.statusCode, 409);
+    assert.equal(parse(moved).error.latestVersion, 10);
+  });
+
+  it('DELETE /pages/{pageKey} passes baseVersion alone, and answers PROC\'s body', async () => {
+    answers.push(() => json(200, { success: true, pageKey: 'garden', versions: 3 }));
+    const res = await handler(event('DELETE', 'pages/garden', { query: { baseVersion: '3', other: 'x' } }));
+    assert.equal(calls[0].url, `${PROC_URL}/api/v1/proc/pages/garden?baseVersion=3`);
+    assert.equal(calls[0].init.method, 'DELETE');
+    assert.equal(res.statusCode, 200);
+    assert.equal(parse(res).versions, 3);
   });
 
   it('a 400 missing_fields keeps its code and PROC\'s message', async () => {

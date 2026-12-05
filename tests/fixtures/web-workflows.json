@@ -1,0 +1,80 @@
+{
+ "domains": [
+  {
+   "domain": "budgets_expenses",
+   "label": "Budgets and expenses",
+   "labelFallback": false,
+   "workflows": [
+    {
+     "name": "budget_vs_expense_report",
+     "label": "Budget vs Expense Report",
+     "labelFallback": false,
+     "description": "Generate a monthly budget vs expense report with optional recurring expense insertion"
+    },
+    {
+     "name": "edit_budget",
+     "label": "Edit Budget",
+     "labelFallback": false,
+     "description": "Edit budget amounts for a selected month. Presents a trailing-12-month selector, auto-creates the month by copying the prior month if it doesn't exist, and shows an editable form grouped by spending type with sub-totals and net cash flow. Supports Update & Refresh (save and re-show form), Save & Exit, and Cancel & Exit."
+    },
+    {
+     "name": "import_budget_spreadsheet",
+     "label": "Import Budget Spreadsheet",
+     "labelFallback": false,
+     "description": "Imports monthly budget data from a pasted spreadsheet, creates missing spending categories, and upserts budget records."
+    },
+    {
+     "name": "manage_expenses",
+     "label": "Manage Expenses",
+     "labelFallback": false,
+     "description": "View, edit and add expenses for a selected month. Opens with a period + currency picker (defaults to current month and the currency detected from existing records). Loads all expenses for the month into a paginated spreadsheet-style form (7 rows per page + 2 blank rows for new entries). Each page can be saved independently; after saving the data reloads from the database. Supports forward/back navigation across pages. All existing payment method values are preserved as stored."
+    }
+   ]
+  },
+  {
+   "domain": "flashcards",
+   "label": "Flashcards",
+   "labelFallback": false,
+   "workflows": [
+    {
+     "name": "flashcard_quiz_session",
+     "label": "Flashcard Quiz",
+     "labelFallback": false,
+     "description": "Conduct an SM-2 spaced repetition quiz session on a selected flashcard deck."
+    }
+   ]
+  },
+  {
+   "domain": "inventory",
+   "label": "Inventory",
+   "labelFallback": false,
+   "workflows": [
+    {
+     "name": "process_receipt",
+     "label": "Process Receipt",
+     "labelFallback": false,
+     "description": "Paste raw OCR receipt text (any language, any store). Parses and reconstructs items, translates to English, infers the expense category, records the total to PGD_Expenses, and — for grocery receipts — performs two-phase vector+LLM inventory matching, updates quantities, creates new items with inferred categories, and writes aliases so future receipts auto-match without an LLM call."
+    },
+    {
+     "name": "review_inventory",
+     "label": "Review Inventory",
+     "labelFallback": false,
+     "description": "Interactive inventory review: browse items with pagination (100/page), edit a single item's fields and aliases, merge 2+ items into one, delete items, and generate a 7-day shopping list based on consumption rates."
+    }
+   ]
+  },
+  {
+   "domain": "recipes",
+   "label": "Recipes",
+   "labelFallback": false,
+   "workflows": [
+    {
+     "name": "add_recipe",
+     "label": "Add Recipe",
+     "labelFallback": false,
+     "description": "Add a recipe from pasted text. An LLM parses the title, servings, times, category, difficulty, ingredients (reusing existing ingredient names) and steps. It takes protein and carbs per serving from the text when they are stated and otherwise estimates them from the ingredients. The user reviews and edits everything on one form, including the protein and carbs values, before anything is saved. Writes PGD_Recipes, any new PGD_Ingredients, PGD_RecipeIngredients and PGD_RecipeSteps. macro_source records stated / estimated / user."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "domain": "inventory",
+ "sources": [
+  {
+   "source": "Inventory",
+   "kind": "entity",
+   "label": "Inventory",
+   "labelFallback": true
+  },
+  {
+   "source": "PGD_InventoryCategory",
+   "kind": "table",
+   "label": "Inventory category",
+   "labelFallback": true
+  }
+ ]
+}

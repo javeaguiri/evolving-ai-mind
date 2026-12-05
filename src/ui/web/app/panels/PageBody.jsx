@@ -16,23 +16,29 @@ import { ReportPanel }        from './ReportPanel.jsx';
 import { MindsEyePanel }      from './MindsEyePanel.jsx';
 import { PanelFrame }         from './PanelFrame.jsx';
 import { PanelBoundary }      from './PanelBoundary.jsx';
+import { PanelEditContext }   from './PanelFrame.jsx';
 
 /**
  * @param {object} props
  * @param {string} props.pageKey
  * @param {object[]} props.panels   The page's panels, as GET /pages sends them
  * @param {object} props.context    { api, domains, locale, timeZone, onSignInRequired }
+ * @param {(panel: object, index: number) => object} [props.edit]  While the page is edited: each
+ *        panel's { controls, problems } (PanelEditContext)
  */
-export function PageBody({ pageKey, panels, context }) {
+export function PageBody({ pageKey, panels, context, edit }) {
   const { i18n } = useTranslation();
   return (
     <div className="panels">
-      {panels.map(panel => {
+      {panels.map((panel, index) => {
         const title = resolveLanguageMap(panel.title ?? '', i18n.language);
+        // Keyed by its config too: a panel whose settings change draws afresh from them.
         return (
-          <PanelBoundary key={panel.id} title={title} width={panel.width}>
-            {panelOf(pageKey, panel, title, context)}
-          </PanelBoundary>
+          <PanelEditContext.Provider key={`${panel.id}\n${JSON.stringify(panel.config)}`} value={edit ? edit(panel, index) : null}>
+            <PanelBoundary title={title} width={panel.width}>
+              {panelOf(pageKey, panel, title, context)}
+            </PanelBoundary>
+          </PanelEditContext.Provider>
         );
       })}
     </div>

@@ -1,0 +1,386 @@
+{
+ "captured": "2026-12-05",
+ "read": "PGC_WorkflowRun of inventory (workflow ids 358, 359), id DESC, RUN_COLUMNS",
+ "rows": [
+  {
+   "id": 1136,
+   "workflow_id": 358,
+   "label": "Receipt: Mercadona (2026-12-03)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-12-05T10:26:08.113Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1134,
+   "workflow_id": 358,
+   "label": "Receipt: OLIVO Y LAUREL RESTAURANT (2026-12-02)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-12-02T13:40:09.168Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1117,
+   "workflow_id": 359,
+   "label": "Inventory review: Regular",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-12-01T16:24:44.151Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1116,
+   "workflow_id": 358,
+   "label": "Receipt: Family Cash (2026-12-01)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-12-01T14:16:45.250Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1115,
+   "workflow_id": 358,
+   "label": "Receipt: Mercadona (2026-12-02)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-12-01T13:59:07.035Z",
+   "callback": {
+    "reply": {
+     "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+     "provider": "web"
+    },
+    "provider": "novia",
+    "sessionId": 1426
+   }
+  },
+  {
+   "id": 1114,
+   "workflow_id": 358,
+   "label": "Receipt: Mercadona (2026-12-01)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-12-01T13:58:08.734Z",
+   "callback": {
+    "reply": {
+     "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+     "provider": "web"
+    },
+    "provider": "novia",
+    "sessionId": 1426
+   }
+  },
+  {
+   "id": 1113,
+   "workflow_id": 358,
+   "label": "Receipt: Mercadona (2026-12-01)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-12-01T13:49:27.956Z",
+   "callback": {
+    "reply": {
+     "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+     "provider": "web"
+    },
+    "provider": "novia",
+    "sessionId": 1426
+   }
+  },
+  {
+   "id": 1112,
+   "workflow_id": 358,
+   "label": "Receipt: Masymas Supermercados (2026-11-25)",
+   "status": "completed",
+   "started_at": "2026-12-01T13:30:37.467Z",
+   "created_at": "2026-12-01T13:30:37.504Z",
+   "callback": {
+    "reply": {
+     "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+     "provider": "web"
+    },
+    "provider": "novia",
+    "sessionId": 1426
+   }
+  },
+  {
+   "id": 1111,
+   "workflow_id": 358,
+   "label": "Receipt: Masymas Supermercados (2026-11-25)",
+   "status": "completed",
+   "started_at": "2026-12-01T13:28:48.307Z",
+   "created_at": "2026-12-01T13:28:48.353Z",
+   "callback": {
+    "reply": {
+     "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+     "provider": "web"
+    },
+    "provider": "novia",
+    "sessionId": 1426
+   }
+  },
+  {
+   "id": 1110,
+   "workflow_id": 359,
+   "label": "Inventory review: Regular",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-12-01T09:44:50.364Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1105,
+   "workflow_id": 358,
+   "label": "Receipt: Moeve (2026-11-29)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-29T15:08:50.833Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1103,
+   "workflow_id": 358,
+   "label": "Receipt: Mercadona (2026-11-28)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-28T13:16:06.664Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1102,
+   "workflow_id": 358,
+   "label": "Receipt: Farmacia Ldo. Antonio Marin Lluch (2026-11-27)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-27T16:53:18.626Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1101,
+   "workflow_id": 358,
+   "label": null,
+   "status": "cancelled",
+   "started_at": null,
+   "created_at": "2026-11-27T16:51:13.711Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1100,
+   "workflow_id": 358,
+   "label": "Receipt: Farmacia LDO. Antonio Marin Lluch (2026-11-27)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-27T16:51:07.042Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1098,
+   "workflow_id": 358,
+   "label": "Receipt: RESTAURANTE CHINO JARDIN (2026-11-26)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-27T16:45:44.675Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1097,
+   "workflow_id": 358,
+   "label": "Receipt: REBOTICA JAVEA S.L. (2026-11-27)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-27T16:42:44.163Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1096,
+   "workflow_id": 358,
+   "label": "Receipt: OLIVO Y LAUREL RESTAURANT (2026-11-27)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-27T16:41:49.902Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1095,
+   "workflow_id": 358,
+   "label": "Receipt: PEPE NAVARRO, S.L. (2026-11-25)",
+   "status": "cancelled",
+   "started_at": null,
+   "created_at": "2026-11-26T10:53:02.884Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1094,
+   "workflow_id": 358,
+   "label": "Receipt: SUPERMARKET: PEPE NAVARRO (2026-11-25)",
+   "status": "cancelled",
+   "started_at": null,
+   "created_at": "2026-11-26T10:51:47.261Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1093,
+   "workflow_id": 358,
+   "label": "Receipt: PEPE NAVARRO (2026-11-25)",
+   "status": "cancelled",
+   "started_at": null,
+   "created_at": "2026-11-26T10:50:30.960Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1092,
+   "workflow_id": 358,
+   "label": "Receipt: BRUJA (2026-11-25)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-26T10:47:57.273Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1091,
+   "workflow_id": 358,
+   "label": "Receipt: MUNAY TAPAS BAR (2026-11-24)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-26T10:45:18.749Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1090,
+   "workflow_id": 358,
+   "label": "Receipt: PEPE NAVARRO, S.L. (2026-11-25)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-26T10:42:03.161Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1089,
+   "workflow_id": 358,
+   "label": "Receipt: AROMA CAF\u00c9 JAVEA S.L (2026-11-26)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-26T10:37:04.019Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1088,
+   "workflow_id": 358,
+   "label": "Receipt: Pineda (2026-11-26)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-26T06:50:35.129Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1087,
+   "workflow_id": 359,
+   "label": "Inventory review: Regular",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-25T11:27:12.395Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1086,
+   "workflow_id": 359,
+   "label": "Inventory review: Regular",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-25T11:23:33.189Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1085,
+   "workflow_id": 358,
+   "label": "Receipt: Masymas Supermercados (2026-11-25)",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-25T11:19:54.459Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  },
+  {
+   "id": 1084,
+   "workflow_id": 359,
+   "label": "Inventory review: Regular",
+   "status": "completed",
+   "started_at": null,
+   "created_at": "2026-11-25T10:55:12.376Z",
+   "callback": {
+    "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+    "provider": "web"
+   }
+  }
+ ]
+}

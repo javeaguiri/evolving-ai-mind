@@ -57,13 +57,28 @@ function subscribe(listener) {
   return () => { listeners.delete(listener); window.removeEventListener('popstate', listener); };
 }
 
+let leaveGuard = null;
+
 /**
- * Go to a path on this site, adding it to the back stack.
+ * While a page holds changes not yet saved (the page editor, docs/arch-web-app.md §4.2.1): asked
+ * before navigate goes to another path; false stays. Null when nothing would be lost.
+ *
+ * @param {(() => boolean) | null} guard
+ */
+export function setLeaveGuard(guard) {
+  leaveGuard = guard;
+}
+
+/**
+ * Go to a path on this site, adding it to the back stack — unless the page has changes not yet
+ * saved and the person stays.
  *
  * @param {string} to
  * @param {{ from?: string }} [state]  `from`: the page an overlay route (Settings) is drawn over
  */
 export function navigate(to, state = null) {
+  const leaving = to.split('?')[0] !== window.location.pathname;
+  if (leaving && leaveGuard && !leaveGuard()) return;
   window.history.pushState(state, '', to);
   notify();
 }

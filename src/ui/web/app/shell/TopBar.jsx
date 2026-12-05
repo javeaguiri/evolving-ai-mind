@@ -20,7 +20,8 @@ function useMenus(route, pages, domains) {
   const { t }   = useTranslation();
   const section = sectionOf(route);
   return [
-    { key: 'pages',   label: t('nav.pages'),   items: pageItems(pages ?? []),     current: section === 'pages' },
+    { key: 'pages',   label: t('nav.pages'),   items: pageItems(pages ?? []),     current: section === 'pages',
+      footer: { label: t('nav.newPage'), to: '/p/new' } },
     { key: 'domains', label: t('nav.domains'), items: domainItems(domains ?? []), current: section === 'domains',
       footer: { label: t('nav.seeAll'), to: '/d' } },
   ];

@@ -1,0 +1,664 @@
+{
+ "captured": "2026-12-01T13:50:37.682Z",
+ "note": "The live registry reads behind readPageRegistry (src/proc/pages.mjs), columns reduced to their names. Captured for the page editor's route tests (Sprint 21).",
+ "PGC_Schema": [
+  {
+   "table_name": "PGD_BudgetExpenseSummary",
+   "type": "view",
+   "domain": "budgets_expenses",
+   "columns": [
+    {
+     "name": "year"
+    },
+    {
+     "name": "month"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "category_name"
+    },
+    {
+     "name": "type"
+    },
+    {
+     "name": "total_budgeted"
+    },
+    {
+     "name": "total_actual"
+    },
+    {
+     "name": "variance"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Budgets",
+   "type": "table",
+   "domain": "budgets_expenses",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "year"
+    },
+    {
+     "name": "month"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "planned_amount"
+    },
+    {
+     "name": "currency"
+    },
+    {
+     "name": "notes"
+    },
+    {
+     "name": "notes_embedding"
+    },
+    {
+     "name": "deleted_at"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Cards",
+   "type": "table",
+   "domain": "flashcards",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "deck_id"
+    },
+    {
+     "name": "front"
+    },
+    {
+     "name": "back"
+    },
+    {
+     "name": "front_image_path"
+    },
+    {
+     "name": "back_image_path"
+    },
+    {
+     "name": "front_audio_path"
+    },
+    {
+     "name": "back_audio_path"
+    },
+    {
+     "name": "interval"
+    },
+    {
+     "name": "easiness_factor"
+    },
+    {
+     "name": "next_review_date"
+    },
+    {
+     "name": "tags"
+    },
+    {
+     "name": "category"
+    },
+    {
+     "name": "source"
+    },
+    {
+     "name": "front_embedding"
+    },
+    {
+     "name": "back_embedding"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Decks",
+   "type": "table",
+   "domain": "flashcards",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "title"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "parent_id"
+    },
+    {
+     "name": "card_count"
+    },
+    {
+     "name": "learned_count"
+    },
+    {
+     "name": "due_count"
+    },
+    {
+     "name": "last_review_date"
+    },
+    {
+     "name": "title_embedding"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Expenses",
+   "type": "table",
+   "domain": "budgets_expenses",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "date"
+    },
+    {
+     "name": "title"
+    },
+    {
+     "name": "title_embedding"
+    },
+    {
+     "name": "amount"
+    },
+    {
+     "name": "currency"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "payment_method"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "description_embedding"
+    },
+    {
+     "name": "deleted_at"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Ingredients",
+   "type": "table",
+   "domain": "recipes",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "name_embedding"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Inventory",
+   "type": "table",
+   "domain": "inventory",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "name_embedding"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "quantity"
+    },
+    {
+     "name": "unit"
+    },
+    {
+     "name": "location"
+    },
+    {
+     "name": "purchase_date"
+    },
+    {
+     "name": "expiry_date"
+    },
+    {
+     "name": "value"
+    },
+    {
+     "name": "condition"
+    },
+    {
+     "name": "notes"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "consumption_rate_per_day"
+    },
+    {
+     "name": "quantity_as_of"
+    },
+    {
+     "name": "last_purchase_qty"
+    },
+    {
+     "name": "consumption_rate_source"
+    },
+    {
+     "name": "item_type"
+    },
+    {
+     "name": "target_quantity"
+    },
+    {
+     "name": "unit_weight_kg"
+    },
+    {
+     "name": "unit_size"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_InventoryAlias",
+   "type": "table",
+   "domain": "inventory",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "inventory_id"
+    },
+    {
+     "name": "alias_name"
+    },
+    {
+     "name": "alias_name_embedding"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_InventoryCategory",
+   "type": "table",
+   "domain": "inventory",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "name_embedding"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_RecipeIngredients",
+   "type": "table",
+   "domain": "recipes",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "recipe_id"
+    },
+    {
+     "name": "ingredient_id"
+    },
+    {
+     "name": "quantity"
+    },
+    {
+     "name": "unit"
+    },
+    {
+     "name": "preparation_note"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_Recipes",
+   "type": "table",
+   "domain": "recipes",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "title"
+    },
+    {
+     "name": "title_embedding"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "description_embedding"
+    },
+    {
+     "name": "servings"
+    },
+    {
+     "name": "prep_time_minutes"
+    },
+    {
+     "name": "cook_time_minutes"
+    },
+    {
+     "name": "category"
+    },
+    {
+     "name": "difficulty_level"
+    },
+    {
+     "name": "source_url"
+    },
+    {
+     "name": "personal_notes"
+    },
+    {
+     "name": "protein_g_per_serving"
+    },
+    {
+     "name": "carbs_g_per_serving"
+    },
+    {
+     "name": "macro_source"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_RecipeSteps",
+   "type": "table",
+   "domain": "recipes",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "recipe_id"
+    },
+    {
+     "name": "step_number"
+    },
+    {
+     "name": "instruction_text"
+    },
+    {
+     "name": "duration_minutes"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_RecurringExpenses",
+   "type": "table",
+   "domain": "budgets_expenses",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "title"
+    },
+    {
+     "name": "title_embedding"
+    },
+    {
+     "name": "amount"
+    },
+    {
+     "name": "currency"
+    },
+    {
+     "name": "category_id"
+    },
+    {
+     "name": "payment_method"
+    },
+    {
+     "name": "frequency"
+    },
+    {
+     "name": "next_due_date"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "description_embedding"
+    },
+    {
+     "name": "deleted_at"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_ReviewLog",
+   "type": "table",
+   "domain": "flashcards",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "card_id"
+    },
+    {
+     "name": "review_date"
+    },
+    {
+     "name": "grade"
+    },
+    {
+     "name": "time_spent_seconds"
+    },
+    {
+     "name": "interval_before"
+    },
+    {
+     "name": "easiness_factor_before"
+    }
+   ]
+  },
+  {
+   "table_name": "PGD_SpendingCategories",
+   "type": "table",
+   "domain": "budgets_expenses",
+   "columns": [
+    {
+     "name": "id"
+    },
+    {
+     "name": "created_at"
+    },
+    {
+     "name": "updated_at"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "description"
+    },
+    {
+     "name": "deleted_at"
+    },
+    {
+     "name": "type"
+    }
+   ]
+  }
+ ],
+ "PGC_EntitySchema": [
+  {
+   "entity_name": "Budget",
+   "root_table": "PGD_Budgets"
+  },
+  {
+   "entity_name": "Expense",
+   "root_table": "PGD_Expenses"
+  },
+  {
+   "entity_name": "Flashcard",
+   "root_table": "PGD_Decks"
+  },
+  {
+   "entity_name": "Inventory",
+   "root_table": "PGD_Inventory"
+  },
+  {
+   "entity_name": "Recipe",
+   "root_table": "PGD_Recipes"
+  },
+  {
+   "entity_name": "Recurringexpense",
+   "root_table": "PGD_RecurringExpenses"
+  },
+  {
+   "entity_name": "Spendingcategorie",
+   "root_table": "PGD_SpendingCategories"
+  }
+ ],
+ "PGC_Workflow": [
+  {
+   "name": "add_recipe",
+   "domain": "recipes"
+  },
+  {
+   "name": "budget_vs_expense_report",
+   "domain": "budgets_expenses"
+  },
+  {
+   "name": "edit_budget",
+   "domain": "budgets_expenses"
+  },
+  {
+   "name": "flashcard_quiz_session",
+   "domain": "flashcards"
+  },
+  {
+   "name": "import_budget_spreadsheet",
+   "domain": "budgets_expenses"
+  },
+  {
+   "name": "manage_expenses",
+   "domain": "budgets_expenses"
+  },
+  {
+   "name": "process_receipt",
+   "domain": "inventory"
+  },
+  {
+   "name": "review_inventory",
+   "domain": "inventory"
+  }
+ ]
+}

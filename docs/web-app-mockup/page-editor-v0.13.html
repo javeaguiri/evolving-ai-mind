@@ -1,0 +1,320 @@
+<title>Page Editor Mock-up</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work — a wireframe of the household's web app, arch-web-app.md v0.13 §4.2.1
+   IDEA the app's own shell: a page edited where it is drawn
+   PICTURE the page itself, switching between reading and editing
+   COLOUR tokens from src/ui/web/app/styles.css: paper on ground, teal accent
+   TYPE system sans, as the app
+   LAYOUT top bar, a frame (desktop or phone width), the page; a sheet over it for Add panel and ✎ */
+:root {
+  --ink: #15191e; --muted: #586170; --line: #dce0e5; --soft: #eef1f4; --paper: #ffffff; --ground: #f4f5f7;
+  --control: #c9cfd6; --accent: #0d6a6a; --accent-ink: #0a5555; --accent-soft: #e3f1f0; --warn-soft: #fff3c4;
+  --bad: #b3261e; --bad-soft: #fde7e5; --scrim: rgba(21,25,30,.35); --on-accent: #fff;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --ink: #e8eaed; --muted: #a0a7b1; --line: #353b43; --soft: #262b31; --paper: #1b1f24; --ground: #121519;
+  --control: #4a525b; --accent: #4fb3a9; --accent-ink: #7fd1c8; --accent-soft: #173634; --warn-soft: #3d2c12;
+  --bad: #ff8a80; --bad-soft: #3a1a18; --scrim: rgba(0,0,0,.55); --on-accent: #0b1f1e; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --ink: #e8eaed; --muted: #a0a7b1; --line: #353b43; --soft: #262b31; --paper: #1b1f24; --ground: #121519;
+  --control: #4a525b; --accent: #4fb3a9; --accent-ink: #7fd1c8; --accent-soft: #173634; --warn-soft: #3d2c12;
+  --bad: #ff8a80; --bad-soft: #3a1a18; --scrim: rgba(0,0,0,.55); --on-accent: #0b1f1e; color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { background: var(--ground); color: var(--ink); font: 14px/1.45 var(--sans); margin: 0; overflow-x: clip;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 14px; }
+.intro h1 { font-size: 20px; margin: 0 0 4px; }
+.intro p { margin: 0; color: var(--muted); max-width: 75ch; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: var(--paper); color: var(--ink); padding: 4px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.frame { background: var(--ground); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-inline: auto; width: 100%; position: relative; }
+.frame.phone { max-width: 390px; }
+.top { display: flex; align-items: center; gap: 4px; background: var(--paper); border-bottom: 1px solid var(--line); padding: 6px 10px; position: relative; }
+.top .sp { flex: 1; }
+.btn { font: inherit; font-size: 13px; min-height: 32px; padding-inline: 10px; border: 1px solid var(--control); border-radius: 6px; background: var(--paper); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--soft); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.quiet { border-color: transparent; }
+.btn.danger { color: var(--bad); }
+.btn.icon { min-width: 32px; padding-inline: 6px; }
+.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.menu { position: absolute; top: 44px; left: 40px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 4px; z-index: 5; min-width: 190px; box-shadow: 0 6px 20px rgba(0,0,0,.14); }
+.menu button { display: block; width: 100%; text-align: start; font: inherit; border: 0; background: transparent; color: var(--ink); padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.menu button:hover { background: var(--soft); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.page { padding: 14px; display: grid; gap: 12px; }
+.phead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.phead h2 { font-size: 22px; margin: 0; flex: 1 1 auto; }
+.phead input.title { font: 600 20px var(--sans); flex: 1 1 220px; padding: 4px 8px; border: 1px solid var(--control); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.w-third { grid-column: span 2; } .w-half { grid-column: span 3; } .w-twothirds { grid-column: span 4; } .w-full { grid-column: span 6; }
+.phone .grid > * { grid-column: span 6; }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; align-content: start; }
+.panel.editing { border-style: dashed; border-color: var(--accent); }
+.panel.bad { border-color: var(--bad); border-style: solid; }
+.ptop { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ptop h3 { font-size: 15px; margin: 0; flex: 1 1 auto; }
+.pctl { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.phone .pctl { flex-basis: 100%; }
+select { font: inherit; font-size: 13px; min-height: 32px; border: 1px solid var(--control); border-radius: 6px; background: var(--paper); color: var(--ink); padding-inline: 6px; }
+.problem { background: var(--bad-soft); color: var(--bad); border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+.notice { background: var(--warn-soft); border-radius: 8px; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ok { background: var(--accent-soft); color: var(--accent-ink); border-radius: 8px; padding: 8px 10px; }
+.muted { color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+td, th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+.num { text-align: end; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.lockedhint { font-size: 12px; color: var(--muted); }
+.empty { border: 1px dashed var(--control); border-radius: 10px; padding: 28px; text-align: center; color: var(--muted); display: grid; gap: 10px; justify-items: center; }
+.add { justify-self: center; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 10; padding: 12px; }
+.sheet { background: var(--paper); border-radius: 12px; padding: 16px; width: min(480px, 100%); max-height: 100%; overflow: auto; display: grid; gap: 12px; }
+.phone .sheet { width: 100%; height: 100%; border-radius: 0; }
+.scrim:has(.sheet) { }
+.phone .scrim { padding: 0; }
+.sheet h4 { margin: 0; font-size: 17px; }
+.step { display: grid; gap: 6px; }
+.step > b { font-size: 13px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; }
+.choice { font: inherit; text-align: start; border: 1px solid var(--control); background: var(--paper); color: var(--ink); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+.choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.choice small { display: block; font-weight: 400; color: var(--muted); }
+input.text { font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid var(--control); border-radius: 6px; background: var(--paper); color: var(--ink); width: 100%; }
+.cols { display: grid; gap: 2px; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+.col { display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
+.col label { flex: 1; display: flex; gap: 6px; align-items: center; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.example { display: inline-block; font-size: 11px; background: var(--warn-soft); padding: 1px 6px; border-radius: 4px; }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>The page editor <span class="example">mock-up · example data</span></h1>
+    <p>arch-web-app.md v0.13 §4.2.1. Try <b>Edit page</b>, <b>+ Add panel</b>, <b>✎</b> on a records panel, <b>Pages ▾ → + New page</b>, and <b>Domains ▾ → Inventory → Copy to a new page</b>. The switch on the right decides how the next Save is answered.</p>
+  </div>
+  <div class="bar">
+    <span>Width</span>
+    <span class="seg" id="sz"><button aria-pressed="true" data-v="desk">Desktop</button><button aria-pressed="false" data-v="phone">Phone</button></span>
+    <span style="margin-inline-start:12px">Next Save</span>
+    <span class="seg" id="sv"><button aria-pressed="true" data-v="ok">Written</button><button aria-pressed="false" data-v="bad">Refused</button><button aria-pressed="false" data-v="moved">Changed elsewhere</button></span>
+  </div>
+  <div class="frame" id="frame"></div>
+</div>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clone = v => JSON.parse(JSON.stringify(v));
+const WIDTHS = [['1/3', 'third'], ['1/2', 'half'], ['2/3', 'twothirds'], ['full', 'full']];
+const DOMAINS = {
+  money: { label: 'Money', records: [['Expenses', 'table'], ['Spending categories', 'entity'], ['Budgets', 'table'], ['Budget and spending', 'view']], workflows: ['Edit the budget', 'Process a receipt', 'Budget vs spending report'] },
+  inventory: { label: 'Inventory', records: [['Items', 'entity'], ['Inventory categories', 'table'], ['Running low', 'view']], workflows: ['Review inventory', 'Shopping list'] },
+  flashcards: { label: 'Flashcards', records: [['Decks', 'entity'], ['Cards', 'table']], workflows: ['Quiz me', 'Add cards'] },
+};
+const COLUMNS = { Expenses: ['date', 'title', 'amount', 'category', 'payment method', 'notes'] };
+const pages = [
+  { key: 'home', title: 'Home', version: 5, panels: [
+    { id: 'report', kind: 'report', width: '1/2', title: 'Budget vs spending', cfg: { workflow: 'Budget vs spending report' } },
+    { id: 'budget', kind: 'workflow', width: '1/2', title: 'Budget', cfg: { workflow: 'Edit the budget' } } ] },
+  { key: 'money', title: 'Money', version: 9, panels: [
+    { id: 'expenses', kind: 'records', width: 'full', title: 'Expenses', cfg: { source: 'Expenses', view: 'grid', columns: ['date', 'title', 'amount', 'category'], sort: 'Newest first', filter: 'Deleted is empty' } },
+    { id: 'flows', kind: 'workflow', width: '1/2', title: 'Expenses and budget', cfg: { domain: 'money' } },
+    { id: 'ask', kind: 'novia', width: '1/2', title: 'Ask about money', cfg: { domain: 'money' } } ] },
+  { key: 'inventory', title: 'Inventory', version: 4, panels: [
+    { id: 'items', kind: 'records', width: 'full', title: 'Items', cfg: { source: 'Items', view: 'grid' } } ] },
+];
+const S = { size: 'desk', save: 'ok', route: 'money', mode: 'view', draft: null, menu: null, sheet: null, notice: null, problems: {}, viewerSort: 'Largest amount first · Category is Groceries' };
+const frame = document.getElementById('frame');
+const pageOf = key => pages.find(p => p.key === key);
+const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'page';
+const unique = (base, taken) => { let k = base, n = 2; while (taken.includes(k) || k === 'new') k = `${base}-${n++}`; return k; };
+
+function panelBody(p) {
+  if (p.kind === 'records') {
+    const cols = p.cfg.columns?.length ? p.cfg.columns : (COLUMNS[p.cfg.source] ?? ['name', 'quantity', 'unit']).slice(0, 4);
+    const rows = [['14 Nov', 'Shop A', '62,40 €', 'Groceries', 'card', ''], ['12 Nov', 'Shop B', '18,90 €', 'Transport', 'cash', ''], ['9 Nov', 'Shop C', '7,50 €', 'Eating out', 'card', '']];
+    const all = COLUMNS[p.cfg.source] ?? ['name', 'quantity', 'unit', 'target'];
+    const cell = (r, c) => r[all.indexOf(c)] ?? '·';
+    return `<div class="scroll"><table><tr>${cols.map(c => `<th>${esc(c[0].toUpperCase() + c.slice(1))}</th>`).join('')}</tr>${rows.map(r => `<tr>${cols.map(c => `<td class="${c === 'amount' ? 'num' : ''}">${esc(cell(r, c))}</td>`).join('')}</tr>`).join('')}</table></div>
+      ${S.mode === 'edit' ? '<span class="lockedhint">Edit is offered again once the page is saved or discarded</span>' : '<div class="row"><button class="btn">Edit</button></div>'}`;
+  }
+  if (p.kind === 'workflow') {
+    const names = p.cfg.domain ? DOMAINS[p.cfg.domain].workflows : [p.cfg.workflow];
+    return `<div class="row">${names.map(n => `<button class="btn" ${S.mode === 'edit' ? 'disabled' : ''}>${esc(n)}</button>`).join('')}</div><span class="muted">▸ November · 4 edits &nbsp; ▸ October</span>`;
+  }
+  if (p.kind === 'report') return `<span>Groceries 82 % of budget · Transport 40 % · Eating out over by 12 €</span><span class="muted">Updated 30 Nov, from ${esc(p.cfg.workflow)}</span>`;
+  return `<span class="muted">Why is October over budget? · 2 days ago</span><span class="muted">Stock for the weekend · 5 days ago</span><div class="row"><button class="btn" ${S.mode === 'edit' ? 'disabled' : ''}>New</button></div>`;
+}
+
+function panelHtml(p, i, list) {
+  const editing = S.mode === 'edit';
+  const wcls = WIDTHS.find(w => w[0] === p.width)[1];
+  const probs = S.problems[p.id];
+  const ctl = editing ? `<div class="pctl">
+      <button class="btn icon" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move earlier">↑</button>
+      <button class="btn icon" data-act="down" data-i="${i}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Move later">↓</button>
+      <select data-act="width" data-i="${i}" aria-label="Width">${WIDTHS.map(w => `<option ${w[0] === p.width ? 'selected' : ''}>${w[0]}</option>`).join('')}</select>
+      <button class="btn icon" data-act="settings" data-i="${i}" aria-label="Settings">✎</button>
+      <button class="btn icon" data-act="remove" data-i="${i}" aria-label="Remove">✕</button></div>` : '';
+  return `<section class="panel w-${wcls} ${editing ? 'editing' : ''} ${probs ? 'bad' : ''}">
+    <div class="ptop"><h3>${esc(p.title)}</h3>${ctl}</div>
+    ${probs ? `<div class="problem">${probs.map(esc).join('<br>')}</div>` : ''}
+    ${panelBody(p)}</section>`;
+}
+
+function render() {
+  const phone = S.size === 'phone';
+  frame.className = `frame ${phone ? 'phone' : ''}`;
+  let body = '';
+  if (S.route.startsWith('d:')) {
+    const d = DOMAINS[S.route.slice(2)];
+    body = `<div class="phead"><h2>${esc(d.label)}</h2><span class="muted">Domain page</span><button class="btn" data-act="copy">Copy to a new page</button></div>
+      <div class="grid">${panelHtml({ id: 'wf', kind: 'workflow', width: 'full', title: 'Workflows', cfg: { domain: S.route.slice(2) } }, 0, [1])}
+      ${d.records.map(([n]) => panelHtml({ id: n, kind: 'records', width: 'full', title: n, cfg: { source: n } }, 0, [1])).join('')}</div>`;
+  } else {
+    const page = S.mode === 'edit' ? S.draft : pageOf(S.route);
+    const isNew = S.route === 'new';
+    const isHome = page.key === 'home';
+    const head = S.mode === 'edit'
+      ? `<div class="phead"><input class="title" id="ptitle" value="${esc(page.title)}" placeholder="Page title" aria-label="Page title">
+          <div class="tools">${isHome ? '' : `<span class="muted">Menu</span><button class="btn icon" data-act="menuup" aria-label="Earlier in the menu">↑</button><button class="btn icon" data-act="menudown" aria-label="Later in the menu">↓</button>`}
+          ${isHome || isNew ? '' : '<button class="btn quiet danger" data-act="delete">Delete</button>'}
+          <button class="btn" data-act="discard">Discard</button><button class="btn primary" data-act="save">Save</button></div></div>`
+      : `<div class="phead"><h2>${esc(page.title)}</h2><button class="btn" data-act="edit">Edit page</button></div>`;
+    const titleProb = S.problems.title ? `<div class="problem">${esc(S.problems.title)}</div>` : '';
+    const panels = page.panels.length
+      ? `<div class="grid">${page.panels.map((p, i, l) => panelHtml(p, i, l)).join('')}</div>${S.mode === 'edit' ? '<button class="btn add" data-act="add">+ Add panel</button>' : ''}`
+      : `<div class="empty">This page has no panels yet.${S.mode === 'edit' ? '<button class="btn primary" data-act="add">+ Add panel</button>' : ''}</div>`;
+    body = head + titleProb + (S.notice ?? '') + panels;
+  }
+  const menu = S.menu === 'pages'
+    ? `<div class="menu">${pages.map(p => `<button data-go="${p.key}">${p.key === S.route ? '● ' : ''}${esc(p.title)}</button>`).join('')}<hr><button data-act="newpage">+ New page</button></div>`
+    : S.menu === 'domains' ? `<div class="menu" style="left:${phone ? 40 : 110}px">${Object.entries(DOMAINS).map(([k, d]) => `<button data-go="d:${k}">${esc(d.label)}</button>`).join('')}</div>` : '';
+  frame.innerHTML = `<div class="top"><button class="btn quiet" data-go="home" aria-label="Home">🏠</button>
+    <button class="btn quiet" data-menu="pages">Pages ▾</button><button class="btn quiet" data-menu="domains">Domains ▾</button><span class="sp"></span><button class="btn quiet">⚙</button>${menu}</div>
+    <div class="page">${body}</div>${S.sheet ? sheetHtml() : ''}`;
+}
+
+/* The sheet: + Add panel, ✎, and Delete's confirmation */
+function sheetHtml() {
+  const s = S.sheet;
+  if (s.type === 'delete') return `<div class="scrim"><div class="sheet"><h4>Delete ${esc(S.draft.title)}?</h4><p>Every version is removed and cannot be restored.</p>
+    <div class="foot"><button class="btn" data-act="sheetclose">Cancel</button><button class="btn primary" data-act="confirmdelete">Delete</button></div></div></div>`;
+  if (s.type === 'settings' && s.panel.kind === 'records') {
+    const p = s.panel, all = COLUMNS[p.cfg.source] ?? ['name', 'quantity', 'unit', 'target'];
+    const order = [...(p.cfg.columns ?? []), ...all.filter(c => !(p.cfg.columns ?? []).includes(c))];
+    return `<div class="scrim"><div class="sheet"><h4>${esc(p.title)} — settings</h4>
+      <div class="step"><b>Title</b><input class="text" id="stitle" value="${esc(p.title)}"></div>
+      <div class="row"><div class="step"><b>Width</b><select id="swidth">${WIDTHS.map(w => `<option ${w[0] === p.width ? 'selected' : ''}>${w[0]}</option>`).join('')}</select></div>
+        <div class="step"><b>Opens on</b><select id="sview"><option ${p.cfg.view === 'grid' ? 'selected' : ''}>grid</option><option ${p.cfg.view === 'document' ? 'selected' : ''}>document</option></select></div></div>
+      <div class="step"><b>Columns</b><span class="muted">Ticked show, in this order. None ticked: the table's own.</span>
+        <div class="cols">${order.map((c, i) => `<div class="col"><label><input type="checkbox" data-col="${esc(c)}" ${(p.cfg.columns ?? []).includes(c) ? 'checked' : ''}> ${esc(c)}</label>
+          <button class="btn icon" data-act="colup" data-c="${i}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn icon" data-act="coldown" data-c="${i}" ${i === order.length - 1 ? 'disabled' : ''}>↓</button></div>`).join('')}</div></div>
+      <div class="step"><b>Sort and filter</b><span>${p.cfg.sort || p.cfg.filter ? esc([p.cfg.sort, p.cfg.filter].filter(Boolean).join(' · ')) : '<span class="muted">None — the table\'s own order</span>'}</span>
+        <span class="muted">The grid shows now: ${esc(S.viewerSort)}</span>
+        <div class="row"><button class="btn" data-act="keepsort">Keep the grid's sort and filter</button><button class="btn quiet" data-act="clearsort">Clear</button></div></div>
+      <div class="foot"><button class="btn" data-act="sheetclose">Cancel</button><button class="btn primary" data-act="applysettings">Done</button></div></div></div>`;
+  }
+  const kinds = [['records', "A domain's records", 'A table, view or entity'], ['workflow', 'Workflows', 'Start them, see their runs'], ['report', "A workflow's report", 'Its latest output'], ['novia', 'Novia on a topic', 'Her sessions on it']];
+  const d = s.domain && DOMAINS[s.domain];
+  const which = !s.kind || (!s.domain && !s.topic) ? '' : s.kind === 'records'
+    ? d.records.map(([n, t]) => `<button class="choice" data-which="${esc(n)}" aria-pressed="${s.which === n}">${esc(n)}<small>${t}</small></button>`).join('')
+    : s.kind === 'workflow' ? [`All of ${d.label}'s workflows`, ...d.workflows].map(n => `<button class="choice" data-which="${esc(n)}" aria-pressed="${s.which === n}">${esc(n)}</button>`).join('')
+    : s.kind === 'report' ? d.workflows.map(n => `<button class="choice" data-which="${esc(n)}" aria-pressed="${s.which === n}">${esc(n)}</button>`).join('') : '';
+  const ready = s.kind && s.which;
+  return `<div class="scrim"><div class="sheet"><h4>Add a panel</h4>
+    <div class="step"><b>1 · What it is about</b><div class="choices">${kinds.map(([k, l, h]) => `<button class="choice" data-kind="${k}" aria-pressed="${s.kind === k}">${l}<small>${h}</small></button>`).join('')}</div></div>
+    ${s.kind ? `<div class="step"><b>2 · ${s.kind === 'novia' ? 'A domain, or a topic of your own' : 'Which domain'}</b><div class="choices">${Object.entries(DOMAINS).map(([k, x]) => `<button class="choice" data-domain="${k}" aria-pressed="${s.domain === k}">${esc(x.label)}</button>`).join('')}</div>
+      ${s.kind === 'novia' ? `<input class="text" id="topic" placeholder="Or a topic, such as Holidays" value="${esc(s.topic ?? '')}">` : ''}</div>` : ''}
+    ${which ? `<div class="step"><b>3 · Which one</b><div class="choices">${which}</div></div>` : ''}
+    ${ready ? `<div class="step"><b>4 · Title and width</b><div class="row"><input class="text" id="atitle" style="flex:1 1 200px" value="${esc(s.title)}"><select id="awidth">${WIDTHS.map(w => `<option ${w[0] === s.width ? 'selected' : ''}>${w[0]}</option>`).join('')}</select></div></div>` : ''}
+    <div class="foot"><button class="btn" data-act="sheetclose">Cancel</button><button class="btn primary" data-act="addpanel" ${ready ? '' : 'disabled'}>Add</button></div></div></div>`;
+}
+
+function startEdit(page) { S.mode = 'edit'; S.draft = clone(page); S.problems = {}; S.notice = null; }
+function act(a, el) {
+  const P = S.draft?.panels, i = +el.dataset.i;
+  if (a === 'edit') startEdit(pageOf(S.route));
+  if (a === 'discard') { S.mode = 'view'; S.problems = {}; S.notice = null; if (S.route === 'new') S.route = 'home'; }
+  if (a === 'up') [P[i - 1], P[i]] = [P[i], P[i - 1]];
+  if (a === 'down') [P[i + 1], P[i]] = [P[i], P[i + 1]];
+  if (a === 'remove') P.splice(i, 1);
+  if (a === 'menuup' || a === 'menudown') { S.notice = `<div class="ok">Moved ${a === 'menuup' ? 'earlier' : 'later'} in the Pages menu — written at Save.</div>`; }
+  if (a === 'add') S.sheet = { type: 'add', width: 'full' };
+  if (a === 'settings') { const p = P[i]; if (p.kind === 'records') S.sheet = { type: 'settings', i, panel: clone(p) }; else S.notice = '<div class="ok">The same sheet, with this kind\'s settings: title, width and what it is about.</div>'; }
+  if (a === 'sheetclose') S.sheet = null;
+  if (a === 'delete') S.sheet = { type: 'delete' };
+  if (a === 'confirmdelete') { pages.splice(pages.indexOf(pageOf(S.route)), 1); S.sheet = null; S.mode = 'view'; S.route = 'home'; }
+  if (a === 'newpage') { S.menu = null; S.route = 'new'; startEdit({ key: null, title: '', version: null, panels: [] }); }
+  if (a === 'copy') { const k = S.route.slice(2), d = DOMAINS[k]; S.route = 'new';
+    startEdit({ key: null, title: d.label, version: null, panels: [{ id: 'workflows', kind: 'workflow', width: 'full', title: 'Workflows', cfg: { domain: k } }, ...d.records.map(([n]) => ({ id: slug(n), kind: 'records', width: 'full', title: n, cfg: { source: n } }))] }); }
+  if (a === 'addpanel') { const s = S.sheet, d = DOMAINS[s.domain];
+    const cfg = s.kind === 'records' ? { source: s.which } : s.kind === 'workflow' ? (s.which.startsWith('All of') ? { domain: s.domain } : { workflow: s.which }) : s.kind === 'report' ? { workflow: s.which } : (s.topic ? { topic: s.topic } : { domain: s.domain });
+    P.push({ id: unique(slug(s.title), P.map(p => p.id)), kind: s.kind, width: s.width, title: s.title, cfg }); S.sheet = null; }
+  if (a === 'colup' || a === 'coldown') { const p = S.sheet.panel, all = COLUMNS[p.cfg.source] ?? []; readCols();
+    const order = [...p.cfg.columns, ...all.filter(c => !p.cfg.columns.includes(c))], c = +el.dataset.c, j = a === 'colup' ? c - 1 : c + 1;
+    [order[c], order[j]] = [order[j], order[c]]; p.cfg.columns = order.filter(x => p.cfg.columns.includes(x)); p._order = order; }
+  if (a === 'keepsort') { readCols(); [S.sheet.panel.cfg.sort, S.sheet.panel.cfg.filter] = S.viewerSort.split(' · '); }
+  if (a === 'clearsort') { readCols(); delete S.sheet.panel.cfg.sort; delete S.sheet.panel.cfg.filter; }
+  if (a === 'applysettings') { readCols(); const p = S.sheet.panel; p.title = document.getElementById('stitle').value; p.width = document.getElementById('swidth').value; p.cfg.view = document.getElementById('sview').value; P[S.sheet.i] = p; S.sheet = null; }
+  if (a === 'save') save();
+}
+function readCols() { const p = S.sheet.panel; p.cfg.columns = [...frame.querySelectorAll('[data-col]')].filter(x => x.checked).map(x => x.dataset.col); }
+function save() {
+  S.draft.title = document.getElementById('ptitle').value.trim();
+  S.problems = {}; S.notice = null;
+  if (S.save === 'bad' || !S.draft.title) {
+    if (!S.draft.title) S.problems.title = 'title: text, or a language map';
+    const p = S.draft.panels.find(x => x.kind === 'records');
+    if (S.save === 'bad' && p) S.problems[p.id] = [`no column "notes"`, 'view is one of grid for a view'];
+    S.notice = '<div class="problem">Not saved — fix what is marked and save again. Nothing was written.</div>';
+    return;
+  }
+  if (S.save === 'moved' && S.draft.version) {
+    S.notice = `<div class="notice">${esc(S.draft.title)} was changed elsewhere while you were editing it (now v${S.draft.version + 1}). Nothing was written. <button class="btn" data-act="reread">Read it again</button></div>`;
+    return;
+  }
+  if (S.route === 'new') { S.draft.key = unique(slug(S.draft.title), pages.map(p => p.key)); S.draft.version = 1; pages.push(S.draft); S.route = S.draft.key; }
+  else { S.draft.version += 1; pages[pages.indexOf(pageOf(S.route))] = S.draft; }
+  S.mode = 'view'; S.notice = null;
+}
+
+frame.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) { if (S.menu) { S.menu = null; render(); } return; }
+  if (t.dataset.menu) { S.menu = S.menu === t.dataset.menu ? null : t.dataset.menu; return render(); }
+  if (t.dataset.go) { if (S.mode === 'edit') { S.notice = '<div class="notice">Unsaved changes — Save or Discard before leaving this page.</div>'; S.menu = null; return render(); } S.route = t.dataset.go; S.menu = null; return render(); }
+  const s = S.sheet;
+  if (t.dataset.kind) { Object.assign(s, { kind: t.dataset.kind, domain: null, which: null, topic: null, width: t.dataset.kind === 'records' ? 'full' : '1/2' }); return render(); }
+  if (t.dataset.domain) { s.domain = t.dataset.domain; s.topic = null; s.which = s.kind === 'novia' ? DOMAINS[s.domain].label : null; s.title = s.kind === 'novia' ? `Ask about ${DOMAINS[s.domain].label.toLowerCase()}` : ''; return render(); }
+  if (t.dataset.which) { s.which = t.dataset.which; s.title = s.which.startsWith('All of') ? 'Workflows' : s.which; return render(); }
+  if (t.dataset.act === 'reread') { const p = pageOf(S.route); p.version += 1; startEdit(p); return render(); }
+  if (t.dataset.act) { act(t.dataset.act, t); render(); }
+});
+frame.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.act === 'width') { S.draft.panels[+el.dataset.i].width = el.value; render(); }
+  if (el.id === 'awidth') S.sheet.width = el.value;
+});
+frame.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'atitle') S.sheet.title = el.value;
+  if (el.id === 'ptitle') S.draft.title = el.value;
+  if (el.id === 'topic') { S.sheet.topic = el.value; S.sheet.domain = null; S.sheet.which = el.value.trim() || null; S.sheet.title = el.value; const f = frame.querySelector('.foot .primary'); if (f) f.disabled = !el.value.trim(); }
+});
+frame.addEventListener('focusout', e => { if (e.target.id === 'topic' && S.sheet?.topic) render(); });
+for (const [id, key] of [['sz', 'size'], ['sv', 'save']]) document.getElementById(id).addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S[key] = b.dataset.v; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); render();
+});
+render();
+}
+</script>

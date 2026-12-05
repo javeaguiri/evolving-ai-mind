@@ -434,12 +434,12 @@ describe('a column\'s stamp, through the routes', () => {
 describe('the web keeps a conflict\'s rows', () => {
   it('WebError carries conflicts into its body', () => {
     const conflicts = [{ table: 'PGD_Things', id: 1, reason: 'deleted' }];
-    assert.deepEqual(new WebError(409, 'version_conflict', undefined, undefined, conflicts).toBody(),
+    assert.deepEqual(new WebError(409, 'version_conflict', undefined, { conflicts }).toBody(),
       { error: { code: 'version_conflict', message: 'Someone changed this since you opened it — read it again.', conflicts } });
   });
   it('WebError carries cycles into its body', () => {
     const cycles = [{ table: 'PGD_Decks', id: 1, column: 'parent_id' }];
-    assert.deepEqual(new WebError(422, 'ancestor_cycle', undefined, undefined, undefined, cycles).toBody(),
+    assert.deepEqual(new WebError(422, 'ancestor_cycle', undefined, { cycles }).toBody(),
       { error: { code: 'ancestor_cycle', message: 'A record can’t be placed under itself or one of its own.', cycles } });
   });
 });

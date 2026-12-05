@@ -15,7 +15,8 @@ import { initI18n }          from './i18n.mjs';
 import { createSession, SignInRequired } from './auth/session.mjs';
 import { createApiClient }   from './api/client.mjs';
 import { replace }           from './router.mjs';
-import { App, SignInProblem } from './App.jsx';
+import { App, SignInProblem, AppFailed } from './App.jsx';
+import { ErrorBoundary }     from './ErrorBoundary.jsx';
 
 const session = createSession({
   config:   WEB_CONFIG,
@@ -55,7 +56,11 @@ async function start() {
     if (e instanceof SignInRequired) { await session.signIn(here()); return; }
   }
   await setLocale(me?.locale ?? 'en');
-  root.render(<App api={api} me={me} onSignInRequired={() => session.signIn(here())} onSignOut={() => session.signOut()} />);
+  root.render(
+    <ErrorBoundary name="app" fallback={message => <AppFailed message={message} />}>
+      <App api={api} me={me} onSignInRequired={() => session.signIn(here())} onSignOut={() => session.signOut()} />
+    </ErrorBoundary>,
+  );
 }
 
 await start();

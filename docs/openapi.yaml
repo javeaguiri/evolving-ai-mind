@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.18.0
+  version: 3.19.2
   description: >
     Self-evolving cognitive automation system.
     Slack → Lambda → PostgreSQL → LLM pipeline.
@@ -171,6 +171,24 @@ components:
               width:  { type: string, enum: ['1/3', '1/2', '2/3', full] }
               title:  { description: A string or a language map. }
               config: { type: object, description: "workflow: workflow | domain, limit?, show_output?. records: source (a table or view) | entity, view? (grid, document), columns?, filter?, order_by?, limit?, title_column?, picker_column?. summary: widget (chart, metric, report) with source and its options, or workflow for a report. minds_eye: domain | topic — the sessions' topic, a domain's name or free text." }
+    PageWrite:
+      type: object
+      description: >
+        A page as the page editor saves it (docs/arch-web-app.md §3.2, §4.2.1): checked whole
+        against the page contract and the live registry (page-config.mjs pageProblems) before
+        anything is written.
+      required: [title, panels]
+      properties:
+        baseVersion: { type: integer, description: "The version the edit began from. Absent: create the page." }
+        title:       { description: A string or a language map. }
+        panels:      { type: array, items: { $ref: '#/components/schemas/Page/properties/panels/items' } }
+        after:       { type: string, description: "The pageKey this page follows in the Pages menu — home for first after Home. Absent: an existing page keeps its place, a new one goes last. Never sent for Home, whose place is 0." }
+    PageProblem:
+      type: object
+      required: [message]
+      properties:
+        panel:   { type: string, description: "The id of the panel the problem is on; absent for the page's own title or key." }
+        message: { type: string }
     RunSummary:
       type: object
       required: [runId, workflowName, status, startedAt]
@@ -232,6 +250,13 @@ components:
                 properties:
                   name:    { type: string }
                   problem: { type: string }
+            problems:
+              type: array
+              description: "With invalid_page (422): every problem with the page — PageProblem's items, passed through from PROC."
+              items: { $ref: '#/components/schemas/PageProblem' }
+            latestVersion:
+              type: integer
+              description: "With page_moved (409): the page's latest version."
             conflicts:
               type: array
               description: >
@@ -2061,6 +2086,41 @@ paths:
         '403': { description: household_required, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
         '500': { description: pages_truncated, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
 
+  /api/v1/ui/web/pages/{pageKey}:
+    put:
+      summary: Save a page from the page editor — create it, or write its next version
+      description: PUT /proc/pages/{pageKey}.
+      operationId: webSavePage
+      tags: [UI-Web]
+      security: [{ CognitoBearer: [] }]
+      parameters:
+        - { name: pageKey, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]*$' } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PageWrite' } } } }
+      responses:
+        '200': { description: "{ pageKey, version } — as PUT /proc/pages/{pageKey}" }
+        '401': { description: The Cognito authorizer refused the token. }
+        '502': { $ref: '#/components/responses/WebUpstreamUnavailable' }
+        '403': { description: household_required, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '409': { description: "page_exists; page_moved, with latestVersion", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '422': { description: "invalid_page, with problems", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '500': { description: registry_truncated, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+    delete:
+      summary: Delete a page — every version of it
+      description: DELETE /proc/pages/{pageKey}.
+      operationId: webDeletePage
+      tags: [UI-Web]
+      security: [{ CognitoBearer: [] }]
+      parameters:
+        - { name: pageKey,     in: path,  required: true, schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]*$' } }
+        - { name: baseVersion, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "{ pageKey, versions } — as DELETE /proc/pages/{pageKey}" }
+        '401': { description: The Cognito authorizer refused the token. }
+        '502': { $ref: '#/components/responses/WebUpstreamUnavailable' }
+        '403': { description: "household_required; not_deletable (Home)", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '404': { description: page_not_found, content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+        '409': { description: "page_moved, with latestVersion", content: { application/json: { schema: { $ref: '#/components/schemas/WebError' } } } }
+
   /api/v1/ui/web/sources/{source}/rows:
     get:
       summary: A records or summary panel's rows, read-only
@@ -2793,9 +2853,10 @@ paths:
         the stack. Each run is checked against the principal: a web-started run must be the
         principal's own, any other needs the 'household' role. Novia's test runs (callback
         provider `novia`) are never listed — they ran against the sandbox and their messages
-        went to her session, as GET /gates leaves them out. Up to `limit` runs are examined
-        and those the principal may not see are dropped, so a page can hold fewer than `limit`;
-        `cursor` is the id of the last run examined, and `more` is true when runs past it remain.
+        went to her session, as GET /gates leaves them out. Runs are read newest first past those
+        that are not listed until `limit` are found or none remain, so a page holds `limit` runs
+        while that many exist. `more` is true when another listed run remains past the page;
+        `cursor` is then the id of the page's last run, else of the last run examined.
         `label` is the run's own label (its workflow's display.run_label, resolved once every token
         has a value) or null; the app then shows `workflowLabel` and `startedAt`. `workflowLabel`
         is resolved as a waiting gate's is, so a run and its gate name the workflow alike.
@@ -2819,7 +2880,7 @@ paths:
                 required: [runs, cursor, more]
                 properties:
                   runs:   { type: array, items: { $ref: '#/components/schemas/RunSummary' } }
-                  cursor: { type: integer, nullable: true, description: The id of the last run examined, or null when none were. }
+                  cursor: { type: integer, nullable: true, description: "The id the next page reads before: the page's last run when more remain, else the last run examined, or null when none were." }
                   more:   { type: boolean }
         '400': { description: "invalid_query — limit, before or status out of range." }
         '401': { description: principal_required }
@@ -2879,6 +2940,81 @@ paths:
         '401': { description: principal_required }
         '403': { description: "household_required — pages belong to the household." }
         '500': { description: "pages_truncated — SERV cut the PGC_Page read short, so a page could be missing; refused rather than served. Body carries totalMatching." }
+
+  /api/v1/proc/pages/{pageKey}:
+    put:
+      summary: Save a page — create it, or write its next version
+      description: >
+        The page editor's write (docs/arch-web-app.md §3.2, §4.2.1). The page is checked whole
+        against the page contract and the live registry — pageProblems, the check
+        dev_scripts/upsert-page.mjs runs — and nothing is written while any problem stands.
+        Without baseVersion the page is created at version 1; with it, written as the next
+        version, but only while baseVersion is still the latest. created_by is 'user'. A page's
+        place in the Pages menu comes from `after`: a position between the page named and the
+        next, the other pages' positions first spaced out again on their latest rows, in place,
+        when no whole number lies between them. Home's place is always 0. Household role.
+      operationId: savePage
+      tags: [PROC]
+      parameters:
+        - $ref: '#/components/parameters/PrincipalUser'
+        - $ref: '#/components/parameters/CorrelationId'
+        - { name: pageKey, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]*$' }, description: "Never `new` — the web's route of a page not yet written." }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PageWrite' } } } }
+      responses:
+        '200':
+          description: "{ pageKey, version }"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pageKey, version]
+                properties:
+                  pageKey: { type: string }
+                  version: { type: integer }
+        '400': { description: "invalid_body — not an object, or baseVersion or after of the wrong type; after sent for Home or naming no page" }
+        '401': { description: principal_required }
+        '403': { description: household_required }
+        '409': { description: "page_exists — created without baseVersion, but the key is taken. page_moved — baseVersion is not the latest; latestVersion names it. Nothing written." }
+        '422':
+          description: "invalid_page — every problem with the page; nothing written."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, problems]
+                properties:
+                  error:    { type: string, enum: [invalid_page] }
+                  problems: { type: array, items: { $ref: '#/components/schemas/PageProblem' } }
+        '500': { description: "registry_truncated — SERV cut a registry read short, so the page cannot be checked; refused, nothing written." }
+    delete:
+      summary: Delete a page — every version of it
+      description: >
+        Removes every PGC_Page row of the page (docs/arch-web-app.md §2.3, §3.2); nothing is kept
+        to restore. Only while baseVersion is still the latest. Home cannot be deleted. Household
+        role.
+      operationId: deletePage
+      tags: [PROC]
+      parameters:
+        - $ref: '#/components/parameters/PrincipalUser'
+        - $ref: '#/components/parameters/CorrelationId'
+        - { name: pageKey,     in: path,  required: true, schema: { type: string } }
+        - { name: baseVersion, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: "{ pageKey, versions } — the number of versions removed"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pageKey, versions]
+                properties:
+                  pageKey:  { type: string }
+                  versions: { type: integer }
+        '400': { description: "invalid_body — baseVersion missing or not a whole number" }
+        '401': { description: principal_required }
+        '403': { description: "household_required; not_deletable — Home" }
+        '404': { description: page_not_found }
+        '409': { description: "page_moved — baseVersion is not the latest; latestVersion names it. Nothing deleted." }
 
   /api/v1/proc/gates:
     get:

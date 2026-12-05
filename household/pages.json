@@ -1,87 +1,63 @@
 [
   {
     "page_key": "home",
+    "version": 10,
     "title": "Home",
     "position": 0,
     "panels": [
-      { "id": "budget-report", "kind": "summary",  "width": "1/2", "title": "Budget vs spending",
-        "config": { "widget": "report", "workflow": "budget_vs_expense_report" } },
-      { "id": "budget",        "kind": "workflow", "width": "1/2", "title": "Budget",
-        "config": { "workflow": "edit_budget" } },
-      { "id": "stock",         "kind": "records",  "width": "full", "title": "Stock",
-        "config": { "source": "PGD_Inventory", "order_by": "name ASC",
-                    "columns": ["name", "quantity", "unit"], "title_column": "name" } }
+      {"id":"budget-report","kind":"summary","title":"Budget vs spending","width":"1/2","config":{"widget":"report","workflow":"budget_vs_expense_report"}},
+      {"id":"review-inventory","kind":"summary","title":"Review Inventory","width":"1/2","config":{"widget":"report","workflow":"review_inventory"}},
+      {"id":"workflows","kind":"workflow","title":"Inventory Workflows","width":"1/2","config":{"limit":10,"domain":"inventory"}},
+      {"id":"stock","kind":"records","title":"Stock","width":"1/2","config":{"source":"PGD_Inventory","columns":["name","quantity","unit"],"order_by":"name ASC","title_column":"name"}}
     ]
   },
   {
     "page_key": "money",
+    "version": 9,
     "title": "Money",
     "position": 10,
     "panels": [
-      { "id": "expenses",       "kind": "records",  "width": "full", "title": "Expenses",
-        "config": { "source": "PGD_Expenses", "order_by": "date DESC",
-                    "filter": [{ "column": "deleted_at", "op": "is_null" }],
-                    "columns": ["date", "title", "amount",
-                                { "name": "category_id", "label": "Category" }] } },
-      { "id": "expense-flows",  "kind": "workflow", "width": "1/2",  "title": "Expenses and budget",
-        "config": { "domain": "budgets_expenses" } },
-      { "id": "budget-summary", "kind": "records",  "width": "1/2",  "title": "Budget and spending by category",
-        "config": { "source": "PGD_BudgetExpenseSummary", "order_by": "year DESC, month DESC, category_name ASC", "limit": 50,
-                    "columns": ["month",
-                                { "name": "category_name", "label": "Category" },
-                                "type",
-                                { "name": "total_budgeted", "label": "Budgeted", "format": "currency", "currency": "EUR" },
-                                { "name": "total_actual",   "label": "Spent",    "format": "currency", "currency": "EUR" },
-                                { "name": "variance",                            "format": "currency", "currency": "EUR" }] } },
-      { "id": "ask-money",      "kind": "minds_eye", "width": "1/2",
-        "config": { "domain": "budgets_expenses" } },
-      { "id": "categories",     "kind": "records",  "width": "1/2",  "title": "Spending categories",
-        "config": { "source": "PGD_SpendingCategories", "order_by": "name ASC",
-                    "filter": [{ "column": "deleted_at", "op": "is_null" }],
-                    "columns": ["name", "type", "description"], "title_column": "name" } },
-      { "id": "recurring",      "kind": "records",  "width": "full", "title": "Recurring expenses",
-        "config": { "source": "PGD_RecurringExpenses", "order_by": "next_due_date ASC, title ASC",
-                    "filter": [{ "column": "deleted_at", "op": "is_null" }],
-                    "columns": ["title", "amount", "category_id", "frequency", "next_due_date", "payment_method", "description"],
-                    "title_column": "title" } },
-      { "id": "budgets",        "kind": "records",  "width": "full", "title": "Budgets",
-        "config": { "source": "PGD_Budgets", "order_by": "year DESC, month DESC",
-                    "filter": [{ "column": "deleted_at", "op": "is_null" }],
-                    "columns": ["year", "month", "category_id", "planned_amount", "notes"] } }
+      {"id":"expenses","kind":"records","title":"Expenses","width":"full","config":{"filter":[{"op":"is_null","column":"deleted_at"}],"source":"PGD_Expenses","columns":["date","title","amount",{"name":"category_id","label":"Category"}],"order_by":"date DESC"}},
+      {"id":"expense-flows","kind":"workflow","title":"Expenses and budget","width":"1/2","config":{"domain":"budgets_expenses"}},
+      {"id":"budget-summary","kind":"records","title":"Budget and spending by category","width":"1/2","config":{"limit":50,"source":"PGD_BudgetExpenseSummary","columns":["month",{"name":"category_name","label":"Category"},"type",{"name":"total_budgeted","label":"Budgeted","format":"currency","currency":"EUR"},{"name":"total_actual","label":"Spent","format":"currency","currency":"EUR"},{"name":"variance","format":"currency","currency":"EUR"}],"order_by":"year DESC, month DESC, category_name ASC"}},
+      {"id":"ask-money","kind":"minds_eye","width":"1/2","config":{"domain":"budgets_expenses"}},
+      {"id":"categories","kind":"records","title":"Spending categories","width":"1/2","config":{"filter":[{"op":"is_null","column":"deleted_at"}],"source":"PGD_SpendingCategories","columns":["name","type","description"],"order_by":"name ASC","title_column":"name"}},
+      {"id":"recurring","kind":"records","title":"Recurring expenses","width":"full","config":{"filter":[{"op":"is_null","column":"deleted_at"}],"source":"PGD_RecurringExpenses","columns":["title","amount","category_id","frequency","next_due_date","payment_method","description"],"order_by":"next_due_date ASC, title ASC","title_column":"title"}},
+      {"id":"budgets","kind":"records","title":"Budgets","width":"full","config":{"filter":[{"op":"is_null","column":"deleted_at"}],"source":"PGD_Budgets","columns":["year","month","category_id","planned_amount","notes"],"order_by":"year DESC, month DESC"}}
     ]
   },
   {
     "page_key": "inventory",
+    "version": 4,
     "title": "Inventory",
     "position": 20,
     "panels": [
-      { "id": "inventory-flows", "kind": "workflow", "width": "full", "title": "Inventory workflows",
-        "config": { "domain": "inventory" } },
-      { "id": "items",           "kind": "records",  "width": "full", "title": "Items",
-        "config": { "entity": "Inventory", "order_by": "name ASC",
-                    "columns": ["name", "quantity", "unit", { "name": "target_quantity", "label": "Target" }, "item_type"],
-                    "title_column": "name" } },
-      { "id": "inventory-categories", "kind": "records", "width": "1/2", "title": "Inventory categories",
-        "config": { "source": "PGD_InventoryCategory", "order_by": "name ASC",
-                    "columns": ["name", "description"], "title_column": "name" } }
+      {"id":"inventory-flows","kind":"workflow","title":"Inventory workflows","width":"full","config":{"domain":"inventory"}},
+      {"id":"items","kind":"records","title":"Items","width":"full","config":{"entity":"Inventory","columns":["name","quantity","unit",{"name":"target_quantity","label":"Target"},"item_type"],"order_by":"name ASC","title_column":"name"}},
+      {"id":"inventory-categories","kind":"records","title":"Inventory categories","width":"1/2","config":{"source":"PGD_InventoryCategory","columns":["name","description"],"order_by":"name ASC","title_column":"name"}}
     ]
   },
   {
     "page_key": "flashcards",
+    "version": 1,
     "title": "Flashcards",
     "position": 30,
     "panels": [
-      { "id": "flashcard-flows", "kind": "workflow", "width": "full", "title": "Flashcard workflows",
-        "config": { "domain": "flashcards" } },
-      { "id": "decks",           "kind": "records",  "width": "full", "title": "Decks",
-        "config": { "entity": "Flashcard", "order_by": "title ASC",
-                    "columns": ["title", { "name": "parent_id", "label": "Parent deck" }, "description",
-                                { "name": "card_count", "label": "Cards" }, { "name": "due_count", "label": "Due" }],
-                    "title_column": "title" } },
-      { "id": "cards",           "kind": "records",  "width": "full", "title": "Cards",
-        "config": { "source": "PGD_Cards", "order_by": "deck_id ASC, id ASC",
-                    "columns": [{ "name": "deck_id", "label": "Deck" }, "front", "back", "tags", "category", "source"],
-                    "title_column": "front" } }
+      {"id":"flashcard-flows","kind":"workflow","title":"Flashcard workflows","width":"full","config":{"domain":"flashcards"}},
+      {"id":"decks","kind":"records","title":"Decks","width":"full","config":{"entity":"Flashcard","columns":["title",{"name":"parent_id","label":"Parent deck"},"description",{"name":"card_count","label":"Cards"},{"name":"due_count","label":"Due"}],"order_by":"title ASC","title_column":"title"}},
+      {"id":"cards","kind":"records","title":"Cards","width":"full","config":{"source":"PGD_Cards","columns":[{"name":"deck_id","label":"Deck"},"front","back","tags","category","source"],"order_by":"deck_id ASC, id ASC","title_column":"front"}}
+    ]
+  },
+  {
+    "page_key": "laurie-s",
+    "version": 9,
+    "title": "Laurie’s",
+    "position": 40,
+    "panels": [
+      {"id":"review-inventory","kind":"summary","title":"Review Inventory","width":"full","config":{"widget":"report","workflow":"review_inventory"}},
+      {"id":"process-receipt","kind":"summary","title":"Process Receipt","width":"1/2","config":{"widget":"report","workflow":"process_receipt"}},
+      {"id":"ask-about-recipes","kind":"minds_eye","title":"Ask Novia about Recipes","width":"1/2","config":{"domain":"recipes"}},
+      {"id":"add-recipe","kind":"workflow","title":"Add Recipe","width":"1/2","config":{"workflow":"add_recipe"}}
     ]
   }
 ]

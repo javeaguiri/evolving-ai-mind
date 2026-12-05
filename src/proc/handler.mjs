@@ -295,6 +295,10 @@ async function dispatch(req) {
   if ((req.proxy || '').split('/').filter(Boolean)[0] === 'sources') {
     return sources(req);
   }
+  // The household's pages: the list, and one page's save and delete (/pages/{pageKey}).
+  if ((req.proxy || '').split('/').filter(Boolean)[0] === 'pages') {
+    return pages(req);
+  }
   // A domain's records, for its page (/domains/{domain}).
   if ((req.proxy || '').split('/').filter(Boolean)[0] === 'domains') {
     return domains(req);
@@ -311,9 +315,6 @@ async function dispatch(req) {
   switch (req.route) {
     case 'inbox':
       return inbox(req);
-
-    case 'pages':
-      return pages(req);
 
     case 'me':
       return me(req);
