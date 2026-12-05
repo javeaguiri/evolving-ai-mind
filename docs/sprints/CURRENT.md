@@ -49,7 +49,7 @@ by the same contract `upsert-page.mjs` applies, and nothing is written from a pa
 | **AC5** | ✅ confirmed live by Javear 2026-12-05 | Javear deletes a page he made; it leaves the Pages menu | 2, 3 | Shown live |
 | **AC6** | ✅ | `pull-page.mjs` writes the live pages to `household/pages.json`; `upsert-page.mjs` then prints "no changes"; run from a file older than the live page, it refuses and writes nothing | 4 | Shown, and tests |
 | **AC7** | 🟡 held so far, review at close | Each new endpoint or contract change is in `openapi.yaml` first, its own commit, bumping the version; every view test is fed a read shaped by a real page and the live registry, captured after the state it shows exists | all | Review as each lands, and tests |
-| **AC8** | 🟡 carried from Sprint 20 AC9 | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | Sprint 20 item 8 | Shown live at his next receipt (after his changes in Novia session 1426) |
+| **AC8** | ✅ confirmed live by Javear 2026-12-05 — the alias choices read whole as tick boxes | Javear reads every alias choice whole in `process_receipt`'s alias gate, on desktop and on his iPhone, and ticks the right ones | Sprint 20 item 8 | Shown live at his next receipt (after his changes in Novia session 1426) |
 | **AC9** | ✅ confirmed live by Javear 2026-12-05 | In Novia's conversation on the web, a turn with one tool call shows as a collapsed line like a turn with several, opened to show the call | 5 | Shown live, and a test drawing a real one-call turn |
 
 ## Retro lessons to apply (sprint-20)
