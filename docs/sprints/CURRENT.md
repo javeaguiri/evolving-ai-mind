@@ -74,8 +74,8 @@ registration or since).
 | **AC6** | ✅ tested 2026-12-05 — `entityJoinProblems` on the live capture (`tests/fixtures/entity-registry.json`): Inventory and Spendingcategorie fail, Recipe, Flashcard and the rest pass | An entity whose join disagrees with the registry's foreign keys is caught by the new check | 4 | Tests on the live Inventory row (before) and Recipe (passing) |
 | **AC7** | ⬜ | A long text in a read-only grid is clamped and read whole, on desktop and iPhone | 5 | Shown live, and a test on a live read |
 | **AC8** | ⬜ | Javear widens a column on desktop; its width is kept on reload | 6 | Shown live |
-| **AC10** | ⬜ | In the Inventory document an item's aliases show whole when the panel has the room | 7 | Shown live, and a test on a live alias read |
-| **AC11** | ⬜ | In the Inventory document Purchase date shows as a date | 8 | Shown live; `getEntity` read back; a test on the row as pg returns it |
+| **AC10** | ✅ confirmed by Javear 2026-12-05 | In the Inventory document an item's aliases show whole when the panel has the room | 7 | Shown live, and a test on a live alias read |
+| **AC11** | ✅ confirmed by Javear 2026-12-05 | In the Inventory document Purchase date shows as a date | 8 | Shown live; `getEntity` read back; a test on the row as pg returns it |
 | **AC9** | ⬜ | Spec before code for every contract change, its own commit; every view test fed a live capture taken after the state it shows exists | all | Review as each lands, and tests |
 
 ## Retro lessons to apply (sprint-21)
