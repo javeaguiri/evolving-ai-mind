@@ -1,0 +1,93 @@
+# Sprint 22 — Novia changes pages, and troubleshoots what a panel shows
+
+**Status: ACTIVE — opened 2026-12-05.** Goal chosen by Javear at "start sprint": Novia's
+`propose_page_change` (Sprint 21 decision AI) and minor website usability. The prior sprint's retro is
+`docs/sprints/sprint-21.md`.
+
+**Branch:** `sprint/22-novia-pages`
+
+---
+
+## Sprint Goal
+
+**Novia changes the household's pages, and finds out why a panel does not show what it should.**
+Javear asks her — on the web or in Slack — to make a page or to add, move, retitle or remove a panel;
+she reads the pages, proposes the change behind her action gate, and it is written through the page
+editor's own write, so she can store nothing the editor would refuse. When a panel shows less than it
+should, she follows an SOP from the page to its panel, its source or entity, and the registry, and
+corrects what she finds. And the web's grids read more easily.
+
+---
+
+## Decided at scoping
+
+| Question | Decision |
+|---|---|
+| **AN — how Novia sees pages** (Javear, 2026-12-05) | A `read_pages` tool: each page's latest version, with its `version`. The panel contract — the kinds and what each config accepts — stated in a `PGC_SystemContext` row as what the engine accepts (bridge, not template), checked by a test against `pageProblems`' kinds so the two cannot drift. Session 1439 is the evidence: with neither, she inferred the contract from rows, could not say how a page is deleted or which version is live, and offered an SOP that inserts rows directly, past the contract |
+| **AO — the tool's shape** (Javear, 2026-12-05) | A patch merged by panel `id`, as `propose_workflow_fix` merges by `step`: `{ pageKey, baseVersion, title?, after?, panels, removePanels? }`, and a new page. Refused before the gate and again at the write by the editor's own check (`placedPageProblems` against `readPageRegistry`), and by `baseVersion` when the page moved. Deleting a page stays the person's, in the editor. Written `created_by 'novia'` (already allowed by `chk_page_created_by`; no schema change) |
+| **AP — what the gate shows** (Javear, 2026-12-05) | **Text**: the page, its version step and each change — panels added (kind, source, width, where), moved, retitled, resized, removed — as her other gates describe theirs, the same on the web and in Slack. Drawing the proposed page itself in the gate is not built (backlog) |
+| **AQ — after an approved write** (Javear, 2026-12-05) | The open page and the Pages menu read again on the web, so the change shows without a reload. `pull-page.mjs` stays manual, as for the editor's saves. No sandbox or test mode for pages |
+| **AR — the Inventory document** (Javear, 2026-12-05) | Not fixed by hand. Novia is given what she needs to find and correct it herself (item 4), and Javear's question to her is the live test |
+
+## Found at scoping — the Inventory document (2026-12-05)
+
+On the Inventory page, the *Items* panel (`entity: Inventory`) shows no aliases in its Document view.
+Cause: **the entity cannot be read at all.** `PGC_EntitySchema` row 47 (`Inventory`, written
+2026-08-10) joins `PGD_InventoryCategory` on `inventorycategory.inventory_id = r.id`, but that table
+has no `inventory_id` — a category is the item's **parent** (`PGD_Inventory.category_id`,
+`fk_inventory_category`), not its child. Every `getEntity` and `listEntities` on `Inventory` fails
+(`column inventorycategory.inventory_id does not exist`, SERV logs 2026-12-05), so the document never
+reaches its alias rows; the grid works because it reads the root table. The alias join is correct
+(`fk_inventoryalias_inventory`).
+
+**Fault domains:** Generation (the domain's build wrote a child join for a parent table) — corrected
+by Novia; and Validation (nothing checks an entity's joins against the registry's foreign keys, at
+registration or since).
+
+## Scope
+
+| # | Item |
+|---|---|
+| **1** | **The design** — `arch-minds-eye.md` (`read_pages`, `propose_page_change`: params, refusals, the gate's text, memory after approval) and `arch-web-app.md` §2.3/§4.2 (Novia's write); the page-contract context row; and for item 4 the SOP's path and how Novia corrects an entity's joins (which tool reaches `PGC_EntitySchema` today, and the gap if none). Approved before code |
+| **2** | **Spec first** where a contract changes (`openapi.yaml` if any route or body does; the gate's payload), its own commit |
+| **3** | **Novia's page tools** — `read_pages` and gated `propose_page_change` in `minds-eye.mjs`, written through the page editor's write; her tool schemas and catalogue; the page-contract `PGC_SystemContext` row; on the web, the page and Pages menu read again after her write (AQ) |
+| **4** | **Troubleshooting what a panel shows** — an SOP row for page and panel data (page → panel config → source or entity → `PGC_EntitySchema` joins → registered foreign keys → the read's error), what she needs to correct an entity's joins, and a check that an entity's joins agree with the registry's foreign keys (Validation) |
+| **5** | **A long text in a read-only grid** (backlog, 2026-12-05) — clamped, the whole text where it already opens (drawer, document, a tap on a phone). Mock-up on Money and Inventory, desktop and phone, before code |
+| **6** | **Widening a grid's column on desktop** (backlog, 2026-12-05) — dragging a heading's edge, grid and edit grid alike, the width remembered per panel on the device |
+
+## Acceptance Criteria
+
+| # | Status | Criterion | Scope | Threshold |
+|---|---|---|---|---|
+| **AC1** | ⬜ | The design (item 1) and the grid mock-up (item 5) approved by Javear before any of it is built | 1, 5 | Javear's approval |
+| **AC2** | ⬜ | On the web Javear asks Novia to add a panel to a page; the gate describes the change, he approves, the page draws the panel without a reload | 3 | Shown live; `PGC_Page` read back, `created_by 'novia'` |
+| **AC3** | ⬜ | In Slack Javear asks Novia to make a new page; he approves her gate and it is in the web's Pages menu | 3 | Shown live; `PGC_Page` read back |
+| **AC4** | ⬜ | A proposal failing the page contract, or onto a page that moved since she read it, is refused before the gate and at the write; nothing written | 3 | Tested through the real write, on real pages and a live registry capture |
+| **AC5** | ⬜ | Javear asks Novia why the Inventory document shows no aliases; she finds row 47's category join by the SOP, corrects it behind her gate, and the document shows the aliases | 4 | Shown live; her session read back |
+| **AC6** | ⬜ | An entity whose join disagrees with the registry's foreign keys is caught by the new check | 4 | Tests on the live Inventory row (before) and Recipe (passing) |
+| **AC7** | ⬜ | A long text in a read-only grid is clamped and read whole, on desktop and iPhone | 5 | Shown live, and a test on a live read |
+| **AC8** | ⬜ | Javear widens a column on desktop; its width is kept on reload | 6 | Shown live |
+| **AC9** | ⬜ | Spec before code for every contract change, its own commit; every view test fed a live capture taken after the state it shows exists | all | Review as each lands, and tests |
+
+## Retro lessons to apply (sprint-21)
+
+- **A sheet's every step is tested in the draw before its read lands**, and a failure boundary is built with the first view it covers.
+- **A filter applied after a bound is a silent bound even when the spec names it** — read on until the page is full, or say what was withheld.
+- **Before a rule keys on a column's type, check it against the live registry** — does the distinction carry the meaning the rule needs?
+- **Every live check is read back from the database** (`PGC_Page`, her session), not taken from the screen.
+
+## Out of scope
+
+| Item | Why |
+|---|---|
+| The proposed page drawn in her gate | AP — text this sprint; backlog |
+| Novia deleting a page | AO — the person's, in the editor |
+| *Ask Novia about this*; `chart`/`metric` panels | Not chosen |
+| Novia setting the edit policy, display and stamps | Not chosen (backlog) |
+| `create_domain`'s entity design prompts | A dead path (Novia takes over `create_domain`); the row is corrected by her and the gap closed by Validation |
+
+## Session notes
+
+**2026-12-05 (session 1).** Sprint scoped with Javear: decisions AN–AR. Read Novia's session 1439
+(no page SOP, contract inferred from rows). Diagnosed the Inventory document (above). Branch
+created. 2398 unit tests passing.
