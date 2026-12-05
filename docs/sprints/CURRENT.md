@@ -111,5 +111,9 @@ in `minds-eye.mjs` `read_pages`, `check_entity`, `propose_page_change`, `propose
 tool schemas, `sop_page_config`, `sop_panel_data`, `sop_fix_authority` v3, the system prompt's SOP
 list (v43); the web region reloads the pages on a newer `pageChanged`. The check found
 `Spendingcategorie` broken too (above). The tests caught her refusal losing its explanation to the
-save's code. 2398 → 2418 tests; web build checked. **Next:** deploy (`sam deploy`, the
-system-context upsert, `deploy-web.mjs`), then Javear's live checks AC2, AC3, AC5; item 5's mock-up.
+save's code. 2398 → 2418 tests; web build checked.
+
+Deployed 2026-12-05: `sam deploy`; `upsert-system-context.mjs` — `sop_fix_authority` v3,
+`minds_eye_tool_schemas` v19, `minds_eye_system_prompt` v43 (read back), `sop_page_config` and
+`sop_panel_data` inserted; web (`app-RH3ORVIP.js`). **Next:** Javear's live checks AC2, AC3, AC5;
+item 5's mock-up.
