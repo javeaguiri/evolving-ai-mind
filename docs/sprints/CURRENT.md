@@ -125,3 +125,11 @@ Deployed 2026-12-05: `sam deploy`; `upsert-system-context.mjs` — `sop_fix_auth
 `minds_eye_tool_schemas` v19, `minds_eye_system_prompt` v43 (read back), `sop_page_config` and
 `sop_panel_data` inserted; web (`app-RH3ORVIP.js`). **Next:** Javear's live checks AC2, AC3, AC5;
 item 5's mock-up.
+
+**Session 1 closed 2026-12-05.** Items 1–4, 7, 8 done and deployed; AC4, AC5, AC6, AC10, AC11 met,
+AC1 half (design approved, the grid mock-up to come). **Next session:** Javear's live checks AC2 (a
+panel added by Novia on the web, the page drawn again without a reload) and AC3 (a new page from
+Slack) — after each, `node dev_scripts/pull-page.mjs` and commit `household/pages.json`; item 5's
+mock-up (a long text clamped in a read-only grid, Money and Inventory, desktop and phone — meeting
+item 7's fitted column), then item 6. At close: `architecture.md` §1.5 rows for `minds-eye.mjs`,
+`pages.mjs`, `schema-utils.mjs`, `entity.mjs`; AC9 by review.
