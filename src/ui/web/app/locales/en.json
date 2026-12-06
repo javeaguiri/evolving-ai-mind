@@ -26,6 +26,7 @@
   "records": {
     "view": "View",
     "grid": "Grid",
+    "widen": "Width of {column}: drag, or use the left and right arrow keys",
     "empty": "Nothing here yet",
     "showing": "Showing {shown, number} of {total, number}",
     "more": "Show more",

@@ -41,8 +41,10 @@ const SYSTEM_COLS = new Set(['id', 'created_at', 'updated_at']);
 // pgvector columns come back as raw strings (no pg type parser registered).
 // Strip them from results — embeddings are large and not useful to callers.
 // Recurses into jsonb_agg aggregation arrays (nested child rows), not just
-// the root row's own columns.
-function stripVectors(value) {
+// the root row's own columns. A date or timestamp comes back as a Date, which has no own keys:
+// it is a value, kept as it is — copied as an object it became {} (Sprint 22).
+export function stripVectors(value) {
+  if (value instanceof Date) return value;
   if (Array.isArray(value)) {
     return value.map(stripVectors);
   }

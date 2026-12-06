@@ -29,12 +29,12 @@ export const COLUMN_FORMATS = ['currency', 'percent', 'date'];
 export const RESERVED_PAGE_KEY = 'new';
 const COLUMN_KEYS = ['name', 'label', 'format', 'currency_column', 'currency'];
 
-const KIND_KEYS = {
+export const KIND_KEYS = {
   workflow: ['workflow', 'domain', 'limit', 'show_output'],
   records:  ['source', 'entity', 'view', 'columns', 'filter', 'order_by', 'limit', 'title_column', 'picker_column'],
   minds_eye: ['domain', 'topic'],
 };
-const WIDGET_KEYS = {
+export const WIDGET_KEYS = {
   chart:  ['widget', 'source', 'kind', 'category_column', 'value_columns', 'filter'],
   metric: ['widget', 'source', 'value_column', 'compare_column', 'filter'],
   report: ['widget', 'workflow'],

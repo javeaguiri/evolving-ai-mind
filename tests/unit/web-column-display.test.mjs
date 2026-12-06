@@ -203,7 +203,7 @@ describe('drawn', () => {
     const html = ui.renderToString(ui.createElement(ui.RecordsBody, {
       config: { source: 'PGD_Expenses' }, body: { columns: READ, rows: [ROW], more: false }, where: en, onOpen() {},
     }));
-    assert.match(html, /<th scope="col" class="num">Amount<\/th>/);
+    assert.match(html, /<th scope="col" data-col="amount" class="num">Amount<\/th>/);
     assert.match(html, /€5.30/);
     assert.doesNotMatch(html, /Currency|Payment method/);
   });

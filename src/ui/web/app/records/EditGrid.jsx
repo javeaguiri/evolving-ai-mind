@@ -9,16 +9,21 @@
 // struck through and can be put back. Enter and the up and down arrows move between rows, left
 // and right between cells at the text's edge, as in a gate's grid (moveCell). A free text is one
 // line that opens larger when it needs the room (LongText.jsx); reached by the keys, its text is not
-// selected, so a key pressed cannot replace it whole. Nothing is saved here: the panel saves
-// every edit at once.
+// selected, so a key pressed cannot replace it whole. A long text shown and not edited is two
+// lines at most, and on desktop a heading's edge widens or narrows its column (§6.2.2). Nothing is
+// saved here: the panel saves every edit at once.
 
 import { useRef }         from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input }          from '../gates/Input.jsx';
 import { moveCell }       from '../gates/gate.mjs';
 import { formatValue, isNumericColumn } from './format.mjs';
-import { editorFor, editsInGrid, cellText, isLongText } from './edits.mjs';
-import { LongText }       from './LongText.jsx';
+import { editorFor, editsInGrid, cellText, isLongText, longTextFit } from './edits.mjs';
+import { LongText, ShownLongText } from './LongText.jsx';
+import { ColumnGrip }     from './ColumnGrip.jsx';
+import { isSized, tableWidth, columnWidth } from './widths.mjs';
+
+const REMOVE_COLUMN = ':remove';   // the remove buttons' column, sized with the rest
 
 /**
  * @param {object} props
@@ -34,8 +39,11 @@ import { LongText }       from './LongText.jsx';
  * @param {(id: number) => void} props.onRemove
  * @param {(key: string) => void} props.onDropAdded
  * @param {boolean} [props.disabled]
+ * @param {Record<string, number>} [props.widths]  The columns' widths the viewer set (§6.2.2)
+ * @param {(column: string, width: number, drawn: Record<string, number>) => void} [props.onResize]  A heading's edge dragged
  */
-export function EditGrid({ columns, rows, edits, problems, options, allow, where, onCell, onAddedCell, onRemove, onDropAdded, disabled }) {
+export function EditGrid({ columns, rows, edits, problems, options, allow, where, onCell, onAddedCell, onRemove, onDropAdded, disabled,
+  widths = {}, onResize = null }) {
   const { t } = useTranslation();
   const holder = useRef(null);
   const lines  = [
@@ -44,6 +52,10 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
   ];
   const editable = columns.filter(editsInGrid);
   const size     = { rows: lines.length, columns: editable.length };
+  const textOf   = (line, column) => {
+    const cells = line.added ? line.added.cells : edits.changes[line.row.id] ?? {};
+    return column.name in cells ? cells[column.name] : line.row ? cellText(line.row[column.name], column) : '';
+  };
 
   function onKeyDown(r, c) {
     return e => {
@@ -75,14 +87,26 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
     const label = value !== null && value !== undefined && (options[column.name] ?? []).find(o => o.value === String(value))?.label;
     return label || formatValue(value, column, row, where);
   };
+  // A long text's column drawn to fit its longest text, up to a limit, edited or shown (§6.2.2).
+  const fits = Object.fromEntries(columns.filter(isLongText).map(column => [column.name,
+    longTextFit(lines.map(line => (editable.includes(column) ? textOf(line, column) : line.row ? shownValue(line.row, column) : '')))]));
+  const removes = allow.deleteRows || edits.added.length > 0;
+  const sized   = isSized(widths);
+  const names   = [...columns.map(c => c.name), ...(removes ? [REMOVE_COLUMN] : [])];
 
   return (
     <div className="tablewrap pbody" ref={holder}>
-      <table className="grid edit records">
+      <table className={sized ? 'grid edit records sized' : 'grid edit records'} style={sized ? { inlineSize: `${tableWidth(widths, names)}px` } : undefined}>
+        {sized && <colgroup>{names.map(name => <col key={name} style={{ inlineSize: `${columnWidth(widths, name)}px` }} />)}</colgroup>}
         <thead>
           <tr>
-            {columns.map(c => <th key={c.name} scope="col" className={numeric(c) ? 'num' : undefined}>{c.label}</th>)}
-            {(allow.deleteRows || edits.added.length > 0) && <th scope="col" aria-label={t('records.remove')} />}
+            {columns.map(c => (
+              <th key={c.name} scope="col" data-col={c.name} className={numeric(c) ? 'num' : undefined}>
+                {c.label}
+                {onResize && <ColumnGrip column={c.name} label={c.label} onResize={onResize} />}
+              </th>
+            ))}
+            {removes && <th scope="col" data-col={REMOVE_COLUMN} aria-label={t('records.remove')} />}
           </tr>
         </thead>
         <tbody>
@@ -95,10 +119,12 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
                   const c = editable.indexOf(column);
                   if (c === -1) {
                     const value = line.row ? shownValue(line.row, column) : '';
-                    return <td key={column.name} className={numeric(column) ? 'num' : undefined}>{value}</td>;
+                    const shown = isLongText(column) ? <ShownLongText text={value} fit={fits[column.name]} />
+                      : sized && !numeric(column) ? <div className="clip">{value}</div> : value;
+                    return <td key={column.name} className={numeric(column) ? 'num' : undefined}>{shown}</td>;
                   }
                   const changed = column.name in cells;
-                  const text    = changed ? cells[column.name] : line.row ? cellText(line.row[column.name], column) : '';
+                  const text    = textOf(line, column);
                   const problem = problems[`${line.key}:${column.name}`];
                   const field    = fieldOf(column, line.key, `${lineLabel(line)} — ${column.label}`);
                   const onChange = v => (line.added ? onAddedCell(line.key, column, v) : onCell(line.row, column, v));
@@ -106,13 +132,13 @@ export function EditGrid({ columns, rows, edits, problems, options, allow, where
                   return (
                     <td key={column.name} className={[changed && line.row && 'changed', problem && 'bad'].filter(Boolean).join(' ') || undefined}>
                       {isLongText(column)
-                        ? <LongText field={field} value={text} problem={problem} disabled={disabled || removed} onChange={onChange} inputProps={keys} />
+                        ? <LongText field={field} value={text} fit={fits[column.name]} problem={problem} disabled={disabled || removed} onChange={onChange} inputProps={keys} />
                         : <Input bare field={field} value={text} problem={problem} disabled={disabled || removed} onChange={onChange}
                             inputProps={{ ...keys, className: 'cell' }} />}
                     </td>
                   );
                 })}
-                {(allow.deleteRows || edits.added.length > 0) && (
+                {removes && (
                   <td className="act">
                     {line.added
                       ? <button type="button" className="btn sm" disabled={disabled} onClick={() => onDropAdded(line.key)}

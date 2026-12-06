@@ -62,6 +62,17 @@ export function addConversation(held, arrived) {
   return [...held, ...arrived.filter(m => !seen.has(keyOf(m)))];
 }
 
+/**
+ * The newest message saying she wrote a page (`pageChanged`, arch-web-app.md §4.5), by id; 0 when
+ * none. The region draws the pages again when a newer one arrives than it has seen.
+ *
+ * @param {object[]} messages
+ * @returns {number}
+ */
+export function latestPageChange(messages) {
+  return messages.reduce((latest, m) => (m.kind === 'inbox' && m.payload?.pageChanged && m.id > latest ? m.id : latest), 0);
+}
+
 /** A progress line from her: a turn's tool call, its parts as facts (decision T). */
 export const isProgress = m =>
   m.kind === 'inbox' && m.messageType === 'HUMAN_NOTIFICATION' && Number.isInteger(m.payload?.turn);

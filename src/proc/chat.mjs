@@ -27,7 +27,7 @@ import { enqueueCallback }               from '../shared/sqs-callback.mjs';
 const CHAT_MODEL = 'perplexity/sonar';
 
 const DEFAULT_SYSTEM_PROMPT =
-  'You are a helpful assistant integrated into evolving-mind-ai, a personal cognitive automation system. Answer clearly and concisely.';
+  'You are a helpful assistant integrated into evolving-ai-mind, a personal cognitive automation system. Answer clearly and concisely.';
 
 export async function handle(req) {
   const { prompt, slackUser } = req.body ?? {};

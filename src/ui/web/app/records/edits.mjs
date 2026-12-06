@@ -49,6 +49,22 @@ export function editorFor(column) {
  */
 export const isLongText = column => editorFor(column)?.input_type === 'text';
 
+/** The widest a long text's column is drawn to fit its text, in characters; longer opens over its cell. */
+export const LONG_TEXT_FIT_MAX = 40;
+
+/**
+ * How wide a long text's column is drawn, in characters: its longest line among the grid's texts,
+ * up to LONG_TEXT_FIT_MAX. A cell sized to its column gives the table only its minimum, so without
+ * this every long text column is drawn at the minimum, whatever room the panel has. Pure.
+ *
+ * @param {string[]} texts  The column's text in every line of the grid, edits included
+ * @returns {number}
+ */
+export function longTextFit(texts) {
+  const longest = texts.reduce((most, text) => Math.max(most, ...String(text ?? '').split('\n').map(line => [...line].length)), 0);
+  return Math.min(longest, LONG_TEXT_FIT_MAX);
+}
+
 /**
  * Whether a long text's one line holds it: no line break, and no wider than its cell. Pure.
  *
@@ -76,6 +92,23 @@ export function longTextPlace(cell, viewport, phone) {
   const width = Math.min(Math.max(cell.width, LONG_TEXT_WIDTH), viewport.width - 2 * MARGIN);
   const left  = Math.max(MARGIN, Math.min(cell.left, viewport.width - width - MARGIN));
   return { top, left, width };
+}
+
+export const HOVER_TIP_WIDTH = 320;   // a cut text's hover box: about 40 characters, wrapping (§6.2.2)
+export const HOVER_TIP_ROOM  = 160;   // room it needs beneath its cell
+
+/**
+ * Where a cut text's hover box sits, in the viewport: beneath its cell, aligned with it and kept
+ * on the screen; above the cell when the screen's foot leaves too little room. Pure.
+ *
+ * @param {{ top: number, bottom: number, left: number }} cell  The text's bounding rectangle
+ * @param {{ width: number, height: number }} viewport
+ * @returns {{ left: number, top: number } | { left: number, bottom: number }}
+ */
+export function hoverTipPlace(cell, viewport) {
+  const left  = Math.max(MARGIN, Math.min(cell.left, viewport.width - HOVER_TIP_WIDTH - MARGIN));
+  const below = cell.bottom + 4;
+  return viewport.height - below >= HOVER_TIP_ROOM ? { left, top: below } : { left, bottom: viewport.height - cell.top + 4 };
 }
 
 /** The policy opens it and the grid has an editor for it. */

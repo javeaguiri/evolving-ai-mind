@@ -14,7 +14,7 @@ import * as esbuild             from 'esbuild';
 
 import { editorFor, editsInGrid, withSchema, canEdit, gridTable, cellText, readCell, noEdits, hasEdits, setCell, addRow, setAddedCell,
          dropAdded, toggleRemoved, editProblems, writesOf, applySaved, afterConflict, movedRows, cycleNames, referenceOptions, readReferences,
-         isLongText, fitsCell, longTextPlace } from '../../src/ui/web/app/records/edits.mjs';
+         isLongText, fitsCell, longTextPlace, longTextFit, LONG_TEXT_FIT_MAX } from '../../src/ui/web/app/records/edits.mjs';
 import { rowsRequest, addPageTo, mergeColumns, shownReferences } from '../../src/ui/web/app/records/query.mjs';
 import { ApiError }    from '../../src/ui/web/app/api/client.mjs';
 
@@ -266,7 +266,7 @@ describe('drawn', () => {
     let e = setCell(noEdits(), ROWS[0], by('title'), 'Shop Z');
     e = addRow(toggleRemoved(e, 2), 'new-1');
     const html = grid(e, { problems: { 'new-1:title': 'is required' } });
-    assert.match(html, /<td class="changed"><div class="ltwrap"><textarea[^>]*>Shop Z<\/textarea>/);
+    assert.match(html, /<td class="changed"><div class="ltwrap" style="--lt-fit:\d+ch"><textarea[^>]*>Shop Z<\/textarea>/);
     assert.match(html, /<tr class="new"><td class="bad">/);
     assert.match(html, /<tr class="removed">/);
     assert.match(html, /aria-label="Keep #2"[^>]*>↺</);
@@ -288,7 +288,7 @@ describe('drawn', () => {
       config: { source: 'PGD_X', columns: ['title', 'kind_id'] }, where, onOpen() {}, options,
       body: { columns: [{ name: 'title', type: 'varchar', label: 'Title' }, { name: 'kind_id', type: 'integer', label: 'Kind' }], rows: ROWS, more: false },
     }));
-    assert.match(html, /<th scope="col">Title<\/th><th scope="col">Kind<\/th>/);
+    assert.match(html, /<th scope="col" data-col="title">Title<\/th><th scope="col" data-col="kind_id">Kind<\/th>/);
     assert.match(html, /<td>Shop A<\/td><td>Travel<\/td>/);
     assert.match(html, /<td>Shop B<\/td><td><\/td>/);
   });
@@ -356,7 +356,7 @@ describe('a long text in the grid', () => {
   const shown  = withSchema(mergeColumns(CARDS, READ.columns, 'en'), READ).filter(c => c.shown);
 
   it('isLongText: every free text the grid edits, text or varchar — not a key, not a fixed set of values (Sprint 21 item 9)', () => {
-    assert.deepEqual(shown.filter(isLongText).map(c => c.name), ['front', 'back', 'tags', 'category', 'source']);
+    assert.deepEqual(shown.filter(isLongText).map(c => c.name), ['front', 'back'], 'the panel shows deck, front and back (flashcards v2)');
     // The live Expenses schema read: title and payment_method are varchar, description text.
     const expenses = readJson('tests/fixtures/source-schema-expenses.json').table.columns;
     assert.deepEqual(expenses.filter(isLongText).map(c => c.name), ['title', 'currency', 'payment_method', 'description']);
@@ -395,9 +395,22 @@ describe('a long text in the grid', () => {
       allow: { addRows: true, deleteRows: true }, where: { locale: 'en', timeZone: 'Europe/Madrid' },
       onCell() {}, onAddedCell() {}, onRemove() {}, onDropAdded() {},
     }));
-    assert.match(html, /<div class="ltwrap"><textarea id="f-14-back" name="14-back" aria-label="#14 — Back" aria-expanded="false" data-cell="0:2" class="cell longtext" rows="1" spellCheck="true">Iron gate,\nwrought-iron gate<\/textarea><\/div>/);
-    assert.equal((html.match(/class="cell longtext"/g) ?? []).length, 5);
+    assert.match(html, /<div class="ltwrap" style="--lt-fit:17ch"><textarea id="f-14-back" name="14-back" aria-label="#14 — Back" aria-expanded="false" data-cell="0:2" class="cell longtext" rows="1" spellCheck="true">Iron gate,\nwrought-iron gate<\/textarea><\/div>/);
+    assert.equal((html.match(/class="cell longtext"/g) ?? []).length, 2);
     assert.match(html, /<select[^>]*name="14-deck_id"/);
     assert.doesNotMatch(html, /<input/);
+  });
+
+  // Sprint 22: an alias column drawn at the long text's minimum, about 15 characters, on a wide
+  // panel. A long text's column is drawn to fit its longest text, up to LONG_TEXT_FIT_MAX — tested
+  // on a live document read of an item's aliases (tests/fixtures/document-inventory-aliases.json).
+  it('a long text column is drawn to fit its longest text, up to the limit', async () => {
+    const live = JSON.parse(readFileSync('tests/fixtures/document-inventory-aliases.json', 'utf8'));
+    const aliases = live.children.PGD_InventoryAlias;
+    const alias = live.columns.find(c => c.name === 'alias_name');
+    assert.equal(longTextFit(aliases.map(a => cellText(a.alias_name, alias))), [...'CAFÉ MOLIDO 100% ARABICA INTENS.'].length);
+    assert.equal(longTextFit(['x'.repeat(90)]), LONG_TEXT_FIT_MAX);
+    assert.equal(longTextFit(['short', 'a\nlonger second line']), 18, 'its longest line, not its length');
+    assert.equal(longTextFit([]), 0);
   });
 });

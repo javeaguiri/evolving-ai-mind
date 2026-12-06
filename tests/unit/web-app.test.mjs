@@ -844,7 +844,7 @@ describe('components and catalog', () => {
 
   it('grid: the panel\'s columns, numbers on the right, a currency from the row; a bounded read says so', () => {
     const html = body('grid');
-    assert.match(html, /<thead><tr><th scope="col">Title<\/th><th scope="col" class="num">Amount<\/th><\/tr><\/thead>/);
+    assert.match(html, /<thead><tr><th scope="col" data-col="title">Title<\/th><th scope="col" data-col="amount" class="num">Amount<\/th><\/tr><\/thead>/);
     assert.match(html, /<tr tabindex="0"><td>Shop A<\/td><td class="num">€62.40<\/td><\/tr>/);
     assert.doesNotMatch(html, /Currency|EUR/);
     assert.match(html, /<p class="pfoot">Showing 2 of 1,228<\/p>/);

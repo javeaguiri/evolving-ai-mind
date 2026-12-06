@@ -158,8 +158,8 @@ export function Shell({ route, me, pages, domains, problem, api, onSignInRequire
   const title    = usePageTitle(page, pages, domains);
   const pageKey  = page.page === 'home' ? HOME_PAGE_KEY : page.page === 'householdPage' ? page.params.pageKey : null;
   const shown    = pageKey && pages?.find(p => p.pageKey === pageKey);
-  const context  = useMemo(() => ({ api, domains, locale: me?.locale ?? i18n.language, timeZone: me?.timezone, onSignInRequired }),
-    [api, domains, me, i18n.language, onSignInRequired]);
+  const context  = useMemo(() => ({ api, domains, locale: me?.locale ?? i18n.language, timeZone: me?.timezone, onSignInRequired, reloadPages }),
+    [api, domains, me, i18n.language, onSignInRequired, reloadPages]);
   const [run, setRun] = useState(null);     // the run the run page or the run drawer shows
   const where    = { language: i18n.language, locale: context.locale, timeZone: context.timeZone };
   const runId    = page.page === 'run' ? Number(page.params.runId) : null;

@@ -146,6 +146,55 @@ export function placePage(pages, pageKey, after) {
   return { position: slot(laidOut), respace: laidOut.filter(p => p.position !== others.find(o => o.pageKey === p.pageKey).position) };
 }
 
+/**
+ * What a page change does, one line per panel, for Novia's gate (decision AP — text, the same on
+ * every provider): panels compared by `id` — added, removed, retitled, resized, moved, or with a
+ * changed kind or config. Pure.
+ *
+ * @param {{ version: number, title: *, panels: object[] } | undefined} current  The latest version, or undefined for a new page
+ * @param {{ pageKey: string, title: *, panels: object[], after?: string }} proposed
+ * @returns {string[]}
+ */
+export function pageChangeLines(current, proposed) {
+  const text = v => resolveLanguageMap(v, 'en');
+  const name = p => `*${text(p.title) || p.id}*`;
+  const about = p => {
+    const c = p.config ?? {};
+    const what = c.entity ? `entity \`${c.entity}\`` : c.source ? `\`${c.source}\``
+      : c.workflow ? `workflow \`${c.workflow}\`` : c.domain ? `domain \`${c.domain}\`` : c.topic ? `topic "${c.topic}"` : null;
+    return [p.kind === 'summary' ? `${c.widget ?? 'summary'}` : p.kind, what, `${p.width} width`].filter(Boolean).join(', ');
+  };
+  const lines = [current
+    ? `**Change page: ${text(proposed.title) || proposed.pageKey}** — v${current.version} → v${current.version + 1}`
+    : `**New page: ${text(proposed.title) || proposed.pageKey}** (\`${proposed.pageKey}\`), v1`];
+  if (current && text(current.title) !== text(proposed.title)) lines.push(`Renames the page *${text(current.title)}* → *${text(proposed.title)}*`);
+  if (proposed.after !== undefined) lines.push(`In the Pages menu after \`${proposed.after}\``);
+
+  const before = new Map((current?.panels ?? []).map(p => [p.id, p]));
+  const after = new Map((proposed.panels ?? []).map(p => [p.id, p]));
+  const kept = ids => ids.filter(id => before.has(id) && after.has(id));
+  const order = { was: kept([...before.keys()]), now: kept([...after.keys()]) };
+  (proposed.panels ?? []).forEach((p, i) => {
+    const was = before.get(p.id);
+    if (!was) {
+      const prev = proposed.panels[i - 1];
+      lines.push(`Adds ${name(p)} — ${about(p)}${prev ? `, after ${name(prev)}` : ', first'}`);
+      return;
+    }
+    if (text(was.title) !== text(p.title)) lines.push(`Renames ${name(was)} → ${name(p)}`);
+    if (was.width !== p.width) lines.push(`Resizes ${name(p)} ${was.width} → ${p.width}`);
+    if (was.kind !== p.kind || !sameValue(was.config ?? {}, p.config ?? {})) {
+      const keys = [...new Set([...Object.keys(was.config ?? {}), ...Object.keys(p.config ?? {})])]
+        .filter(k => !sameValue(was.config?.[k] ?? null, p.config?.[k] ?? null));
+      lines.push(was.kind !== p.kind ? `Changes ${name(p)} from ${was.kind} to ${about(p)}` : `Changes ${name(p)}'s ${keys.join(', ')}`);
+    }
+    if (order.was.indexOf(p.id) !== order.now.indexOf(p.id)) lines.push(`Moves ${name(p)} to place ${i + 1}`);
+  });
+  for (const [id, p] of before) if (!after.has(id)) lines.push(`Removes ${name(p)}`);
+  if (lines.length === 1 + (proposed.after !== undefined ? 1 : 0) && current) lines.push('_No panel changes._');
+  return lines;
+}
+
 /** Every page's version rows, or { truncated } when SERV cut the read short. */
 async function readPageRows() {
   // Every version row: SERV cannot ask for the latest per key, and a household holds a few dozen.
@@ -164,46 +213,62 @@ const isVersion = v => Number.isInteger(v) && v >= 1;
 const refuse = (status, error, extra = {}) => ({ status, body: { error, ...extra } });
 
 /**
- * The page editor's save (PUT /pages/{pageKey}).
+ * A page save checked whole, nothing written: the body read, the page placed in the menu, and its
+ * contract checked against the live registry — what the page editor's save does before it writes,
+ * and what Novia's propose_page_change runs before its gate (docs/arch-minds-eye.md §4.2), so the
+ * two can never disagree. `current` is the latest version of the page, or undefined for a new one.
  *
- * @returns {Promise<{ status: number, body: object }>}
+ * @returns {Promise<{ refusal: { status: number, body: object } } |
+ *   { page: object, version: number, respace: object[], latest: object[], current?: object }>}
  */
-export async function savePage(pageKey, body) {
-  if (!isObject(body)) return refuse(400, 'invalid_body', { message: 'the page is a JSON object' });
+export async function preparePage(pageKey, body) {
+  if (!isObject(body)) return { refusal: refuse(400, 'invalid_body', { message: 'the page is a JSON object' }) };
   const { baseVersion, title, panels, after } = body;
-  if (baseVersion !== undefined && !isVersion(baseVersion)) return refuse(400, 'invalid_body', { message: 'baseVersion is a whole number from 1' });
-  if (after !== undefined && typeof after !== 'string') return refuse(400, 'invalid_body', { message: 'after is a page key' });
+  if (baseVersion !== undefined && !isVersion(baseVersion)) return { refusal: refuse(400, 'invalid_body', { message: 'baseVersion is a whole number from 1' }) };
+  if (after !== undefined && typeof after !== 'string') return { refusal: refuse(400, 'invalid_body', { message: 'after is a page key' }) };
 
   const read = await readPageRows();
-  if (read.truncated) return refuse(500, 'pages_truncated', { totalMatching: read.totalMatching });
+  if (read.truncated) return { refusal: refuse(500, 'pages_truncated', { totalMatching: read.totalMatching }) };
   const latest = latestPages(read.rows);
   const current = latest.find(p => p.pageKey === pageKey);
-  if (baseVersion === undefined && current) return refuse(409, 'page_exists', { latestVersion: current.version });
+  if (baseVersion === undefined && current) return { refusal: refuse(409, 'page_exists', { latestVersion: current.version }) };
   if (baseVersion !== undefined && current?.version !== baseVersion) {
-    return refuse(409, 'page_moved', current ? { latestVersion: current.version } : {});
+    return { refusal: refuse(409, 'page_moved', current ? { latestVersion: current.version } : {}) };
   }
 
   const place = placePage(latest, pageKey, after);
-  if (place.error) return refuse(400, 'invalid_body', { message: place.error });
+  if (place.error) return { refusal: refuse(400, 'invalid_body', { message: place.error }) };
 
   let registry;
   try { registry = await readPageRegistry(); }
   catch (e) {
-    if (e instanceof RegistryTruncated) return refuse(500, 'registry_truncated');
+    if (e instanceof RegistryTruncated) return { refusal: refuse(500, 'registry_truncated') };
     throw e;
   }
   const page = { page_key: pageKey, title, position: place.position, panels };
   const problems = placedPageProblems(page, registry);
-  if (problems.length) return refuse(422, 'invalid_page', { problems });
+  if (problems.length) return { refusal: refuse(422, 'invalid_page', { problems }) };
+  return { page, version: (current?.version ?? 0) + 1, respace: place.respace, latest, current };
+}
+
+/**
+ * The page editor's save (PUT /pages/{pageKey}), and Novia's propose_page_change at its write
+ * (`createdBy: 'novia'`).
+ *
+ * @returns {Promise<{ status: number, body: object }>}
+ */
+export async function savePage(pageKey, body, { createdBy = 'user' } = {}) {
+  const prepared = await preparePage(pageKey, body);
+  if (prepared.refusal) return prepared.refusal;
+  const { page, version, respace, latest, current } = prepared;
 
   // A page's place is not its content: the pages it passes are moved on their latest rows, in place.
-  for (const moved of place.respace) {
-    const version = latest.find(p => p.pageKey === moved.pageKey).version;
-    await updateRows('PGC_Page', [{ column: 'page_key', op: 'eq', value: moved.pageKey }, { column: 'version', op: 'eq', value: version }], { position: moved.position });
+  for (const moved of respace) {
+    const movedVersion = latest.find(p => p.pageKey === moved.pageKey).version;
+    await updateRows('PGC_Page', [{ column: 'page_key', op: 'eq', value: moved.pageKey }, { column: 'version', op: 'eq', value: movedVersion }], { position: moved.position });
   }
-  const version = (current?.version ?? 0) + 1;
   const written = await servPostResult('/api/v1/serv/table/insertRow', {
-    tableName: 'PGC_Page', row: { ...page, version, created_by: 'user' },
+    tableName: 'PGC_Page', row: { ...page, version, created_by: createdBy },
   });
   // UNIQUE (page_key, version): another save of the same page landed first.
   if (written.statusCode === 409) return refuse(409, current ? 'page_moved' : 'page_exists');

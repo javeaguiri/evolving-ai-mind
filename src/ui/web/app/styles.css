@@ -473,10 +473,30 @@ td.bad .cell { border-color: var(--bad); }
 select.cell { min-inline-size: 9rem; }
 /* a long text (decision AF): one line in the grid; focused, the same box opens over the page,
    anchored to its cell — the cell keeps its place while it is open */
-.ltwrap { min-inline-size: 10rem; min-block-size: 32px; }
+/* its column drawn to fit its longest text (--lt-fit, from longTextFit), between 10rem and --lt-max */
+.ltwrap { --lt-max: 40ch; min-inline-size: max(10rem, min(calc(var(--lt-fit, 0ch) + 1.5rem), var(--lt-max))); min-block-size: 32px; }
 textarea.longtext { display: block; block-size: 32px; resize: none; overflow: hidden; white-space: pre; line-height: 22px; }
 textarea.longtext.open { position: fixed; z-index: 25; block-size: auto; max-block-size: 50vh; overflow: auto; resize: vertical;
   white-space: pre-wrap; overflow-wrap: anywhere; border-color: var(--control); background: var(--paper); box-shadow: 0 10px 30px var(--shadow); }
+/* a long text shown (§6.2.2): two lines at most, … past them; its column fitted as an edited one's */
+.lt { --lt-max: 40ch; min-inline-size: max(10rem, min(calc(var(--lt-fit, 0ch) + 1.5rem), var(--lt-max)));
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* a cut text's hover box (§6.2.2): about 40 characters wide, wrapping, placed by hoverTipPlace */
+.lttip { position: fixed; z-index: 25; inline-size: max-content; max-inline-size: 320px; max-block-size: 50vh; overflow: hidden; padding: 8px 10px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px var(--shadow);
+  font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
+/* a column's width set by the viewer (§6.2.2): every column held at its width; any text in a
+   column narrower than its words wraps to two lines and ends in … */
+table.grid.sized { table-layout: fixed; }
+table.grid.sized th, table.grid.sized td { overflow: hidden; text-overflow: ellipsis; }
+table.grid.sized .lt, table.grid.sized .ltwrap, table.grid.sized select.cell { min-inline-size: 0; }
+table.grid.sized .cell { inline-size: 100%; min-inline-size: 0; }
+table.grid.sized .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* the handle on a heading's end edge: dragged, or moved by the arrow keys */
+table.grid th .grip { position: absolute; inset-block: 0; inset-inline-end: -4px; inline-size: 9px; cursor: col-resize; z-index: 2; touch-action: none; }
+table.grid th .grip::after { content: ""; position: absolute; inset-block: 6px; inset-inline-start: 4px; inline-size: 1px; background: var(--line); }
+table.grid th:hover .grip::after, table.grid th .grip.dragging::after, table.grid th .grip:focus-visible::after { inset-inline-start: 3px; inline-size: 2px; background: var(--accent); }
+table.grid th .grip:focus-visible { outline: none; }
 table.grid.records tr.new td { background: var(--accent-soft); }
 table.grid.records tr.removed td { text-decoration: line-through; opacity: .55; }
 .etools { display: inline-flex; flex-wrap: wrap; gap: 6px; }
@@ -609,6 +629,8 @@ fieldset.rest.body { display: flex; flex-direction: column; gap: 10px; }
 .cols li { display: flex; align-items: center; gap: 4px; }
 .cols label { flex: 1 1 auto; min-inline-size: 0; }
 @media (max-width: 640px) {
+  .ltwrap, .lt { --lt-max: 60vw; }
+  table.grid th .grip { display: none; }
   .pctl { flex-basis: 100%; }
   .phead { flex-wrap: wrap; }
   .sheet .text { inline-size: 100%; }

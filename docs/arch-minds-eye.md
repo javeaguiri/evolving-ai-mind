@@ -168,6 +168,8 @@ All single-table lookups use `SERV getRows` directly — no new endpoints requir
 | `list_physical_tables` | SERV `listPhysicalTables` | What the database actually holds — the registry may not assert it |
 | `run_sql` | SERV | Direct read of live data — the tool that lets Novia see what a workflow will operate on |
 | `read_workflow_run` | PROC — run row, its top frame, `PGC_WorkflowRunStep` | Status, version, test flag, error; the waiting gate's `gate_id`, `gate_type` and dialog from `buildDialog`; `outline` / `steps` projections, bounded like `read_workflow`. Reads the stack, never `PGC_WorkflowRun.state`, which is written only at completion. Any run (§4.4) |
+| `read_pages` (Sprint 22) | PROC `pages.mjs` — `PGC_Page` read whole | Each page's latest version — `pageKey`, `version`, `title`, `position`, `panels`; with `pageKey`, that page alone. Never an earlier version: the latest is the live one, and `propose_page_change` takes its `version` as `baseVersion` |
+| `check_entity` (Sprint 22) | `entityJoinProblems` (`schema-utils.mjs`) over `PGC_EntitySchema` and `PGC_Schema` | Every entity's joins and aggregations against the registry, or one entity's (`entityName`): the problems, each named, and for each join whether it is a child or a parent by its registered foreign key. The read `sop_panel_data` starts from when an entity's read fails |
 | `get_run_history` | Three `getRows` calls chained via session_id FK | See §3.3. **Requires X1 applied.** Shape of step-level call depends on W1 decision. |
 
 **FK join paths (documented in `minds_eye_context_index` seed):**
@@ -190,10 +192,42 @@ count against `max_actions_per_session`.
 | Set | Tools | Gate |
 |---|---|---|
 | Inline write | `update_data`, `insert_data`, `upsert_data`, `manage_routing_aliases` | None — executes immediately |
-| Gated write | `register_workflow`, `propose_workflow_fix`, `propose_schema_fix`, `delete_data`, `drop_table`, `create_view`, `drop_view` | HUMAN_GATE before execution |
+| Gated write | `register_workflow`, `propose_workflow_fix`, `propose_schema_fix`, `propose_page_change`, `propose_entity_fix`, `delete_data`, `drop_table`, `create_view`, `drop_view` | HUMAN_GATE before execution |
 | Trigger | `run_workflow` | Dispatches a registered workflow to the step-executor engine |
 | Housekeeping | `write_memory` | None — silent episodic write |
 | Test | `start_test`, `reset_test`, `end_test`, `answer_gate`; `sandbox: true` on the data tools and `propose_workflow_fix`; `test: true` on `run_workflow` | None — confined to the sandbox and to her own test runs (§4.4) |
+
+**Pages and entities are written by their own tools only** (Sprint 22, decision AS). The data
+tools — `update_data`, `insert_data`, `upsert_data`, `delete_data` — refuse `PGC_Page` and
+`PGC_EntitySchema`, naming the tool to use, and `delete_data` refuses before its gate. Each table
+has a contract a generic write would step around: a page is checked by the page editor's own check,
+an entity's joins against the registry's foreign keys. A workflow step that writes an entity is
+not one of her tools and is unaffected.
+
+**`propose_page_change`** (Sprint 22) — `{ pageKey, baseVersion?, title, after?, panels }`, the
+whole page, exactly what the page editor's Save sends (`PUT /proc/pages/{pageKey}`,
+`docs/arch-web-app.md` §4.2.1): a panel left out is removed. No `baseVersion` makes a new page.
+Checked before the gate and again at the write by the editor's own save (`pages.mjs`
+`preparePage`: `placePage`, then `placedPageProblems` against `readPageRegistry`) — a page that
+fails is refused with every problem placed on its panel, and a `baseVersion` that is no longer the
+latest with the latest version, before anything is posted. Written `created_by 'novia'`. One
+approval, *Apply*; no test. The gate is text (decision AP), the same on every provider: the page,
+its version step, and one line per panel added, removed, retitled, resized, moved or reconfigured,
+compared by panel `id` (`pageChangeLines`). After the write a notification carries
+`pageChanged: { pageKey, version }` beside its text, which the web reads to draw the page and the
+Pages menu again (`docs/arch-web-app.md` §4.5); Slack draws the text. Deleting a page is the
+person's, in the editor. Procedure and the panel contract: `sop_page_config`.
+
+**`propose_entity_fix`** (Sprint 22) — `{ entityName, joins, aggregations }`, replacing the
+entity's joins and aggregations whole on its `PGC_EntitySchema` row. Checked before the gate and
+at the write by `entityJoinProblems` (`schema-utils.mjs`, pure): every join on a registered table,
+its `on` one equality between the join's alias and the root `r`, and agreeing with a registered
+foreign key — a **child** (the join table's key references the root: `alias.<fk> = r.id`) or a
+**parent** (the root's key references the join table: `alias.id = r.<fk>`); every column named
+exists; every aggregation names a join's alias and that table's columns; aliases unique. The gate
+shows the joins and aggregations before and after. A parent is shown through the root's foreign
+key (the document view draws it as a choice by label), so `sop_panel_data` says a parent is
+never joined. Procedure: `sop_panel_data`.
 
 **`propose_schema_fix`** — one operation (`operation`, `tableName` and that operation's
 fields), or an ordered sequence in `operations` under **one** approval (Sprint 15x). An
