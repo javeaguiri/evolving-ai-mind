@@ -3,11 +3,12 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 0.15
+Version: 0.16
 Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.13 the page editor (Javear, 2026-12-01); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
-Last updated: 2026-12-05 (v0.15, Sprint 22 design — Novia's `propose_page_change` writes a page whole through the editor's save, and her region draws a page she changed again (§2.3, §4.5))
+Last updated: 2026-12-06 (v0.16, Sprint 22 — a long text two lines in a grid, its column fitted to its text; a column widened by its heading's edge on desktop (§6.2.2))
+Previously: 2026-12-05 (v0.15, Sprint 22 design — Novia's `propose_page_change` writes a page whole through the editor's save, and her region draws a page she changed again (§2.3, §4.5))
 Previously: 2026-12-05 (v0.14, Sprint 21 close — a workflow panel's runs read on as scrolled (§4.3); *Copy to a new page* a copy icon beside a domain page's title (§4.4); a long text opened by its length, not its type (§6.1))
 Previously: 2026-12-01 (v0.13, proposed for Sprint 21 — the page editor: a page edited live where it is drawn, saved as one version (§4.2.1); `PUT`/`DELETE /pages/{pageKey}` and a page's place in the menu (§3.2); the database where pages live, `household/pages.json` pulled from it (§2.3); *Copy to a new page* (§4.4))
 Previously: 2026-11-29 (v0.12, Sprint 20 — a grid sorted and filtered by the viewer, on the server (§6.2.1))
@@ -793,6 +794,26 @@ values are any of them.
 (PostgreSQL's case-ignoring `LIKE`) among the filter operators, and `NULLS FIRST` / `NULLS LAST`
 on an `order_by` term (`query-utils.mjs` `normalizeOrderBy`). PROC passes both through and checks
 each column named is registered, as it does now.
+
+#### 6.2.2 A long text, and a column's width (Sprint 22)
+
+**Mock-up:** `docs/web-app-mockup/grid-long-text-width-v0.16.html`, published as an artifact for review.
+
+**A long text** — a free text by the edit grid's rule (§6.1: `text` or `varchar`, not a key, no
+fixed set of values) — shows at most two lines in a grid, ending in … when there is more. Its
+column is drawn to fit its longest line up to 40 characters (60% of the screen on a phone), as the
+edit grid's is, so a short text is never cut while the panel has the room. Its whole text is read
+where the row already opens: a table's record drawer, an entity's document, on a phone the drawer
+as a sheet. On desktop the cell's hover shows it too, never as the only way to read it. Every long
+text is clamped, whatever its length; a text that fits two lines reads whole.
+
+**A column's width** is the viewer's, on desktop: dragging a heading's end edge widens or narrows
+its column, in the grid and the edit grid alike, at least 4rem. The first drag holds every column
+at the width it was drawn, so only the dragged one moves. A long text column starts at its fitted
+width and the drag takes over from there: wider, its text shows more on each line; narrower, any
+text in the column — short or long — wraps to two lines and ends in …, read whole as above. The
+width lasts while the panel is on screen, across its Grid and Edit; reloading or leaving the page
+draws every column as it starts. It writes no page version. A phone has no handle.
 
 ### 6.3 Display metadata — in the registry
 
