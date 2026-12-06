@@ -67,7 +67,7 @@ registration or since).
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
 | **AC1** | 🟡 design approved by Javear 2026-12-05 (`arch-minds-eye.md` §4.1–§4.2, `arch-web-app.md` v0.15 §2.3, §4.5); the grid mock-up (item 5) to come | The design (item 1) and the grid mock-up (item 5) approved by Javear before any of it is built | 1, 5 | Javear's approval |
-| **AC2** | ⬜ | On the web Javear asks Novia to add a panel to a page; the gate describes the change, he approves, the page draws the panel without a reload | 3 | Shown live; `PGC_Page` read back, `created_by 'novia'` |
+| **AC2** | 🟡 session 1445 (web, 2026-12-06): she made page `javear` (v1, four panels) and trimmed its *Edit flashcards* columns (v2), each behind her gate; `PGC_Page` read back, both versions `created_by 'novia'`. Awaits Javear: the gate's text and the page drawn without a reload | On the web Javear asks Novia to add a panel to a page; the gate describes the change, he approves, the page draws the panel without a reload | 3 | Shown live; `PGC_Page` read back, `created_by 'novia'` |
 | **AC3** | ⬜ | In Slack Javear asks Novia to make a new page; he approves her gate and it is in the web's Pages menu | 3 | Shown live; `PGC_Page` read back |
 | **AC4** | ✅ tested 2026-12-05 — `minds-eye-pages-entities.test.mjs`: her real gate and write functions against the household's pages, the live page registry; a contract failure and a page moved between gate and write each refused, nothing written | A proposal failing the page contract, or onto a page that moved since she read it, is refused before the gate and at the write; nothing written | 3 | Tested through the real write, on real pages and a live registry capture |
 | **AC5** | ✅ confirmed by Javear 2026-12-05 — session 1443 (2026-12-05): she read `sop_panel_data`, ran `check_entity`, read the foreign keys and columns, proposed dropping the category join, Javear applied; `getEntity` now returns Inventory with its `PGD_InventoryAlias` children (read back). Asked next to check every entity and correct her inventory memories: `check_entity` over all 7, `Spendingcategorie` fixed behind a second gate (only `type` dropped from `budgets`), 0 failing (read back); memories 306, 308, 310, 760 corrected against the registry. Awaits Javear seeing the aliases in the document | Javear asks Novia why the Inventory document shows no aliases; she finds row 47's category join by the SOP, corrects it behind her gate, and the document shows the aliases | 4 | Shown live; her session read back |
@@ -140,3 +140,7 @@ could keep it only as memory 764, which overrode her own prompt. Renamed to `evo
 (upserted, read back), and in the fallbacks in `chat.mjs`, `explain.mjs` and `minds-eye.mjs`
 (`961cd4c`, deployed). AWS resource names unchanged. Memory 764's "my system prompt says
 otherwise" clause removed.
+
+Session 1445 (web): Novia made page `javear` and changed it once, two gated writes (`PGC_Page` 44,
+45, `created_by 'novia'`). `pull-page.mjs`: `javear` added at v2; `home` v10 → v14 and `laurie-s`
+v9 → v14 from editor saves since the last pull.
