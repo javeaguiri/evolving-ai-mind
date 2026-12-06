@@ -804,7 +804,7 @@ fixed set of values) — shows at most two lines in a grid, ending in … when t
 column is drawn to fit its longest line up to 40 characters (60% of the screen on a phone), as the
 edit grid's is, so a short text is never cut while the panel has the room. Its whole text is read
 where the row already opens: a table's record drawer, an entity's document, on a phone the drawer
-as a sheet. On desktop the cell's hover shows it too, never as the only way to read it. Every long
+as a sheet. On desktop, when the text is cut, the cell's hover shows it whole too — a box of the grid's own, 40 characters wide and wrapping, beneath the cell or above it at the screen's foot — never as the only way to read it. Every long
 text is clamped, whatever its length; a text that fits two lines reads whole.
 
 **A column's width** is the viewer's, on desktop: dragging a heading's end edge widens or narrows
