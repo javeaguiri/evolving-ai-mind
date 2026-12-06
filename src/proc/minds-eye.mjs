@@ -3247,7 +3247,7 @@ async function loadPrefsAndPrompt() {
 
   const rawSysPrompt     = sysCtxResp.rows?.[0]?.content;
   const baseSystemPrompt = (typeof rawSysPrompt === 'object' ? rawSysPrompt?.text : rawSysPrompt)
-    ?? 'You are a helpful AI assistant for evolving-mind-ai. Respond in JSON: { action, params, reasoning } or { action: "respond", message, reasoning }.';
+    ?? 'You are a helpful AI assistant for evolving-ai-mind. Respond in JSON: { action, params, reasoning } or { action: "respond", message, reasoning }.';
 
   // Shared with generate_workflow_steps/design_workflow_prompts/design_workflow_dialogs
   // (PGC_SystemContext.markdown_formatting_syntax, injected there via inject_for) so

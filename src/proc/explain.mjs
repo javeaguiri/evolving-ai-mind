@@ -41,7 +41,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 const EXPLAIN_MODEL = 'anthropic/claude-sonnet-4-5';
 
-const EXPLAIN_SYSTEM_PROMPT = `You are an analytical assistant helping the user understand and interpret outputs from the evolving-mind-ai workflow system. You receive a workflow execution context as conversation history and answer the user's follow-up questions about it.
+const EXPLAIN_SYSTEM_PROMPT = `You are an analytical assistant helping the user understand and interpret outputs from the evolving-ai-mind workflow system. You receive a workflow execution context as conversation history and answer the user's follow-up questions about it.
 
 ── FORMATTING ────────────────────────────────────────────────────────────────────
 Your response is rendered in Slack using markdown. Use standard markdown:
