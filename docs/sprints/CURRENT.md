@@ -61,7 +61,7 @@ registration or since).
 | **6** | ✅ BUILT 2026-12-06 — **Widening a grid's column on desktop** (backlog, 2026-12-05) — dragging a heading's edge, grid and edit grid alike, ~~the width remembered per panel on the device~~ the width lasting while the panel is on screen (Javear, 2026-12-06) |
 | **7** | ✅ BUILT 2026-12-05 — **A long text's column fits its text** (added 2026-12-05, Javear: the document's aliases showed about 15 characters with room to spare). Cause (Execution, web renderer): a long text fills its cell, so it gives the table only its minimum (`.ltwrap` 10rem) and the table, with no width of its own, draws every long text column at that. The column is drawn to fit its longest line (`longTextFit`, up to 40 characters; 60vw on a phone); longer still opens over its cell |
 | **8** | ✅ BUILT 2026-12-05 — **An entity's dates read as dates** (added 2026-12-05, Javear: Purchase date showed `[object Object]` in the Inventory document). Cause (Execution, SERV): `stripVectors` (`entity.mjs`) copied every object in an entity read, and a date column comes back as a `Date`, with no own keys — every date and timestamp on an entity's root row read as `{}`, for the web and for workflows alike. A `Date` is kept as it is |
-| **9** | **A clamped text's hover, narrower** (added 2026-12-06, Javear: the browser's hover box ran the whole text on one long line). The `title` tooltip's width is the browser's; replaced by the grid's own box, 40 characters wide and wrapping, below the cell (above near the screen's foot), shown only when the text is cut |
+| **9** | ✅ BUILT 2026-12-06 — **A clamped text's hover, narrower** (added 2026-12-06, Javear: the browser's hover box ran the whole text on one long line). The `title` tooltip's width is the browser's; replaced by the grid's own box, 40 characters wide and wrapping, below the cell (above near the screen's foot), shown only when the text is cut |
 
 ## Acceptance Criteria
 
@@ -163,3 +163,6 @@ does not edit clamped; widths held by the panel across Grid and Edit. 2421 → 2
 tests read the household's Cards panel and failed after `flashcards` v2 was pulled (`a21d2c8`, not
 tested before commit) — brought in line. Web deployed. Backlog: back from a document to the same
 place in the grid (Javear). **Next:** Javear's live checks AC7, AC8.
+Javear confirmed AC7 (desktop and iPhone) and AC8. Item 9 from his look at the hover (the
+browser's tooltip one long line): our own box, 40 characters and wrapping, only when the text is
+cut (`hoverTipPlace`); 2432 tests; web deployed. **Next:** Javear's look at the hover box.
