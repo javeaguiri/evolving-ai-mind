@@ -133,3 +133,10 @@ Slack) — after each, `node dev_scripts/pull-page.mjs` and commit `household/pa
 mock-up (a long text clamped in a read-only grid, Money and Inventory, desktop and phone — meeting
 item 7's fitted column), then item 6. At close: `architecture.md` §1.5 rows for `minds-eye.mjs`,
 `pages.mjs`, `schema-utils.mjs`, `entity.mjs`; AC9 by review.
+
+**2026-12-06 (session 2).** Session 1444: Javear corrected the project's name for Novia, and she
+could keep it only as memory 764, which overrode her own prompt. Renamed to `evolving-ai-mind` in
+`minds_eye_system_prompt` v44, `general_chat_system_prompt` v3 and `single_user_constraint` v4
+(upserted, read back), and in the fallbacks in `chat.mjs`, `explain.mjs` and `minds-eye.mjs`
+(`961cd4c`, deployed). AWS resource names unchanged. Memory 764's "my system prompt says
+otherwise" clause removed.
