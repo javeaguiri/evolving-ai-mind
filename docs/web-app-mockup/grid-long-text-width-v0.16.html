@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid Long Text and Column Width</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: the app's shell — a Money and an Inventory records panel on the ground, a desktop/phone switch and a today/proposed switch above them, the record drawer over them. Tokens from src/ui/web/app/styles.css. */
+:root {
+  --ink: #15191e; --muted: #586170; --line: #dce0e5; --soft: #eef1f4; --paper: #ffffff; --ground: #f4f5f7;
+  --control: #c9cfd6; --accent: #0d6a6a; --accent-ink: #0a5555; --accent-soft: #e3f1f0; --warn-soft: #fff3c4;
+  --scrim: rgba(21, 25, 30, .35); --shadow: rgba(0, 0, 0, .14); --on-accent: #ffffff;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --ink: #e8eaed; --muted: #a0a7b1; --line: #353b43; --soft: #262b31; --paper: #1b1f24; --ground: #121519;
+  --control: #4a525b; --accent: #4fb3a9; --accent-ink: #7fd1c8; --accent-soft: #173634; --warn-soft: #3d2c12;
+  --scrim: rgba(0, 0, 0, .55); --shadow: rgba(0, 0, 0, .45); --on-accent: #0b1f1e; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --ink: #e8eaed; --muted: #a0a7b1; --line: #353b43; --soft: #262b31; --paper: #1b1f24; --ground: #121519;
+  --control: #4a525b; --accent: #4fb3a9; --accent-ink: #7fd1c8; --accent-soft: #173634; --warn-soft: #3d2c12;
+  --scrim: rgba(0, 0, 0, .55); --shadow: rgba(0, 0, 0, .45); --on-accent: #0b1f1e; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--ink); font: 14px/1.45 var(--sans); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 16px; }
+.intro h1 { font-size: 18px; margin: 0 0 4px; text-wrap: balance; }
+.intro p { margin: 0; color: var(--muted); max-width: 75ch; }
+.live { display: inline-block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; background: var(--accent-soft); color: var(--accent-ink); padding: 1px 6px; border-radius: 4px; margin-inline-start: 6px; vertical-align: 2px; }
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.how div { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.how b { display: block; font-size: 13px; margin-bottom: 2px; }
+.how span { color: var(--muted); font-size: 13px; }
+
+.bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.bar .lbl { font-size: 12px; color: var(--muted); }
+.vsw { display: inline-flex; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; }
+.vsw button { font: inherit; font-size: 13px; border: 0; background: var(--paper); color: var(--ink); padding: 5px 12px; cursor: pointer; min-height: 32px; }
+.vsw button + button { border-inline-start: 1px solid var(--control); }
+.vsw button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.btn { font: inherit; font-size: 13px; min-height: 32px; padding-inline: 10px; border: 1px solid var(--control); border-radius: 6px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.btn:hover { background: var(--soft); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.stage { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.stage .full { grid-column: 1 / -1; }
+.stage.phone { grid-template-columns: 390px; justify-content: center; }
+.stage.phone .full { grid-column: auto; }
+.device { display: contents; }
+.stage.phone .device { display: grid; gap: 12px; border: 10px solid #2a2f36; border-radius: 34px; padding: 14px 10px; background: var(--ground); width: 390px; }
+
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+.phead { display: flex; align-items: baseline; gap: 8px; }
+.phead h2 { font-size: 15px; font-weight: 600; margin: 0; flex: 1 1 auto; }
+.phead .where { font-size: 12px; color: var(--muted); }
+.tablewrap { overflow-x: auto; max-height: 440px; overflow-y: auto; border-top: 1px solid var(--line); }
+
+table.grid { border-collapse: collapse; }
+table.grid.sized { table-layout: fixed; }
+th { position: sticky; top: 0; background: var(--paper); text-align: start; font-size: 12px; font-weight: 500; color: var(--muted);
+  padding: 7px 16px 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 1; overflow: hidden; text-overflow: ellipsis; }
+th.num, td.num { text-align: end; }
+td { padding: 6px 16px 6px 8px; border-bottom: 1px solid var(--soft); vertical-align: top; overflow-wrap: anywhere; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.empty { color: var(--muted); }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--ground); }
+tbody tr[aria-selected="true"] { background: var(--accent-soft); }
+
+/* Item 5 — a long text clamped to two lines, its column fitted to its text up to 40ch (item 7's rule) */
+.lt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* A column the viewer sized: every cell kept to it, a short text on one line ending in … */
+table.grid.sized td.short { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Item 6 — the handle on a heading's end edge (desktop only) */
+th .grip { position: absolute; inset-block: 0; inset-inline-end: -4px; inline-size: 9px; cursor: col-resize; z-index: 2; touch-action: none; }
+th .grip::after { content: ""; position: absolute; inset-block: 6px; inset-inline-start: 4px; inline-size: 1px; background: var(--line); }
+th:hover .grip::after, th .grip.dragging::after { background: var(--accent); inline-size: 2px; inset-inline-start: 3px; }
+th { position: sticky; }
+th > .h { display: block; overflow: hidden; text-overflow: ellipsis; }
+.stage.phone th .grip { display: none; }
+
+.pfoot { margin: 0; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* The record drawer (desktop) — a sheet from the bottom on a phone */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 30; }
+.drawer { position: fixed; z-index: 31; inset-block: 0; inset-inline-end: 0; inline-size: min(420px, 100vw); background: var(--paper); border-inline-start: 1px solid var(--line);
+  box-shadow: 0 0 30px var(--shadow); padding: 16px; display: grid; align-content: start; gap: 12px; overflow-y: auto; }
+.drawer.sheet { inset-block: auto 0; inset-inline: 0; margin-inline: auto; inline-size: 390px; max-block-size: 75vh; border-radius: 14px 14px 0 0; border: 1px solid var(--line); }
+.drawer header { display: flex; align-items: center; gap: 8px; }
+.drawer h3 { margin: 0; font-size: 16px; flex: 1 1 auto; }
+.drawer dl { margin: 0; display: grid; gap: 10px; }
+.drawer dt { font-size: 12px; color: var(--muted); }
+.drawer dd { margin: 0; white-space: pre-wrap; }
+
+.notes { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.notes h2 { font-size: 14px; margin: 0 0 6px; }
+.notes ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.notes li { max-width: 90ch; }
+@media (max-width: 720px) { .stage { grid-template-columns: 1fr; } .stage.phone { grid-template-columns: 1fr; } .stage.phone .device { width: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <h1>A long text in a grid, and widening a column <span class="live">live rows</span></h1>
+    <p>Sprint 22 items 5 and 6, on the household's own Money and Inventory panels as they are today (rows read 2026-12-06).
+    Switch <b>Today</b> and <b>Proposed</b> to compare, and <b>Desktop</b> and <b>Phone</b> to see each. Click or tap a row for the whole record.</p>
+  </header>
+
+  <div class="how">
+    <div><b>Item 5 — clamped to two lines</b><span>A long text (the edit grid's rule: free text, not a key, no fixed values) shows two lines ending in …. Its column fits its text up to 40 characters, as item 7 does in the edit grid.</span></div>
+    <div><b>Read whole where it already opens</b><span>A row opens the record drawer, an entity's row its document, on a phone a sheet. On desktop a hover shows the text too, never as the only way to read it.</span></div>
+    <div><b>Item 6 — drag a heading's edge</b><span>Desktop only, in the grid and the edit grid alike. A wider long text shows more per line, so less is clamped. Double-click the edge for the column's own width again.</span></div>
+    <div><b>Remembered on this device</b><span>Per panel and column, as Novia's region width is. Never written to the page. A column is kept at least 4rem wide. No handle on a phone.</span></div>
+  </div>
+
+  <div class="bar">
+    <span class="lbl">Grid</span>
+    <div class="vsw" role="group" aria-label="Today or proposed">
+      <button type="button" data-mode="today" aria-pressed="false">Today</button>
+      <button type="button" data-mode="proposed" aria-pressed="true">Proposed</button>
+    </div>
+    <span class="lbl">Device</span>
+    <div class="vsw" role="group" aria-label="Device">
+      <button type="button" data-device="desktop" aria-pressed="true">Desktop</button>
+      <button type="button" data-device="phone" aria-pressed="false">Phone</button>
+    </div>
+    <button type="button" class="btn" id="reset">Forget widths</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="device">
+      <section class="panel" id="p-categories" aria-labelledby="h-categories">
+        <div class="phead"><h2 id="h-categories">Spending categories</h2><span class="where">Money · ½ width</span></div>
+        <div class="tablewrap"></div>
+        <p class="pfoot"><span class="count"></span><span>Rows from PGD_SpendingCategories</span></p>
+      </section>
+      <section class="panel" id="p-recurring" aria-labelledby="h-recurring">
+        <div class="phead"><h2 id="h-recurring">Recurring expenses</h2><span class="where">Money · full width, shown ½ here</span></div>
+        <div class="tablewrap"></div>
+        <p class="pfoot"><span class="count"></span><span>Rows from PGD_RecurringExpenses</span></p>
+      </section>
+      <section class="panel full" id="p-items" aria-labelledby="h-items">
+        <div class="phead"><h2 id="h-items">Items</h2><span class="where">Inventory · full width · entity Inventory</span></div>
+        <div class="tablewrap"></div>
+        <p class="pfoot"><span class="count"></span><span>First 14 of 215, by name. No long text among its columns: widen Name</span></p>
+      </section>
+    </div>
+  </div>
+
+  <section class="notes" aria-labelledby="h-notes">
+    <h2 id="h-notes">For your yes or no</h2>
+    <ol>
+      <li><b>Clamp at two lines</b>, every long text by the edit grid's rule (not only past some length): yes or no?</li>
+      <li><b>The fitted column</b> — a read-only grid's long text column drawn to its longest line up to 40 characters, the same as item 7's edit grid: yes or no?</li>
+      <li><b>A dragged column holds its width</b> — a short text in it narrowed past its words shows one line ending in …, read whole in the drawer: yes or no?</li>
+      <li><b>Remembered per panel on the device</b> (not written to the page, not shared between browsers), double-click to forget one, <i>Forget widths</i> in the panel's column menu to forget them all: yes or no?</li>
+      <li>Inventory's read-only grids hold <b>no long text today</b> (its categories' descriptions are empty; an item's description and notes are in its document, not the Items grid). The clamp is tested there by a live capture once one has text: yes or no?</li>
+    </ol>
+  </section>
+</div>
+
+<div id="layer"></div>
+
+<script>
+const PANELS = {
+  categories: {
+    title: 'name',
+    columns: [
+      { name: 'name', label: 'Name' },
+      { name: 'type', label: 'Type' },
+      { name: 'description', label: 'Description', long: true },
+    ],
+    rows: [{"name":"401k Contributions","type":"income","description":"Employee 401k retirement contribution deductions"},{"name":"Amazon","type":"discretionary","description":"Amazon purchases (general online orders not filed elsewhere)"},{"name":"Beauty","type":"discretionary","description":"Beauty, personal care, and cosmetics expenses"},{"name":"Clothing","type":"discretionary","description":null},{"name":"Contact Lens","type":"non_discretionary","description":"Contact lenses, lens solution, and eye exams for lenses"},{"name":"Dental","type":"non_discretionary","description":"Dentist visits, cleanings, orthodontics, and dental procedures"},{"name":"Dining Out / Entertainment","type":"discretionary","description":null},{"name":"Electric / Utilities","type":"non_discretionary","description":null},{"name":"Gas / Transportation","type":"non_discretionary","description":null},{"name":"Gifts","type":"discretionary","description":"Gift purchases and presents"},{"name":"Groceries / Food","type":"non_discretionary","description":"Expenses from supermarkets, produce stands, health food stores or or any potential expense that may result in additions to our inventory (pantry)"},{"name":"Gross Income","type":"income","description":"Total gross income before deductions"},{"name":"HOA","type":"non_discretionary","description":"Isleta Marina I"},{"name":"Health Insurance","type":"non_discretionary","description":null},{"name":"Home Insurance","type":"non_discretionary","description":null},{"name":"Household","type":"discretionary","description":"Purchases for the home, from small decor and decorations to furniture and large appliances (e.g. refrigerators, beds, sofas, tables) and other home furnishings"},{"name":"IBI","type":"non_discretionary","description":"Spanish Local Property Tax"},{"name":"Income Tax","type":"income","description":"Federal and state income tax withholdings"},{"name":"Internet","type":"non_discretionary","description":null},{"name":"Loan Payments","type":"non_discretionary","description":null},{"name":"Medical","type":"non_discretionary","description":"Expenses for pharmaceutical products, medications, prescriptions, and pharmacy services"},{"name":"Miscellaneous","type":"discretionary","description":"General miscellaneous expenses including slush fund, other uncategorized spending"},{"name":"Mortgage","type":"non_discretionary","description":null},{"name":"Phone","type":"non_discretionary","description":null},{"name":"School","type":"discretionary","description":"Montse + Cora =132+80"},{"name":"Social Security","type":"income","description":"Social Security payroll tax deductions"},{"name":"Subscriptions","type":"discretionary","description":null},{"name":"Vacations (monthly reserve)","type":"discretionary","description":"Travel and vacation spending, including hotel stays, flights, car rentals, tours, and other trip-related expenses. Also used as a monthly reserve for planned vacation saving."}],
+  },
+  recurring: {
+    title: 'title',
+    columns: [
+      { name: 'title', label: 'Title' },
+      { name: 'amount', label: 'Amount', num: true, euro: true },
+      { name: 'category', label: 'Category' },
+      { name: 'frequency', label: 'Frequency' },
+      { name: 'next_due_date', label: 'Next due date' },
+      { name: 'payment_method', label: 'Payment method', long: true },
+      { name: 'description', label: 'Description', long: true },
+    ],
+    rows: [
+      { title: 'Electric / Utilities', amount: 150, category: 'Electric / Utilities', frequency: 'monthly', next_due_date: '1 Aug 2026', payment_method: null, description: 'Monthly electric and utilities' },
+      { title: 'Internet', amount: 60, category: 'Internet', frequency: 'monthly', next_due_date: '1 Aug 2026', payment_method: null, description: 'Monthly internet service' },
+      { title: 'Subscriptions', amount: 50, category: 'Subscriptions', frequency: 'monthly', next_due_date: '1 Aug 2026', payment_method: null, description: 'Monthly subscription services' },
+      { title: 'Health Insurance', amount: 673, category: 'Health Insurance', frequency: 'monthly', next_due_date: '1 Aug 2026', payment_method: null, description: 'Monthly health insurance premium' },
+      { title: 'Phone', amount: 70, category: 'Phone', frequency: 'monthly', next_due_date: '1 Aug 2026', payment_method: null, description: 'Monthly phone bill' },
+      { title: 'Isleta Marina I', amount: 70, category: 'HOA', frequency: 'monthly', next_due_date: '3 Aug 2026', payment_method: null, description: 'Monthly HOA Payments' },
+      { title: 'Home Insurance', amount: 26, category: 'Home Insurance', frequency: 'monthly', next_due_date: '3 Aug 2026', payment_method: null, description: 'Monthly Home Insurance' },
+      { title: 'School', amount: 212, category: 'School', frequency: 'monthly', next_due_date: '3 Aug 2026', payment_method: null, description: 'Monthly schooling' },
+    ],
+  },
+  items: {
+    title: 'name',
+    columns: [
+      { name: 'name', label: 'Name' },
+      { name: 'quantity', label: 'Quantity', num: true },
+      { name: 'unit', label: 'Unit' },
+      { name: 'target_quantity', label: 'Target', num: true },
+      { name: 'item_type', label: 'Item type' },
+    ],
+    rows: [{"name":"100% Peanut Butter","quantity":"0.99","unit":"jar","target_quantity":null,"item_type":"regular"},{"name":"1L Zip Bags","quantity":"1","unit":"pack","target_quantity":null,"item_type":"regular"},{"name":"3 Vegetables Mix","quantity":"3","unit":"pack","target_quantity":null,"item_type":"regular"},{"name":"40 Easy-Close Bags","quantity":"2","unit":"unit","target_quantity":null,"item_type":"regular"},{"name":"Almond Cream Alteza","quantity":"2","unit":"jar","target_quantity":null,"item_type":"untracked"},{"name":"Alteza Canned Pinto Beans","quantity":"1","unit":"can","target_quantity":null,"item_type":"regular"},{"name":"Antich Blueberry Jam 240g","quantity":"1","unit":"jar","target_quantity":null,"item_type":"regular"},{"name":"Apple Dessert","quantity":"1","unit":"unit","target_quantity":null,"item_type":"regular"},{"name":"Apple Thief Cider 33cl","quantity":"1","unit":"bottle","target_quantity":null,"item_type":"untracked"},{"name":"Aquarius Orange 9x33cl Can","quantity":"1","unit":"9x33cl","target_quantity":null,"item_type":"regular"},{"name":"Asevi Cologne Fabric Softener 60 Washes","quantity":"1","unit":"bottle","target_quantity":null,"item_type":"regular"},{"name":"Asturiana Skim Milk 1L Brick","quantity":"2","unit":"liter","target_quantity":null,"item_type":"untracked"},{"name":"Ausonia Discreet (Incontinence Pads)","quantity":"0","unit":"each","target_quantity":null,"item_type":"regular"},{"name":"Avocado","quantity":"0.304","unit":"kg","target_quantity":null,"item_type":"regular"}],
+  },
+};
+
+const FIT_MAX = 40;          // LONG_TEXT_FIT_MAX
+const MIN_WIDTH = 64;        // 4rem
+const state = { mode: 'proposed', device: 'desktop' };
+const KEY = id => `mock-grid-widths:${id}`;
+const readWidths = id => { try { return JSON.parse(localStorage.getItem(KEY(id))) ?? {}; } catch { return {}; } };
+const writeWidths = (id, widths) => { try { localStorage.setItem(KEY(id), JSON.stringify(widths)); } catch { /* private mode */ } };
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (c, v) => v == null || v === '' ? '' : c.euro ? `€${Number(v).toLocaleString('en-GB', { minimumFractionDigits: 2 })}` : String(v);
+const longestLine = texts => texts.reduce((m, t) => Math.max(m, ...String(t ?? '').split('\n').map(l => [...l].length)), 0);
+
+function draw(id) {
+  const p = PANELS[id];
+  const section = document.getElementById(`p-${id}`);
+  const proposed = state.mode === 'proposed';
+  const desktop = state.device === 'desktop';
+  const widths = proposed && desktop ? readWidths(id) : {};
+  const sized = Object.keys(widths).length > 0;
+  const cols = p.columns.map(c => {
+    const fit = c.long && proposed ? Math.min(longestLine(p.rows.map(r => r[c.name])), FIT_MAX) : null;
+    return { ...c, fit, width: widths[c.name] ?? null };
+  });
+  const colgroup = sized ? `<colgroup>${cols.map(c => `<col data-col="${c.name}" style="${c.width ? `width:${c.width}px` : ''}">`).join('')}</colgroup>` : '';
+  const head = cols.map(c => `<th scope="col" data-col="${c.name}" class="${c.num ? 'num' : ''}"><span class="h">${esc(c.label)}</span>${proposed && desktop ? `<span class="grip" data-col="${c.name}" title="Drag to widen · double-click for its own width" aria-hidden="true"></span>` : ''}</th>`).join('');
+  const body = p.rows.map((r, i) => `<tr data-i="${i}">${cols.map(c => {
+    const text = fmt(c, r[c.name]);
+    const cls = [c.num ? 'num' : '', text === '' ? 'empty' : '', !c.long && !c.num ? 'short' : ''].filter(Boolean).join(' ');
+    if (c.long && proposed && text) {
+      const style = c.width ? '' : `style="min-inline-size:max(10rem, min(calc(${c.fit}ch + 1.5rem), ${desktop ? '40ch' : '60vw'}))"`;
+      return `<td class="${cls}"><div class="lt" ${style} ${desktop ? `title="${esc(text)}"` : ''}>${esc(text)}</div></td>`;
+    }
+    return `<td class="${cls}">${esc(text)}</td>`;
+  }).join('')}</tr>`).join('');
+  section.querySelector('.tablewrap').innerHTML = `<table class="grid${sized ? ' sized' : ''}" style="${sized ? `width:${tableWidth(section, cols)}px` : ''}">${colgroup}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  section.querySelector('.count').textContent = `${p.rows.length} rows`;
+}
+
+// A sized table is as wide as its columns: those the viewer set, and the rest as they were drawn.
+function tableWidth(section, cols) {
+  const drawn = Object.fromEntries([...section.querySelectorAll('th')].map(th => [th.dataset.col, th.getBoundingClientRect().width]));
+  return cols.reduce((sum, c) => sum + (c.width ?? drawn[c.name] ?? 120), 0);
+}
+
+function drawAll() { Object.keys(PANELS).forEach(draw); }
+
+// Item 6 — dragging a heading's edge
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('.grip');
+  if (!grip) return;
+  e.preventDefault();
+  const section = grip.closest('.panel');
+  const id = section.id.slice(2);
+  const th = grip.closest('th');
+  const col = grip.dataset.col;
+  const widths = readWidths(id);
+  // The first drag fixes every column at its drawn width, so only the dragged one moves.
+  if (!Object.keys(widths).length) section.querySelectorAll('th').forEach(h => { widths[h.dataset.col] = Math.round(h.getBoundingClientRect().width); });
+  const start = e.clientX, from = th.getBoundingClientRect().width;
+  const rtl = getComputedStyle(th).direction === 'rtl';
+  grip.classList.add('dragging');
+  grip.setPointerCapture(e.pointerId);
+  const move = ev => {
+    widths[col] = Math.max(MIN_WIDTH, Math.round(from + (rtl ? start - ev.clientX : ev.clientX - start)));
+    writeWidths(id, widths); draw(id);
+  };
+  const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', up);
+});
+document.addEventListener('dblclick', e => {
+  const grip = e.target.closest('.grip');
+  if (!grip) return;
+  const id = grip.closest('.panel').id.slice(2);
+  const widths = readWidths(id);
+  delete widths[grip.dataset.col];
+  writeWidths(id, widths);
+  draw(id);
+});
+
+// The whole record — the drawer on desktop, a sheet on a phone
+let opener = null;
+document.addEventListener('click', e => {
+  if (e.target.closest('.grip')) return;
+  const tr = e.target.closest('tbody tr');
+  if (!tr || !tr.closest('.stage')) return;
+  const id = tr.closest('.panel').id.slice(2);
+  const p = PANELS[id];
+  const row = p.rows[Number(tr.dataset.i)];
+  opener = tr;
+  tr.setAttribute('aria-selected', 'true');
+  const sheet = state.device === 'phone';
+  document.getElementById('layer').innerHTML = `<div class="scrim"></div><aside class="drawer${sheet ? ' sheet' : ''}" role="dialog" aria-modal="true" aria-labelledby="dtitle" tabindex="-1">
+    <header><h3 id="dtitle">${esc(row[p.title])}</h3><button type="button" class="btn" data-close>Close</button></header>
+    <dl>${p.columns.map(c => `<div><dt>${esc(c.label)}</dt><dd>${esc(fmt(c, row[c.name])) || '<span style="color:var(--muted)">—</span>'}</dd></div>`).join('')}</dl></aside>`;
+  document.querySelector('.drawer').focus();
+});
+function closeDrawer() {
+  document.getElementById('layer').innerHTML = '';
+  if (opener) { opener.removeAttribute('aria-selected'); opener.focus?.(); opener = null; }
+}
+document.getElementById('layer').addEventListener('click', e => { if (e.target.matches('.scrim, [data-close]')) closeDrawer(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+  state.mode = b.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  drawAll();
+}));
+document.querySelectorAll('[data-device]').forEach(b => b.addEventListener('click', () => {
+  state.device = b.dataset.device;
+  document.querySelectorAll('[data-device]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.getElementById('stage').classList.toggle('phone', state.device === 'phone');
+  drawAll();
+}));
+document.getElementById('reset').addEventListener('click', () => { Object.keys(PANELS).forEach(id => localStorage.removeItem(KEY(id))); drawAll(); });
+
+drawAll();
+</script>
+</body>
+</html>
