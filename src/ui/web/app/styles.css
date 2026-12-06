@@ -481,6 +481,10 @@ textarea.longtext.open { position: fixed; z-index: 25; block-size: auto; max-blo
 /* a long text shown (§6.2.2): two lines at most, … past them; its column fitted as an edited one's */
 .lt { --lt-max: 40ch; min-inline-size: max(10rem, min(calc(var(--lt-fit, 0ch) + 1.5rem), var(--lt-max)));
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* a cut text's hover box (§6.2.2): about 40 characters wide, wrapping, placed by hoverTipPlace */
+.lttip { position: fixed; z-index: 25; inline-size: max-content; max-inline-size: 320px; max-block-size: 50vh; overflow: hidden; padding: 8px 10px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px var(--shadow);
+  font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
 /* a column's width set by the viewer (§6.2.2): every column held at its width; any text in a
    column narrower than its words wraps to two lines and ends in … */
 table.grid.sized { table-layout: fixed; }

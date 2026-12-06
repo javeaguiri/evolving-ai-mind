@@ -13,7 +13,7 @@ import { readFileSync }         from 'node:fs';
 import * as esbuild             from 'esbuild';
 
 import { dragWidth, resized, isSized, tableWidth, columnWidth, MIN_COLUMN_WIDTH, UNSIZED_COLUMN_WIDTH } from '../../src/ui/web/app/records/widths.mjs';
-import { withSchema, noEdits, LONG_TEXT_FIT_MAX } from '../../src/ui/web/app/records/edits.mjs';
+import { withSchema, noEdits, LONG_TEXT_FIT_MAX, hoverTipPlace, HOVER_TIP_WIDTH } from '../../src/ui/web/app/records/edits.mjs';
 import { mergeColumns } from '../../src/ui/web/app/records/query.mjs';
 
 const APP_DIR  = new URL('../../src/ui/web/app/', import.meta.url).pathname;
@@ -40,6 +40,13 @@ describe('widths', () => {
     const first = resized({}, drawn, 'description', 200);
     assert.deepEqual(first, { name: 140, type: 120, description: 200 });
     assert.deepEqual(resized(first, { name: 999, type: 999, description: 999 }, 'name', 90), { name: 90, type: 120, description: 200 });
+  });
+
+  it('hoverTipPlace: a cut text\'s box beneath its cell, aligned with it, kept on the screen; above it at the screen\'s foot (item 9)', () => {
+    const screen = { width: 1280, height: 800 };
+    assert.deepEqual(hoverTipPlace({ top: 300, bottom: 340, left: 400 }, screen), { left: 400, top: 344 });
+    assert.deepEqual(hoverTipPlace({ top: 300, bottom: 340, left: 1200 }, screen), { left: 1280 - HOVER_TIP_WIDTH - 8, top: 344 }, 'pulled back from the edge');
+    assert.deepEqual(hoverTipPlace({ top: 700, bottom: 740, left: 40 }, screen), { left: 40, bottom: 104 }, 'above the cell, its foot 4px over the text');
   });
 
   it('isSized, tableWidth, columnWidth: a column given none is drawn at its fallback', () => {
@@ -81,11 +88,12 @@ describe('drawn from the live Spending categories', () => {
     assert.ok(longest('description') > LONG_TEXT_FIT_MAX, 'a description longer than its column, to clamp');
   });
 
-  it('a long text shows two lines at most, its column fitted to its longest text up to the limit, the whole text on hover', () => {
+  it('a long text shows two lines at most, its column fitted to its longest text up to the limit; no browser tooltip (item 9)', () => {
     const html = body();
     const vacations = ROWS.rows.find(r => r.name === 'Vacations (monthly reserve)');
-    assert.ok(html.includes(`<div class="lt" style="--lt-fit:${LONG_TEXT_FIT_MAX}ch" title="${vacations.description}">${vacations.description}</div>`));
-    assert.ok(html.includes(`<div class="lt" style="--lt-fit:${longest('name')}ch" title="Medical">Medical</div>`), 'a name is a free text too');
+    assert.ok(html.includes(`<div class="lt" style="--lt-fit:${LONG_TEXT_FIT_MAX}ch">${vacations.description}</div>`));
+    assert.ok(html.includes(`<div class="lt" style="--lt-fit:${longest('name')}ch">Medical</div>`), 'a name is a free text too');
+    assert.doesNotMatch(html, /title="|role="tooltip"/, 'the hover box is drawn only while a mouse rests on a cut text');
   });
 
   it('a fixed set of values is not a long text, nor an empty one', () => {
@@ -125,7 +133,7 @@ describe('drawn from the live Spending categories', () => {
     assert.match(html, /<table class="grid edit records sized" style="inline-size:518px"><colgroup><col style="inline-size:90px"\/><col style="inline-size:120px"\/><col style="inline-size:260px"\/><col style="inline-size:48px"\/><\/colgroup>/);
     assert.equal((html.match(/role="separator"/g) ?? []).length, 3);
     assert.match(html, /<th scope="col" data-col=":remove" aria-label="Remove"><\/th>/);
-    assert.match(html, new RegExp(`<div class="lt" style="--lt-fit:${LONG_TEXT_FIT_MAX}ch" title="Travel and vacation`));
+    assert.match(html, new RegExp(`<div class="lt" style="--lt-fit:${LONG_TEXT_FIT_MAX}ch">Travel and vacation`));
     assert.match(html, /<div class="ltwrap" style="--lt-fit:\d+ch"><textarea[^>]*name="\d+-name"/, 'an edited long text as before');
   });
 });

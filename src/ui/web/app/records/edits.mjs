@@ -94,6 +94,23 @@ export function longTextPlace(cell, viewport, phone) {
   return { top, left, width };
 }
 
+export const HOVER_TIP_WIDTH = 320;   // a cut text's hover box: about 40 characters, wrapping (§6.2.2)
+export const HOVER_TIP_ROOM  = 160;   // room it needs beneath its cell
+
+/**
+ * Where a cut text's hover box sits, in the viewport: beneath its cell, aligned with it and kept
+ * on the screen; above the cell when the screen's foot leaves too little room. Pure.
+ *
+ * @param {{ top: number, bottom: number, left: number }} cell  The text's bounding rectangle
+ * @param {{ width: number, height: number }} viewport
+ * @returns {{ left: number, top: number } | { left: number, bottom: number }}
+ */
+export function hoverTipPlace(cell, viewport) {
+  const left  = Math.max(MARGIN, Math.min(cell.left, viewport.width - HOVER_TIP_WIDTH - MARGIN));
+  const below = cell.bottom + 4;
+  return viewport.height - below >= HOVER_TIP_ROOM ? { left, top: below } : { left, bottom: viewport.height - cell.top + 4 };
+}
+
 /** The policy opens it and the grid has an editor for it. */
 export const editsInGrid = column => column.editable === true && editorFor(column) !== null;
 

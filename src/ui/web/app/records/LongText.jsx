@@ -11,7 +11,7 @@
 // is two lines at most (ShownLongText, §6.2.2).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { longTextPlace, fitsCell } from './edits.mjs';
+import { longTextPlace, fitsCell, hoverTipPlace } from './edits.mjs';
 
 const PHONE = '(max-width: 640px)';
 
@@ -63,13 +63,34 @@ export function LongText({ field, value, fit = 0, problem, disabled, onChange, i
 /**
  * A long text shown, not edited (§6.2.2): at most two lines, ending in … when there is more, its
  * column drawn to fit its text as an edited one is. The whole text is read where the row opens;
- * on desktop the hover shows it too.
+ * on desktop, when the text is cut, a mouse resting on it shows it whole in a box of its own,
+ * narrower than the browser's and wrapping (hoverTipPlace).
  *
  * @param {object} props
  * @param {string} props.text
  * @param {number} [props.fit]  The characters its column is drawn to fit (longTextFit)
  */
 export function ShownLongText({ text, fit = 0 }) {
+  const box = useRef(null);
+  const [at, setAt] = useState(null);   // where the hover box sits; null while hidden
+  const hide = useCallback(() => setAt(null), []);
+  useEffect(() => {
+    if (!at) return undefined;
+    window.addEventListener('scroll', hide, true);
+    return () => window.removeEventListener('scroll', hide, true);
+  }, [at, hide]);
   if (text === '' || text === null || text === undefined) return null;
-  return <div className="lt" style={{ '--lt-fit': `${fit}ch` }} title={String(text)}>{text}</div>;
+
+  const show = e => {
+    const el = box.current;
+    if (e.pointerType !== 'mouse' || !el || el.scrollHeight <= el.clientHeight) return;   // a touch opens the row; a whole text needs no box
+    setAt(hoverTipPlace(el.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }));
+  };
+  const place = at && ('top' in at ? { left: `${at.left}px`, top: `${at.top}px` } : { left: `${at.left}px`, bottom: `${at.bottom}px` });
+  return (
+    <>
+      <div ref={box} className="lt" style={{ '--lt-fit': `${fit}ch` }} onPointerEnter={show} onPointerLeave={hide}>{text}</div>
+      {at && <div className="lttip" role="tooltip" style={place}>{text}</div>}
+    </>
+  );
 }
