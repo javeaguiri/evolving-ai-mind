@@ -1,0 +1,76 @@
+{
+  "success": true,
+  "source": "PGD_SpendingCategories",
+  "kind": "table",
+  "domain": "budgets_expenses",
+  "table": {
+    "table": "PGD_SpendingCategories",
+    "versioned": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "serial",
+        "label": "Id",
+        "labelFallback": true,
+        "nullable": false,
+        "editable": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "label": "Created at",
+        "labelFallback": true,
+        "nullable": false,
+        "editable": false
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamptz",
+        "label": "Updated at",
+        "labelFallback": true,
+        "nullable": false,
+        "editable": false
+      },
+      {
+        "name": "name",
+        "type": "varchar",
+        "label": "Name",
+        "labelFallback": true,
+        "nullable": false,
+        "editable": true
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "label": "Description",
+        "labelFallback": true,
+        "nullable": true,
+        "editable": true
+      },
+      {
+        "name": "deleted_at",
+        "type": "timestamptz",
+        "label": "Deleted at",
+        "labelFallback": true,
+        "nullable": true,
+        "editable": false
+      },
+      {
+        "name": "type",
+        "type": "varchar(50)",
+        "label": "Type",
+        "labelFallback": true,
+        "nullable": false,
+        "editable": true,
+        "values": [
+          "income",
+          "discretionary",
+          "non_discretionary",
+          "savings"
+        ]
+      }
+    ],
+    "addRows": true,
+    "deleteRows": false
+  }
+}

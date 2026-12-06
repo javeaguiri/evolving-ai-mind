@@ -288,7 +288,7 @@ describe('drawn', () => {
       config: { source: 'PGD_X', columns: ['title', 'kind_id'] }, where, onOpen() {}, options,
       body: { columns: [{ name: 'title', type: 'varchar', label: 'Title' }, { name: 'kind_id', type: 'integer', label: 'Kind' }], rows: ROWS, more: false },
     }));
-    assert.match(html, /<th scope="col">Title<\/th><th scope="col">Kind<\/th>/);
+    assert.match(html, /<th scope="col" data-col="title">Title<\/th><th scope="col" data-col="kind_id">Kind<\/th>/);
     assert.match(html, /<td>Shop A<\/td><td>Travel<\/td>/);
     assert.match(html, /<td>Shop B<\/td><td><\/td>/);
   });
@@ -356,7 +356,7 @@ describe('a long text in the grid', () => {
   const shown  = withSchema(mergeColumns(CARDS, READ.columns, 'en'), READ).filter(c => c.shown);
 
   it('isLongText: every free text the grid edits, text or varchar — not a key, not a fixed set of values (Sprint 21 item 9)', () => {
-    assert.deepEqual(shown.filter(isLongText).map(c => c.name), ['front', 'back', 'tags', 'category', 'source']);
+    assert.deepEqual(shown.filter(isLongText).map(c => c.name), ['front', 'back'], 'the panel shows deck, front and back (flashcards v2)');
     // The live Expenses schema read: title and payment_method are varchar, description text.
     const expenses = readJson('tests/fixtures/source-schema-expenses.json').table.columns;
     assert.deepEqual(expenses.filter(isLongText).map(c => c.name), ['title', 'currency', 'payment_method', 'description']);
@@ -396,7 +396,7 @@ describe('a long text in the grid', () => {
       onCell() {}, onAddedCell() {}, onRemove() {}, onDropAdded() {},
     }));
     assert.match(html, /<div class="ltwrap" style="--lt-fit:17ch"><textarea id="f-14-back" name="14-back" aria-label="#14 — Back" aria-expanded="false" data-cell="0:2" class="cell longtext" rows="1" spellCheck="true">Iron gate,\nwrought-iron gate<\/textarea><\/div>/);
-    assert.equal((html.match(/class="cell longtext"/g) ?? []).length, 5);
+    assert.equal((html.match(/class="cell longtext"/g) ?? []).length, 2);
     assert.match(html, /<select[^>]*name="14-deck_id"/);
     assert.doesNotMatch(html, /<input/);
   });

@@ -26,6 +26,10 @@
 // before it is asked. The server sorts and filters: a changed choice reads the rows again from
 // the first page, the panel's own filter always beneath it. While the grid is edited its menus
 // and chips are closed, and the edit grid edits the rows as sorted and filtered.
+//
+// A long text and a column's width (§6.2.2): a long text shows two lines at most, its column
+// fitted to its text; on desktop a heading's edge widens or narrows its column, in the grid and
+// the edit grid alike, for as long as the panel is on screen.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation }      from 'react-i18next';
@@ -34,8 +38,11 @@ import { Drawer }              from '../shell/Drawer.jsx';
 import { formatValue, isNumericColumn } from '../records/format.mjs';
 import { rowsRequest, addPageTo, mergeColumns, shownReferences, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
 import { withSchema, canEdit, gridTable, noEdits, hasEdits, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, editProblems,
-         writesOf, applySaved, afterConflict, movedRows, cycleNames, readReferences } from '../records/edits.mjs';
+         writesOf, applySaved, afterConflict, movedRows, cycleNames, readReferences, isLongText, longTextFit } from '../records/edits.mjs';
 import { EditGrid }            from '../records/EditGrid.jsx';
+import { ShownLongText }       from '../records/LongText.jsx';
+import { ColumnGrip }          from '../records/ColumnGrip.jsx';
+import { resized, isSized, tableWidth, columnWidth } from '../records/widths.mjs';
 import { DocumentView }        from '../records/DocumentView.jsx';
 import { ColumnMenu, FilterChips } from '../records/SortFilter.jsx';
 import { NO_CHOICE, hasFilters, columnKind, viewerQuery, choiceFor, rowsReady, choiceKey, readChoice, writeChoice,
@@ -159,13 +166,26 @@ function useSchema(api, config, locale, onSignInRequired, round) {
  * @param {Record<string, {value: string, label: string}[]>} [props.options]  A foreign key's rows, by column: shown by label
  * @param {{ choice: object, kinds: Record<string, string|null>, menuFor: string|null, onMenu: (column: string, at: object) => void }} [props.headings]
  *   The column menus (§6.2.1): each heading a column sorts or filters by opens its menu
+ * @param {object} [props.table]  The source's schema table (GET /sources/{source}/schema): which columns are long texts
+ * @param {Record<string, number>} [props.widths]  The columns' widths the viewer set (§6.2.2)
+ * @param {(column: string, width: number, drawn: Record<string, number>) => void} [props.onResize]  A heading's edge dragged
  */
-export function RecordsBody({ config, body, where, onOpen, selected = null, onMore = null, paging = { busy: false, failed: false }, options = {}, headings = null }) {
+export function RecordsBody({ config, body, where, onOpen, selected = null, onMore = null, paging = { busy: false, failed: false }, options = {}, headings = null,
+  table = null, widths = {}, onResize = null }) {
   const { t, i18n } = useTranslation();
-  const columns = mergeColumns(config, body.columns, i18n.language);
+  const columns = withSchema(mergeColumns(config, body.columns, i18n.language), table);
   const shown   = columns.filter(c => c.shown);
   const cell    = (row, column) => labelOf(options[column.name], row[column.name]) ?? formatValue(row[column.name], column, row, where);
   const numeric = column => isNumericColumn(column) && !options[column.name];   // a key shown by its row's label is text
+  // A long text: two lines, its column drawn to fit its longest text, up to a limit (§6.2.2).
+  const long    = column => table !== null && isLongText(column) && !options[column.name];
+  const fits    = Object.fromEntries(shown.filter(long).map(c => [c.name, longTextFit(body.rows.map(row => cell(row, c)))]));
+  const sized   = isSized(widths);
+  const shownCell = (row, column) => {
+    const text = cell(row, column);
+    if (long(column)) return <ShownLongText text={text} fit={fits[column.name]} />;
+    return sized && !numeric(column) ? <div className="clip">{text}</div> : text;
+  };
 
   if (body.rows.length === 0) return <p className="muted">{hasFilters(headings?.choice) ? t('records.noMatch') : t('records.empty')}</p>;
 
@@ -178,14 +198,20 @@ export function RecordsBody({ config, body, where, onOpen, selected = null, onMo
   return (
     <>
       <div className="tablewrap pbody">
-        <table className="grid">
+        <table className={sized ? 'grid sized' : 'grid'} style={sized ? { inlineSize: `${tableWidth(widths, shown.map(c => c.name))}px` } : undefined}>
+          {sized && <colgroup>{shown.map(c => <col key={c.name} style={{ inlineSize: `${columnWidth(widths, c.name)}px` }} />)}</colgroup>}
           <thead>
-            <tr>{shown.map(c => <th key={c.name} scope="col" className={numeric(c) ? 'num' : undefined}><Heading column={c} headings={headings} /></th>)}</tr>
+            <tr>{shown.map(c => (
+              <th key={c.name} scope="col" data-col={c.name} className={numeric(c) ? 'num' : undefined}>
+                <Heading column={c} headings={headings} />
+                {onResize && <ColumnGrip column={c.name} label={c.label} onResize={onResize} />}
+              </th>
+            ))}</tr>
           </thead>
           <tbody>
             {body.rows.map((row, i) => (
               <tr key={row.id ?? i} tabIndex={0} onClick={() => onOpen(row)} onKeyDown={onKey(row)} aria-selected={row === selected ? 'true' : undefined}>
-                {shown.map(c => <td key={c.name} className={numeric(c) ? 'num' : undefined}>{cell(row, c)}</td>)}
+                {shown.map(c => <td key={c.name} className={numeric(c) ? 'num' : undefined}>{shownCell(row, c)}</td>)}
               </tr>
             ))}
           </tbody>
@@ -266,6 +292,8 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   const [stored, setStored] = useState(() => readChoice(deviceStore(), gridKey));   // the viewer's sort and filters
   const [menu, setMenu]     = useState(null);   // the column menu open: { column, at }
   const [round, setRound]   = useState(0);      // each Edit: the foreign keys' choices read again
+  const [widths, setWidths] = useState({});     // the columns' widths the viewer set, while on screen (§6.2.2)
+  const onResize = useCallback((column, width, drawn) => setWidths(w => resized(w, drawn, column, width)), []);
   const { schema, status, options } = useSchema(api, panel.config, i18n.language, onSignInRequired, round);
   const described         = schema?.table?.columns ?? NONE;
   // A remembered choice is checked against the columns before it is asked; without a schema, dropped.
@@ -367,7 +395,7 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
     body = (
       <>
         <EditGrid columns={shown} rows={state.body.rows} edits={edits} problems={visible} options={options} allow={allow} where={where}
-          disabled={saving}
+          disabled={saving} widths={widths} onResize={onResize}
           onCell={(row, column, text) => setEdits(e => setCell(e, row, column, text))}
           onAddedCell={(k, column, text) => setEdits(e => setAddedCell(e, k, column, text))}
           onRemove={id => setEdits(e => toggleRemoved(e, id))}
@@ -387,7 +415,8 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
       kinds: Object.fromEntries(menuColumns.filter(c => c.kind).map(c => [c.name, c.kind])),
     };
     body = <RecordsBody config={panel.config} body={state.body} where={where} onOpen={openRow} selected={open}
-      onMore={state.more} paging={state.paging} options={options} headings={headings} />;
+      onMore={state.more} paging={state.paging} options={options} headings={headings}
+      table={schema?.table ?? null} widths={widths} onResize={onResize} />;
   }
 
   const titleOf = row => {

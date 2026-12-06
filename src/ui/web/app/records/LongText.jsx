@@ -7,7 +7,8 @@
 // focused when its text does not fit that line, or typed past its edge, the same text area opens
 // larger over the page, anchored to its cell — on a phone the width of the screen. Enter is a new line; Escape closes it, leaving the cell focused, and so
 // does leaving it. One element throughout, so focus never moves and a phone's keyboard stays up.
-// Closed, the grid's keys move between cells as from any other.
+// Closed, the grid's keys move between cells as from any other. Shown and not edited, a long text
+// is two lines at most (ShownLongText, §6.2.2).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { longTextPlace, fitsCell } from './edits.mjs';
@@ -57,4 +58,18 @@ export function LongText({ field, value, fit = 0, problem, disabled, onChange, i
         onChange={e => { onChange(e.target.value); if (!open && !fitsCell(e.target.value, e.target)) place(); }} />
     </div>
   );
+}
+
+/**
+ * A long text shown, not edited (§6.2.2): at most two lines, ending in … when there is more, its
+ * column drawn to fit its text as an edited one is. The whole text is read where the row opens;
+ * on desktop the hover shows it too.
+ *
+ * @param {object} props
+ * @param {string} props.text
+ * @param {number} [props.fit]  The characters its column is drawn to fit (longTextFit)
+ */
+export function ShownLongText({ text, fit = 0 }) {
+  if (text === '' || text === null || text === undefined) return null;
+  return <div className="lt" style={{ '--lt-fit': `${fit}ch` }} title={String(text)}>{text}</div>;
 }
