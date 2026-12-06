@@ -1,6 +1,6 @@
 # Sprint 22 — Novia changes pages, and troubleshoots what a panel shows
 
-**Status: ACTIVE — opened 2026-12-05.** Goal chosen by Javear at "start sprint": Novia's
+**Status: CLOSED — 2026-12-05 to 2026-12-06, two sessions.** Goal chosen by Javear at "start sprint": Novia's
 `propose_page_change` (Sprint 21 decision AI) and minor website usability. The prior sprint's retro is
 `docs/sprints/sprint-21.md`.
 
@@ -77,7 +77,7 @@ registration or since).
 | **AC8** | ✅ confirmed by Javear 2026-12-06 | Javear widens a column on desktop, in the grid and the edit grid; ~~its width is kept on reload~~ it lasts while the panel is on screen and is gone on reload (Javear, 2026-12-06: widths not kept) | 6 | Shown live |
 | **AC10** | ✅ confirmed by Javear 2026-12-05 | In the Inventory document an item's aliases show whole when the panel has the room | 7 | Shown live, and a test on a live alias read |
 | **AC11** | ✅ confirmed by Javear 2026-12-05 | In the Inventory document Purchase date shows as a date | 8 | Shown live; `getEntity` read back; a test on the row as pg returns it |
-| **AC9** | ⬜ | Spec before code for every contract change, its own commit; every view test fed a live capture taken after the state it shows exists | all | Review as each lands, and tests |
+| **AC9** | ✅ reviewed at close — no route or body changed, so no `openapi.yaml` commit; each design or spec commit before its code (`3dd8c69` → `1602943`, `e65e2b3` → `325068f`, `710dc51` → `fda8cd1`); view tests fed live captures — the page and entity registries, the Inventory document's aliases, Spending categories' rows and schema | Spec before code for every contract change, its own commit; every view test fed a live capture taken after the state it shows exists | all | Review as each lands, and tests |
 
 ## Retro lessons to apply (sprint-21)
 
@@ -168,3 +168,51 @@ browser's tooltip one long line): our own box, 40 characters and wrapping, only 
 cut (`hoverTipPlace`); 2432 tests; web deployed. **Next:** Javear's look at the hover box.
 Javear confirmed item 9: the hover box wraps and shows only on a cut text. **Next:** AC9 by review,
 then sprint close.
+
+---
+
+## Outcome
+
+**All 11 ACs met** — seven shown live by Javear (AC2, AC3, AC5, AC7, AC8, AC10, AC11), AC4 and AC6 by
+tests through the real functions on live captures, AC1 and AC9 by review. Items 1–9 done and
+deployed (`sam deploy`, seeds upserted and read back, web). 2398 → 2432 unit tests.
+
+Novia changes the household's pages: `javear` (v1, v2) and `flashcards` v2 from the web, `wren` from
+Slack, each one approval, `created_by 'novia'`. By the new SOP she found the Inventory entity's
+child join on a parent table and `Spendingcategorie`'s missing column, and corrected both behind
+her gate. A grid's long text is two lines, fitted, with its own hover box; a column is widened on
+desktop. Out of the sprint's goal but in its sessions: an entity's dates (item 8) and the
+project's name in her prompts (session 1444).
+
+## Retro
+
+**What worked**
+- **Diagnosis before code held every time.** Items 7 and 8 and the AC2 reload question were each
+  traced to their cause before any change; the reload turned out to be no defect at all (Javear
+  reloaded without looking), and asking instead of guessing saved a fix for a working path.
+- **Giving Novia the procedure, not the fix (AR).** The Inventory entity was left broken on purpose;
+  with `sop_panel_data` and `check_entity` she found it, fixed it, then audited every entity and
+  found the second. The Validation check (`entityJoinProblems`) now guards what the Generation
+  defect got past.
+- **A mock-up on real rows, and yes/no questions.** Javear answered five questions in one line;
+  the one he answered no (a kept width) and the one he questioned (fit against a dragged width)
+  were settled before code, and the spec stated them.
+- **Live feedback became small items the same day** — items 7, 8 and 9 each from one look.
+
+**What didn't**
+- **Three pulls of `household/pages.json` were committed without a test run** — and the one bringing
+  Novia's Flashcards v2 broke two tests that read the household's Cards panel, seen only at the
+  next code change. A pull is a data change that tests read: gate it like code.
+- **An open web tab is not told of a page written from Slack** — found at AC3; judged by Javear
+  not worth fixing. The design (§4.5) said only the web conversation is told, but AQ's wording
+  ("the Pages menu read again") read wider than that; the AC caught the gap in wording.
+- **The browser's tooltip as the hover** — chosen in the mock-up without asking whether its width
+  could be set; one look found it too wide. A native control's limits belong in the mock-up review.
+
+**Retro lessons to apply (sprint-23)**
+- **Every commit that changes data the tests read runs the suite first** — `household/*.json`
+  pulls included (`node --test … && git commit`).
+- **A decision's wording names its surface** — which client is told, on which path — so an AC
+  cannot read wider than the design.
+- **A mock-up names what the platform controls** (a native tooltip, a select's list, a phone's
+  keyboard) and whether it can be styled, before the review.
