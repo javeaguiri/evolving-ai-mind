@@ -72,5 +72,16 @@
       {"id":"inventory-details","kind":"records","title":"Inventory details","width":"full","config":{"entity":"Inventory","columns":["name","quantity","unit",{"name":"target_quantity","label":"Target"},"item_type"],"order_by":"name ASC","title_column":"name"}},
       {"id":"cards","kind":"records","title":"Edit flashcards","width":"full","config":{"source":"PGD_Cards","columns":[{"name":"deck_id","label":"Deck"},"front","back"],"order_by":"deck_id ASC, id ASC","title_column":"front"}}
     ]
+  },
+  {
+    "page_key": "wren",
+    "version": 1,
+    "title": "Wren",
+    "position": 60,
+    "panels": [
+      {"id":"budget-report","kind":"summary","title":"Budget vs spending","width":"full","config":{"widget":"report","workflow":"budget_vs_expense_report"}},
+      {"id":"recipes","kind":"records","title":"Recipes","width":"full","config":{"entity":"Recipe"}},
+      {"id":"cards","kind":"records","title":"Flashcards","width":"full","config":{"source":"PGD_Cards","columns":[{"name":"deck_id","label":"Deck"},"front","back"],"order_by":"deck_id ASC, id ASC","title_column":"front"}}
+    ]
   }
 ]
