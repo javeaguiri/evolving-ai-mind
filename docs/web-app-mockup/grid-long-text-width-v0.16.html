@@ -72,7 +72,7 @@ tbody tr[aria-selected="true"] { background: var(--accent-soft); }
 /* Item 5 — a long text clamped to two lines, its column fitted to its text up to 40ch (item 7's rule) */
 .lt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 /* A column the viewer sized: every cell kept to it, a short text on one line ending in … */
-table.grid.sized td.short { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.grid.sized td.short .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
 /* Item 6 — the handle on a heading's end edge (desktop only) */
 th .grip { position: absolute; inset-block: 0; inset-inline-end: -4px; inline-size: 9px; cursor: col-resize; z-index: 2; touch-action: none; }
@@ -114,7 +114,7 @@ th > .h { display: block; overflow: hidden; text-overflow: ellipsis; }
     <div><b>Item 5 — clamped to two lines</b><span>A long text (the edit grid's rule: free text, not a key, no fixed values) shows two lines ending in …. Its column fits its text up to 40 characters, as item 7 does in the edit grid.</span></div>
     <div><b>Read whole where it already opens</b><span>A row opens the record drawer, an entity's row its document, on a phone a sheet. On desktop a hover shows the text too, never as the only way to read it.</span></div>
     <div><b>Item 6 — drag a heading's edge</b><span>Desktop only, in the grid and the edit grid alike. A wider long text shows more per line, so less is clamped. Double-click the edge for the column's own width again.</span></div>
-    <div><b>Remembered on this device</b><span>Per panel and column, as Novia's region width is. Never written to the page. A column is kept at least 4rem wide. No handle on a phone.</span></div>
+    <div><b>While the panel is on screen</b><span>Across its Grid and Edit; a reload or leaving the page draws every column as it starts. Never written to the page. A column is kept at least 4rem wide. No handle on a phone.</span></div>
   </div>
 
   <div class="bar">
@@ -152,12 +152,12 @@ th > .h { display: block; overflow: hidden; text-overflow: ellipsis; }
   </div>
 
   <section class="notes" aria-labelledby="h-notes">
-    <h2 id="h-notes">For your yes or no</h2>
+    <h2 id="h-notes">Approved 2026-12-06 — 1, 2, 3, 5 yes; 4 no</h2>
     <ol>
       <li><b>Clamp at two lines</b>, every long text by the edit grid's rule (not only past some length): yes or no?</li>
       <li><b>The fitted column</b> — a read-only grid's long text column drawn to its longest line up to 40 characters, the same as item 7's edit grid: yes or no?</li>
-      <li><b>A dragged column holds its width</b> — a short text in it narrowed past its words shows one line ending in …, read whole in the drawer: yes or no?</li>
-      <li><b>Remembered per panel on the device</b> (not written to the page, not shared between browsers), double-click to forget one, <i>Forget widths</i> in the panel's column menu to forget them all: yes or no?</li>
+      <li><b>A dragged column holds its width</b> — the fitted width is where a long text column starts, the drag takes over; any text in a narrowed column wraps to two lines and ends in …, read whole in the drawer.</li>
+      <li><s>Remembered per panel on the device</s> — <b>no</b> (Javear, 2026-12-06): a width lasts while the panel is on screen. In this mock-up a reload keeps it; in the app it does not.</li>
       <li>Inventory's read-only grids hold <b>no long text today</b> (its categories' descriptions are empty; an item's description and notes are in its document, not the Items grid). The clamp is tested there by a live capture once one has text: yes or no?</li>
     </ol>
   </section>
@@ -242,7 +242,7 @@ function draw(id) {
       const style = c.width ? '' : `style="min-inline-size:max(10rem, min(calc(${c.fit}ch + 1.5rem), ${desktop ? '40ch' : '60vw'}))"`;
       return `<td class="${cls}"><div class="lt" ${style} ${desktop ? `title="${esc(text)}"` : ''}>${esc(text)}</div></td>`;
     }
-    return `<td class="${cls}">${esc(text)}</td>`;
+    return `<td class="${cls}">${cls.includes('short') ? `<div class="clip">${esc(text)}</div>` : esc(text)}</td>`;
   }).join('')}</tr>`).join('');
   section.querySelector('.tablewrap').innerHTML = `<table class="grid${sized ? ' sized' : ''}" style="${sized ? `width:${tableWidth(section, cols)}px` : ''}">${colgroup}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   section.querySelector('.count').textContent = `${p.rows.length} rows`;
