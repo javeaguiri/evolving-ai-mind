@@ -77,3 +77,5 @@ question the thread has not read from `/gates`, read again at once, not after th
 **Session 1 — 2026-12-08.** Database size checked (122 MB; 18.2 GB free on `sysrdsevomind`); no
 cleanup needed for space. The gate delay traced to the thread's read order (above). Sprint opened.
 Item 4 added: §5.4 found designed and approved but unbuilt; only `review_inventory` pages.
+
+**Next session starts here:** Javear may add more UI usability items. Then the designs and mock-ups for items 2, 3 and 4 (AC1); item 4's design must settle a `multi_select` past Slack's 100 choices. Item 1 can be built at once (Execution, no design needed).
