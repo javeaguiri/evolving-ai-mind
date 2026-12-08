@@ -39,16 +39,19 @@ question the thread has not read from `/gates`, read again at once, not after th
 | **1** | **A question drawn whole when it arrives** — `useRunThread` reads again at once when its newest message is a question it has not read from `/gates` and the run was read before it waited. A test replays run 1143's order through the real hook's read logic |
 | **2** | **Novia's page change drawn in her gate** (backlog, decision AP) — on the web, her `propose_page_change` gate draws the proposed page — its panels laid out as they would be, the changed ones marked — with or in place of the lines; Slack keeps the text (`pageChangeLines`). Design and mock-up before code |
 | **3** | **Back from a document to the same place in the grid** (backlog, Javear 2026-12-06) — the grid's read so far (its pages, the viewer's sort and filter) and its scroll held by the panel while the document is open; on going back the opened row is brought into view and marked. A table's record drawer is unaffected. Mock-up before code |
+| **4** | **Ceilings belong to the renderer — paging leaves the workflow** (added 2026-12-08, Javear; `arch-web-app.md` §5.4, approved 2026-10-31, never built). The web draws a gate's whole set; **Slack pages the gate itself** (*‹ Prev* / *Next ›*, each page redrawn from `GET /proc/gates/{runId}`); L1's gate-size check stops applying to lists and gridded forms (Validation, `simulation-engine.mjs`); the `human_gate` contract says a workflow never pages (Instruction). §5.4 does not yet cover a `multi_select` field past Slack's 100 choices (`review_inventory` step 3, 216 items) — decided in the design before code. Then Javear asks Novia to remove `review_inventory`'s pager (v15 steps 2–4: the 50-item slice, Previous/Next, the cross-page selection) — Generation, hers. `manage_expenses` (v11) does not page (a vestigial `page_offset` only) |
 
 ## Acceptance Criteria
 
 | # | Status | Criterion | Scope | Threshold |
 |---|---|---|---|---|
-| **AC1** | ⬜ | The designs and mock-ups for items 2 and 3 approved by Javear before either is built; each mock-up names what the platform controls | 2, 3 | Javear's approval |
+| **AC1** | ⬜ | The designs and mock-ups for items 2, 3 and 4 approved by Javear before any is built; each mock-up names what the platform controls | 2, 3, 4 | Javear's approval |
 | **AC2** | ⬜ | Javear starts `process_receipt` on the web; its first gate's receipt box and payment method are drawn with its text, without a wait | 1 | Shown live; the web API's request times read back for the run |
 | **AC3** | ⬜ | A thread that reads the run before it waits, and its question after, reads `/gates` at once | 1 | Tested through the real read logic in run 1143's order |
 | **AC4** | ⬜ | On the web Javear asks Novia to change a page; her gate draws the proposed page with the changed panels marked; in Slack the gate is the text as before | 2 | Shown live, web and Slack |
 | **AC5** | ⬜ | Javear opens a row's document from a scrolled, sorted or filtered entity grid and goes back; the grid stands where it was, the row he opened in view and marked | 3 | Shown live, desktop and iPhone; a test on a live entity read |
+| **AC7** | ⬜ | In Slack, a gate longer than Slack's ceiling is paged by Slack itself, its answer the one an unpaged gate sends; a whole-set gate passes L1 | 4 | Shown live in Slack; tests through the real `callback.mjs`/`interactive.mjs` on a live gate capture |
+| **AC8** | ⬜ | `review_inventory`, its pager removed by Novia at Javear's request, shows every item on the web in one scrolling list with no page buttons, and is paged by Slack in Slack | 4 | Shown live on web and Slack; the new version read back |
 | **AC6** | ⬜ | Spec before code for every contract change, its own commit; every view test fed a live capture; every commit that changes data the tests read runs the suite first | all | Review as each lands, and tests |
 
 ## Retro lessons to apply (sprint-22)
@@ -73,3 +76,4 @@ question the thread has not read from `/gates`, read again at once, not after th
 
 **Session 1 — 2026-12-08.** Database size checked (122 MB; 18.2 GB free on `sysrdsevomind`); no
 cleanup needed for space. The gate delay traced to the thread's read order (above). Sprint opened.
+Item 4 added: §5.4 found designed and approved but unbuilt; only `review_inventory` pages.
