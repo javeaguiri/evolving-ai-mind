@@ -86,4 +86,10 @@ the agent; an MCP server for Home Assistant, Matter, ONVIF and S3). The left/rig
 retired from `CLAUDE.md`, the arch and design docs and the backlog; code comments backlogged (Low);
 seeds left until `create_domain` moves into the agent. `arch-replay.md` status: built.
 
+**Session 3 — 2026-12-10.** No sprint work. Bitdefender flagged `overbridgenet.com/jsv8/offer` on
+opening the web app. Repo, git history, `node_modules`, the build, the S3 bucket, every file
+CloudFront serves and every row in `evo_mind` searched: clean. The request came from
+`easypoller.com/s/…/base.min.js`, which the site never loads. The cause was the browser extension
+Foxified, which Javear removed; the site runs clean.
+
 **Next session starts here:** Javear may add more UI usability items. Then the designs and mock-ups for items 2, 3 and 4 (AC1); item 4's design must settle a `multi_select` past Slack's 100 choices. Item 1 can be built at once (Execution, no design needed).
