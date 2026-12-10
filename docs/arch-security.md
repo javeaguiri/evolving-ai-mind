@@ -13,7 +13,7 @@ evolving-mind-ai is a household-scale private deployment. The attack surfaces ar
   DDL execution, or workflow cancellation.
 - **SERV endpoints** — data layer. A fake request can read or write PGC/PGD tables.
 - **Prompt injection** — malicious content in user input or LLM output attempting to
-  manipulate workflow execution. The right-brain validation loop checks output **shape**; it does
+  manipulate workflow execution. The output validation loop checks output **shape**; it does
   not stop an injected instruction from being followed. §6 covers the agent threats.
 - **The database** — publicly reachable on 5432 (`RDSSecurityGroup`, `0.0.0.0/0`), protected by
   password and forced TLS (`rds.force_ssl`).
@@ -91,7 +91,7 @@ The key is stored in `.env.test` (not committed) for local dev convenience.
 | `/proc/*` | API Gateway API key — checked before Lambda invocation | ✅ Implemented |
 | `/serv/*` | API Gateway API key — same key, checked before Lambda invocation | ✅ Implemented |
 | `/serv/ping-db` | No key required — read-only health check | ✅ Intentionally exempt |
-| Prompt injection | Right-brain validation loop — Ajv + AST gate (output shape only) | 🟡 Partial — §6 |
+| Prompt injection | Output validation loop — Ajv + AST gate (output shape only) | 🟡 Partial — §6 |
 
 ## 5. What Is Deliberately Not Done
 

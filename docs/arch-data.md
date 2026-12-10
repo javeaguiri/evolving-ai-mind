@@ -896,7 +896,7 @@ content into the seed file, then verify with `git diff` before committing.
 **Key behaviour:**
 - Writes `prompt_text`, `output_schema`, `input_variables`, `model`, `version`
 - `error_log` and `output_sample` are never written by this script — those are
-  populated by the right-brain improvement loop (Backlog)
+  populated by the prompt improvement loop (Backlog)
 
 **Argument:** `intent_category` name — e.g. `upsert-prompt.mjs generate_workflow_steps`.
 Omit to push all prompts in the seed file.
@@ -943,7 +943,7 @@ when adding a new step type, so the injected `step_type_contracts` context is cu
 
 **Idempotency:** Update if exists, insert if not. Matches on `step_type`. Unlike prompts,
 step type contracts are authoritative in the seed file and always overwrite live rows —
-there is no right-brain improvement loop for step type contracts.
+there is no prompt improvement loop for step type contracts.
 
 **What it seeds:** 16 live step types, each with `description`, `input_contract`,
 `output_contract`, `on_success_options`, `on_failure_options`, and `status`. These
@@ -967,7 +967,7 @@ examples, new usage pattern rows, routing rule changes. Also run after adding a 
 step type so `step_type_contracts` is regenerated.
 
 **Idempotency:** `WHERE NOT EXISTS ON key` at bootstrap; update if exists at upsert time.
-`init-brain.mjs` preserves live rows on fresh installs to protect right-brain improvements.
+`init-brain.mjs` preserves live rows on fresh installs to protect prompt improvements.
 `upsert-system-context.mjs` always overwrites — use it to force content updates.
 
 **Rows it manages:**

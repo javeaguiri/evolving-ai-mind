@@ -13,23 +13,23 @@ Ask these questions in order:
 **Q1: Does this rule describe the output shape or format of this specific prompt?**
 Yes → **Category A** (prompt-local). Stop.
 
-**Q2: Must this rule be consistent across the handoff boundary between a right-brain research prompt and its left-brain design counterpart?**
+**Q2: Must this rule be consistent across the handoff boundary between a research prompt and its design counterpart?**
 Yes → **Category G** (cross-brain contract). The rule governs data shapes that both sides of an R→L pair must agree on.
 
-**Q3: Is this a meta-rule about brain type — what left vs right brain may do, or which model follows from that?**
-Yes → **Category F** (L/R Brain). Model selection is a consequence of brain type, not a standalone rule.
+**Q3: Is this a meta-rule about prompt type — what a design vs research prompt may do, or which model follows from that?**
+Yes → **Category F** (research vs design prompts). Model selection is a consequence of prompt type, not a standalone rule.
 
 **Q4: Does this rule govern PostgreSQL schema or table design — types, constraints, naming, required columns?**
-Yes → **Category B** (schema design). Applies to left-brain schema-producing prompts.
+Yes → **Category B** (schema design). Applies to schema-producing design prompts.
 
 **Q5: Does this rule govern workflow step structure, routing tokens, step type contracts, or template syntax?**
-Yes → **Category C** (workflow step definition). Applies to left-brain step-generating and step-fixing prompts.
+Yes → **Category C** (workflow step definition). Applies to step-generating and step-fixing design prompts.
 
 **Q6: Does this rule govern human_gate design — gate types, option shape, on_select routing, reveal behaviour?**
-Yes → **Category D** (human dialog design). Applies to left-brain gate-designing prompts.
+Yes → **Category D** (human dialog design). Applies to gate-designing design prompts.
 
 **Q7: Does this rule govern workflow analysis — gap taxonomy, mode logic, analysis heuristics?**
-Yes → **Category E** (workflow analysis). Applies to left-brain analysis and diagnostic prompts.
+Yes → **Category E** (workflow analysis). Applies to analysis and diagnostic design prompts.
 
 **The failure mode to avoid:** adding a rule directly to `prompt_text` when it expresses a principle that other prompts also need. That rule becomes invisible to those prompts, cannot be updated centrally, and will drift — producing contradictions that are only discovered at generation time.
 
@@ -58,7 +58,7 @@ Criteria: describes this prompt's specific output structure, field list, forbidd
 
 Confirmed prompt-local rules are listed in §4.
 
-### Category B — Schema Design (left-brain schema prompts)
+### Category B — Schema Design (schema design prompts)
 
 Criteria: PostgreSQL table and column design rules that must be consistent across all prompts that produce or modify PGD_ table definitions.
 
@@ -73,7 +73,7 @@ Target `inject_for`: `["create_domain", "design_table", "revise_domain_schema"]`
 | `pgd_default_value_format` | **to create** | Column `default` must be a valid SQL expression string. String literals need inner SQL single-quotes (`"'active'"` not `"active"`). Numeric/boolean/function values need no inner quotes (`"0"`, `"true"`, `"now()"`). |
 | `single_user_constraint` | **exists** — extend `inject_for` to add `"design_table"` | No user_id, tenant_id, owner_id, created_by, sharing tables, permission tables, tenant_id, account_id. |
 
-### Category C — Workflow Step Definition (left-brain step prompts)
+### Category C — Workflow Step Definition (step design prompts)
 
 Criteria: rules about step type contracts, routing tokens, template syntax, and structural constraints that apply to any prompt that generates, repairs, or analyses workflow steps.
 
@@ -94,7 +94,7 @@ All currently in system context (correctly placed):
 | `serv_db_step_shapes` | Canonical serv_* step shapes and filter rules |
 | `create_domain_example` | Worked example for workflow design prompts |
 
-### Category D — Human Dialog Design (left-brain gate prompts)
+### Category D — Human Dialog Design (gate design prompts)
 
 Criteria: rules about human_gate structure, option shape, routing tokens specific to gates, and reveal behaviour. Apply to any prompt that designs or repairs human_gate steps.
 
@@ -108,7 +108,7 @@ No dedicated context entries exist yet. Currently embedded in `design_workflow_d
 - `reveal`: UI display only — does not route; do not add a Show Answer button in options when reveal is used
 - text_input gates: include `output_key` and `value` fields on the gate path
 
-### Category E — Workflow Analysis (left-brain analysis prompts)
+### Category E — Workflow Analysis (analysis design prompts)
 
 Criteria: rules about gap identification, mode logic, and analysis heuristics that apply to any prompt doing workflow feasibility or gap analysis.
 
@@ -116,29 +116,29 @@ Target `inject_for`: `["analyze_and_design_workflow", "analyze_workflow_gaps"]`
 
 | Context Key | Status | Coverage |
 |---|---|---|
-| `workflow_gap_taxonomy` | **to create** | Type 1 (preference) → resolved by user_preferences, do not report. Type 2 (knowledge) → resolved by right-brain research, do not report. Type 3a (non-blocking schema gap) → schema_changes blocking=false. Type 3b (blocking schema gap) → schema_changes blocking=true + confidence=needs_schema. Type 4a (missing prompt) → prompts_needed exists=false + full prompt_text. Type 4b (missing step type) → confidence=blocked. |
+| `workflow_gap_taxonomy` | **to create** | Type 1 (preference) → resolved by user_preferences, do not report. Type 2 (knowledge) → resolved by the research step, do not report. Type 3a (non-blocking schema gap) → schema_changes blocking=false. Type 3b (blocking schema gap) → schema_changes blocking=true + confidence=needs_schema. Type 4a (missing prompt) → prompts_needed exists=false + full prompt_text. Type 4b (missing step type) → confidence=blocked. |
 
-### Category F — L/R Brain (meta-rule for all llm_call-producing prompts)
+### Category F — Research vs Design Prompts (meta-rule for all llm_call-producing prompts)
 
-Criteria: rules about brain type classification and what follows from it. Model selection is a consequence of brain type, not a standalone rule. Category F governs what each brain type is permitted to do, which informs which other categories of context are appropriate to inject.
+Criteria: rules about prompt type classification and what follows from it. Model selection is a consequence of prompt type, not a standalone rule. Category F governs what each prompt type is permitted to do, which informs which other categories of context are appropriate to inject.
 
-**Left-brain:** analytical, structured reasoning, deterministic output. Must follow schema contracts exactly. Produces structured JSON output. Model: `anthropic/claude-sonnet-4-5` (or `smart` alias). Appropriate categories to inject: B, C, D, E.
+**Design prompts:** analytical, structured reasoning, deterministic output. Must follow schema contracts exactly. Produces structured JSON output. Model: `anthropic/claude-sonnet-4-5` (or `smart` alias). Appropriate categories to inject: B, C, D, E.
 
-**Right-brain:** environmental awareness, research, surfacing content. May not make structural design decisions. Does not fabricate — surfaces real patterns, tradeoffs, and options. Model: `perplexity/sonar` (or `cheap`/`fast` alias). Appropriate categories to inject: G (the handoff contract only).
+**Research prompts:** environmental awareness, research, surfacing content. May not make structural design decisions. Does not fabricate — surfaces real patterns, tradeoffs, and options. Model: `perplexity/sonar` (or `cheap`/`fast` alias). Appropriate categories to inject: G (the handoff contract only).
 
-Right-brain prompts in the system: `research_domain_schema`, `research_workflow_domain`.
-Left-brain prompts: all others.
+Research prompts in the system: `research_domain_schema`, `research_workflow_domain`.
+Design prompts: all others.
 
 | Context Key | Status | Coverage |
 |---|---|---|
 | `llm_model_aliases` | **exists** | Model alias map: smart → claude-sonnet-4-6, cheap/fast → perplexity/sonar. Resolved at harness level. |
-| `llm_model_selection_rules` | **to create** (migrate from prompt_text) | `prompts_needed.model` in workflow design output must be `anthropic/claude-sonnet-4-5` (left-brain analytical step) or `perplexity/sonar` (right-brain research step) — never gpt-4, gpt-4o-mini, or any other model. Model choice expresses brain type assignment for that step. |
+| `llm_model_selection_rules` | **to create** (migrate from prompt_text) | `prompts_needed.model` in workflow design output must be `anthropic/claude-sonnet-4-5` (design step) or `perplexity/sonar` (research step) — never gpt-4, gpt-4o-mini, or any other model. Model choice expresses the prompt type assigned to that step. |
 
 ### Category G — Cross-Brain Contracts (R→L handoff pairs)
 
-Criteria: data shape rules that must be consistent on both sides of a right-brain → left-brain handoff. Each entry targets exactly the research prompt and its consuming design prompt — not all schema prompts or all workflow prompts.
+Criteria: data shape rules that must be consistent on both sides of a research → design handoff. Each entry targets exactly the research prompt and its consuming design prompt — not all schema prompts or all workflow prompts.
 
-**The failure mode this prevents:** the right-brain prompt produces findings in one shape; the left-brain prompt expects a different shape. The mismatch is silent — the LLM adapts on consumption and the contract is never enforced.
+**The failure mode this prevents:** the research prompt produces findings in one shape; the design prompt expects a different shape. The mismatch is silent — the LLM adapts on consumption and the contract is never enforced.
 
 `inject_for` is deliberately narrow — the two prompts in each R→L pair only.
 
@@ -161,7 +161,7 @@ Ordered by combined impact (prompts affected × risk of drift × active contradi
 | S4 | `pgd_fk_constraint_rules` | B | create_domain, design_table, revise_domain_schema | Frequent source of generation errors. |
 | S5 | `single_user_constraint` inject_for extension | B | design_table | One-line change to existing row. |
 | S6 | `workflow_gap_taxonomy` | E | analyze_and_design_workflow, analyze_workflow_gaps | Duplicated verbatim. |
-| S7 | `llm_model_selection_rules` | F | analyze_and_design_workflow, analyze_workflow_gaps | Reframe as brain type rule, not model name list. |
+| S7 | `llm_model_selection_rules` | F | analyze_and_design_workflow, analyze_workflow_gaps | Reframe as prompt type rule, not model name list. |
 | S8 | `pgd_default_value_format` | B | create_domain → extend to design_table, revise_domain_schema | Lower duplication but high bug potential. |
 | S9 | `schema_research_contract` | G | research_domain_schema, create_domain, revise_domain_schema | New — no current enforcement. |
 | S10 | `workflow_research_contract` | G | research_workflow_domain, analyze_and_design_workflow | New — no current enforcement. |

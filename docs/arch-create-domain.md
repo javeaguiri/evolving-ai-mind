@@ -9,8 +9,8 @@ Current as of Sprint 7. Describes the live workflow definition (v55) running in 
 
 ## Overview
 
-`create_domain` is the system's most complex workflow. It applies the full L/R brain
-collaboration pattern, iterative user review with schema amendment, DDL execution, domain
+`create_domain` is the system's most complex workflow. It applies the full research-then-design
+pattern, iterative user review with schema amendment, DDL execution, domain
 registration, and post-confirmation memory writes. It exercises every major Step Processor
 capability.
 
@@ -30,7 +30,7 @@ capability.
 
 ## Step flow
 
-### Phase 1 — Pre-check and right-brain research (steps 1–9)
+### Phase 1 — Pre-check and research (steps 1–9)
 
 ```
 Step 1   js_transform  → candidate_domain (slug derived from userInput)
@@ -42,7 +42,7 @@ Step 3   condition: existing_domain_check.length
 Step 4   human_gate confirm — domain already exists; offer Recreate or Cancel
            Recreate → step 5   |   Cancel → cancelled
 
-Step 5   llm_call research_domain_schema (RIGHT BRAIN — Perplexity sonar)
+Step 5   llm_call research_domain_schema (RESEARCH — Perplexity sonar)
            Input: userInput
            Output: domain_research = { findings: [], preference_questions: [] }
            Finds: data-modelling best practices, normalisation patterns, common pitfalls.
@@ -56,7 +56,7 @@ Step 6b  notify → posts design_assumptions_message to Slack before gates begin
 Step 7   js_transform  → user_preferences = [] (initialise for downstream LLM)
 Step 8   condition: preference_gates.length
            truthy → step 9 (present gates)
-           falsy  → step 10 (skip to left brain)
+           falsy  → step 10 (skip to design)
 
 Step 9   iterator over preference_gates
            item_step: human_gate choice
@@ -65,10 +65,10 @@ Step 9   iterator over preference_gates
            on_complete → step 10
 ```
 
-### Phase 2 — Left-brain schema design and iterative review (steps 10–16)
+### Phase 2 — Schema design and iterative review (steps 10–16)
 
 ```
-Step 10  llm_call create_domain (LEFT BRAIN)
+Step 10  llm_call create_domain (DESIGN)
            Inputs: userInput, research_findings (from step 5), user_preferences (from step 9)
            Output: proposed_scaffold = { domain, tables: [...], initial_value_conventions: [...] }
            save_to_memory: EPISODIC — initial_design_reasoning tag (pre-confirmation)
@@ -85,13 +85,13 @@ Step 12  human_gate choice — user reviews schema summary with per-table reveal
 Step 12c human_gate text_input → new_table_description
            Design it → step 13   |   Back → step 12
 
-Step 12b llm_call revise_domain_schema (LEFT BRAIN)
+Step 12b llm_call revise_domain_schema (DESIGN)
            Inputs: userInput, proposed_scaffold, user_preferences, research_findings, design_feedback
            Output: proposed_scaffold (full replacement)
            save_to_memory: SEMANTIC — schema_expectations tag (additive — each revision adds a row)
            on_success → step 11 (re-enrich, loop back to review)
 
-Step 13  llm_call design_table (LEFT BRAIN)
+Step 13  llm_call design_table (DESIGN)
            Inputs: domain, existing_tables, new_table_description
            Output: new_table (single table object with optional existing_table_modifications)
            save_to_memory: SEMANTIC — schema_expectations tag (additive — one row per new table)
@@ -151,7 +151,7 @@ Step 16f js_transform → minds_eye_name, view_proposals, view_feedback
            below) this step is not re-executed, so the real accumulated values
            from the prior 16g call and 16i's modal are left untouched.
 
-Step 16g llm_call propose_domain_view (LEFT BRAIN)
+Step 16g llm_call propose_domain_view (DESIGN)
            Inputs: domain, tables (= sorted_tables), previous_proposal, view_feedback
              (both template references — [] and '' on the first visit via 16f's
              seed, real accumulated values on a revision loop-back)
@@ -326,8 +326,8 @@ not schema reasoning worth persisting the way table design is.
 
 ## Design patterns used
 
-**L/R brain split:** Right brain (step 5, sonar) researches domain best practice and
-surfaces preference questions. Left brain (step 10) designs the schema with all
+**Research/design split:** The research step (step 5, sonar) researches domain best practice and
+surfaces preference questions. The design step (step 10) designs the schema with all
 decisions already resolved.
 
 **Iterative review with back-edge routing:** Step 12b and step 14 both route back to

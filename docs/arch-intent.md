@@ -269,7 +269,7 @@ uses a name LIKE filter or routes to id-based lookup via a `condition` step (imp
 and the input contains terms beyond the verb and domain name. `handoff()` passes it as
 `input.search` without per-workflow special-casing.
 
-`confidence` is the tier and pass that produced the result — useful for right-brain
+`confidence` is the tier and pass that produced the result — useful for
 analysis of where classification is weak.
 
 #### handoff() routing contract
