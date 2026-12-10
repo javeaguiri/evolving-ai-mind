@@ -46,15 +46,19 @@ Because routines are stored and reused rather than re-asked of an LLM each time,
 
 Both surfaces answer the same workflows. A question a run waits on can be answered on either, and the other shows that it was answered. The procedure layer decides *what* is shown. Each surface decides only *how* it is drawn, so further surfaces (a voice interface, another chat tool) can be added without touching business logic.
 
-### Replies, follow-ups and explanations
+---
 
-Every answer is the start of a conversation, not the end of one. Each conversation is a session (`PGC_Session`) that keeps its whole history, so a reply picks up exactly where it left off.
+## Troubleshooting Tools — Replay, Explain and Test
 
-| Feature | What it does |
+When a workflow does something unexpected, the evidence is already recorded. Every LLM call writes its full assembled prompt, input, output and reasoning to a diagnostic session (`PGC_Session` / `PGC_SessionEntry`), and every step writes an audit row (`PGC_WorkflowRunStep`). The troubleshooting tools are built on those records.
+
+| Tool | What it does |
 |---|---|
-| **Reply to the agent** | Write a follow-up to the agent's answer, in its Slack thread or in its region on the website. The agent continues with the full conversation behind it. A conversation reopened later on the website, from any device, still has its history |
-| **Ask follow-up** | A `/chat` answer, or the output of a workflow's LLM step, carries an *Ask follow-up* button. A question asked there continues that same session with everything it has seen so far |
-| **`/explain`** | Ask why a workflow run did what it did. `/explain` takes a run, lists its LLM steps, and answers questions about the one you choose, using the exact prompt, input and output that step had, including the model's own reasoning when it gave some. Follow-up questions keep going from there. Today this is a Slack command |
+| **Replay** (`/replay`, `replay.mjs`) | Re-runs a past workflow run as a **real run**, with real state, transforms, database reads and writes, and questions. Only the LLM calls are answered from the original run's recordings, so it costs nothing in LLM spend. A recording is matched by a fingerprint of the exact request. If a prompt, schema or input has changed since the run, replay **stops at that step** and reports what differs, and you choose to use the recording, call the LLM live, supply a response yourself, or abort. `/replay` lists recent runs, `/replay <runId>` replays one, and `/replay <runId> record` stops at every LLM call. With no differences, a replay is a free regression test: a change that alters nothing replays without stopping |
+| **`/explain`** | Ask why a run did what it did. It lists the run's LLM steps and answers questions about the one you choose, using the exact prompt, input and output that step had, including the model's own reasoning when it gave some. Follow-up questions keep going from there |
+| **The agent's test tools** | The agent tests in the **sandbox**, a copy of the tables, so household data is never written (`start_test`, `reset_test`, `end_test`). There she runs a workflow and answers its questions herself (`run_workflow`), replays a past run (`replay_run`), and reads every step of a run and every LLM exchange (`read_workflow_run`, `read_session_entry`). Given only a symptom, she diagnoses from these records and proposes the fix through a confirmation gate |
+| **Simulation** (`simulate_workflow`) | Checks a workflow without running it: shape and routing (L1), then data flow through every step with its transforms executed (L2). Every workflow passes it before it is registered |
+| **Self-repair** | When an LLM's output fails validation twice, the prompt's error log records why. Repeated truncation raises the prompt's output limit automatically, and an output schema the LLM provider rejects is repaired by a system workflow (`diagnose_prompt_schema`) |
 
 ---
 
@@ -230,7 +234,7 @@ Workflows are JSON documents built from 19 registered step types (`PGC_StepType`
 
 ### Validation and Testing of Workflows
 
-Every workflow passes the **simulation engine** (`simulation-engine.mjs`) before it is registered: L1 checks shape and routing, and L2 traces data flow through every step and runs its transforms. The agent can then test a workflow in the **sandbox** (`docs/arch-sandbox.md`), a schema of copied tables where her test runs write nothing to household data.
+Every workflow passes the **simulation engine** (`simulation-engine.mjs`) before it is registered: L1 checks shape and routing, and L2 traces data flow through every step and runs its transforms. The agent can then test a workflow in the **sandbox** (`docs/arch-sandbox.md`), a schema of copied tables where her test runs write nothing to household data. See **Troubleshooting Tools** for replay and the rest.
 
 ### Semantic Search — pgvector
 
@@ -450,6 +454,7 @@ In the [Slack API dashboard](https://api.slack.com/apps):
    | `/delete-workflow` | `delete-workflow` | Remove a workflow |
    | `/chat` | `chat` | A general conversation companion |
    | `/explain` | `explain` | Ask why a run did what it did, step by step, with follow-ups |
+   | `/replay` | `replay` | Replay a past run with its recorded LLM responses (`/replay`, `/replay <runId>`, `/replay <runId> record`) |
    | `/shutdown` | `shutdown` | Emergency stop: cancel all active workflow runs |
 
 2. **Interactivity** → Request URL:
