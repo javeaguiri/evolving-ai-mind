@@ -3,7 +3,7 @@
 Tracks observed LLM prompt quality problems for future analysis and improvement.
 Each entry records what was observed, the failure pattern, and what a fix would need to address.
 This doc feeds the Prompt Performance Monitor backlog item — do not patch prompts directly
-from this log without going through the right-brain improvement workflow.
+from this log without going through the prompt improvement workflow.
 
 ---
 

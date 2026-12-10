@@ -312,7 +312,7 @@ This test should be added to the existing `matchWorkflowByKeywords` describe blo
 
 ## troubleshoot-fix-workflow.test.mjs — Session 22
 
-Tests for the Tier 1 right-brain self-repair loop. Pure functions only — no mock.module,
+Tests for the Tier 1 self-repair loop. Pure functions only — no mock.module,
 no DB, no SQS, no LLM calls. `mock.module` is not available in Node v22; all handle()
 functions that call I/O are integration concerns tested via curl against live endpoints.
 
