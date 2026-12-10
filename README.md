@@ -117,7 +117,7 @@ The agent is therefore not a helper added to the brain after the fact. It is how
 
 From a plain-language request in Slack or on the website, the brain can:
 
-- **Create new domains on demand.** `/create-domain recipes`, for example, makes the brain design a full relational schema, create the tables in PostgreSQL, register their metadata, and make the domain available at once for data entry, queries and the website, with no manual coding.
+- **Create new domains on demand.** Ask for one in plain language, for example *"I want to track lab samples"*, and the brain designs a full relational schema, creates the tables in PostgreSQL, registers their metadata, and makes the domain available at once for data entry, queries and the website, with no manual coding. Today a request like this runs through `/create-domain`; it is moving fully into the agent (see Roadmap).
 
 - **Example domains** (none are built in; each is created on request):
   - 🍳 **Recipes**: ingredients, instructions, nutritional data, tags
