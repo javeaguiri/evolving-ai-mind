@@ -131,13 +131,13 @@ Instances that produced this rule, all in Sprint 7:
 
 ## 5. Brain Architecture Separation
 
-### 5a. Left brain / Right brain boundary
-- Left brain (workflow execution): `run-workflow.mjs`, `step-executor.mjs`, `template-resolver.mjs`
+### 5a. Execution / LLM reasoning boundary
+- Execution (workflow execution): `run-workflow.mjs`, `step-executor.mjs`, `template-resolver.mjs`
   — deterministic execution of stored step definitions, no LLM calls
-- Right brain (LLM reasoning): `review-output.mjs`, `llm-client.mjs`, `classify-intent-tiers.mjs` (Tier 2/3)
+- LLM reasoning: `review-output.mjs`, `llm-client.mjs`, `classify-intent-tiers.mjs` (Tier 2/3)
   — all LLM calls, all output validation, all correction loops
-- Left brain must not call the LLM directly — route through a right-brain module
-- Right brain output must not be trusted raw — always passes through `review-output.mjs` validation
+- Execution code must not call the LLM directly — route through an LLM reasoning module
+- LLM output must not be trusted raw — always passes through `review-output.mjs` validation
   before entering workflow state
 
 ### 5b. Workflow definitions vs Step Processor
