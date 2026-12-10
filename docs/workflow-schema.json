@@ -19,7 +19,7 @@
     "description": {
       "type": "string",
       "minLength": 10,
-      "description": "One-sentence description for workflow authors and right-brain LLM context."
+      "description": "One-sentence description for workflow authors and LLM context."
     },
     "version": {
       "type": "integer",
@@ -256,7 +256,7 @@
 
     "llmCallStep": {
       "type": "object",
-      "description": "Loads a prompt from PGC_Prompt by intent_category key, calls the LLM, and runs review-output.mjs validation (2-attempt correction loop). Right-brain hooks are wired in by the Step Processor — no workflow changes needed.",
+      "description": "Loads a prompt from PGC_Prompt by intent_category key, calls the LLM, and runs review-output.mjs validation (2-attempt correction loop). Quality hooks are wired in by the Step Processor — no workflow changes needed.",
       "required": ["step", "type", "input", "output_key", "on_success", "on_else"],
       "additionalProperties": false,
       "properties": {

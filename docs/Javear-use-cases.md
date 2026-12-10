@@ -534,9 +534,9 @@ are working and producing history data.
 Slack thread (e.g. "add carbonara" resolving to the recipes domain without
 repeating the domain name). Phase 3. Does not block any MVP use case.
 
-### Right-brain feedback loop
+### Prompt improvement feedback loop
 `PGC_WorkflowStats` view + `PGC_Prompt.error_log` analysis + prompt evolution.
-Phase 3. The left brain must be stable before the right brain is useful.
+Phase 3. Workflow execution must be stable before prompt improvement is useful.
 
 ### Alias management workflow
 `/mind edit aliases for <domain>`. Currently aliases are updated directly
