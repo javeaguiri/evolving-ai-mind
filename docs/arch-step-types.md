@@ -16,7 +16,7 @@ Every step follows this shape:
 {
   "step":             "1",
   "type":             "<step_type>",
-  "description":      "Human-readable description for workflow authors and right-brain",
+  "description":      "Human-readable description for workflow authors and the agent",
   "input":            {},
   "output_key":       "key_in_local_state",
   "on_success":       "next | end | step:3a",
@@ -133,7 +133,7 @@ advance, because system-context values are substituted first and one of them may
 contain an input token. An author does not need to do anything to get this: writing
 `{{items}}` into the prompt is what tells the harness the value is already delivered.
 
-**Right-brain hooks in `llm_call`.** Every `llm_call` step has two right-brain
+**Quality hooks in `llm_call`.** Every `llm_call` step has two quality
 mechanisms wired into it by the Step Processor — no workflow definition changes needed:
 
 1. **Validation and correction loop** (Section 6.6): After the LLM responds, `review-output.mjs`
@@ -150,7 +150,7 @@ mechanisms wired into it by the Step Processor — no workflow definition change
    `error_log`, `monitor-prompt-quality.mjs` fires asynchronously. It classifies the
    failure pattern and, for `token_truncation` with 2+ consecutive occurrences, inserts
    a new `PGC_Prompt` version with a raised ceiling automatically. No human intervention
-   required. Schema errors are logged as advisory for the Phase 3 right-brain loop.
+   required. Schema errors are logged as advisory for the Phase 3 prompt improvement loop.
 
 4. **Memory write** (Section 6.13): When `save_to_memory` is set on the step definition,
    `llm-harness.mjs` appends a `reasoning` instruction to the prompt, extracts and strips

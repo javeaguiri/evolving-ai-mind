@@ -376,7 +376,7 @@ Step Processor receives resume_gate
 #### Human gate-step schema reference
 
 Full field reference for a `human_gate` step definition. This is the authoritative
-schema for workflow authors and the right-brain when generating or validating
+schema for workflow authors and the agent when generating or validating
 workflow definitions containing gate steps.
 
 ```json
@@ -384,7 +384,7 @@ workflow definitions containing gate steps.
   "step":             "3",
   "type":             "human_gate",
   "gate_type":        "confirm | list_selection | text_input | review_object | choice | followup_prompt",
-  "description":      "Human-readable — for workflow authors and right-brain only",
+  "description":      "Human-readable — for workflow authors and the agent only",
 
   "message_template": "Displayed to user. Supports {{template}} substitution from local_state.",
 
@@ -618,7 +618,7 @@ unbounded concurrency without cycle detection at workflow registration time.
 
 ### 6.5.6 `simulate` step type — workflow path simulation and validation
 
-The `simulate` step type is the right-brain's earliest operational capability.
+The `simulate` step type was the system's earliest self-checking capability.
 It dry-runs a generated workflow definition through the Step Processor's own
 execution logic using injected mock outputs and decision scripts, validates every
 `local_state` transition, and surfaces structured failure reports before the

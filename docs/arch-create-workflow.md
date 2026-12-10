@@ -35,17 +35,17 @@ tradeoffs, map schema, design dialog boxes, and generate valid step arrays produ
 inconsistent results for behaviourally complex workflows. The failure mode is not an
 obviously wrong answer but a subtly inconsistent one that passes Ajv and only breaks
 at simulation time. The correct solution is to decompose the cognitive work — which
-is what the L/R collaboration architecture does.
+is what the research-then-design architecture does.
 
 ---
 
-## Decision: L/R collaboration architecture (v4)
+## Decision: research-then-design architecture (v4)
 
 `create_workflow` v4 applies the gap taxonomy (Section 6.11) as its primary design
 principle. Every gap type is resolved by its correct owner at the correct point in
 the pipeline — before the step generator receives its input.
 
-**Three distinct left-brain responsibilities, three distinct calls:**
+**Three distinct design responsibilities, three distinct calls:**
 
 | Call | Intent | Output | Phase |
 |---|---|---|---|
@@ -72,18 +72,18 @@ Each call produces ~800–1,200 tokens and is independently correctable by the
 
 **The role separation:**
 
-- **Right brain** retrieves world knowledge the system does not have: what are best
+- **The research step** retrieves world knowledge the system does not have: what are best
   practices for this type of workflow? What design options exist? Which have clear
   winners? Which require user preference to decide?
-- **User** resolves genuine preference tradeoffs surfaced by the right brain —
+- **User** resolves genuine preference tradeoffs surfaced by the research step —
   decisions the system cannot make because there is no objectively better answer,
   only the user's answer.
-- **Left brain — gap analysis** classifies all gaps against the taxonomy. Drives
+- **Design — gap analysis** classifies all gaps against the taxonomy. Drives
   Phase 2 routing. Does not design steps or dialogs.
-- **Left brain — process design** designs the workflow step sequence given known
+- **Design — process design** designs the workflow step sequence given known
   preferences, research, and a resolved schema/prompt context. Produces a
   plain-language step-by-step specification and state map.
-- **Left brain — dialog design** designs every human gate dialog based on the
+- **Design — dialog design** designs every human gate dialog based on the
   finalised process design. Uses gate_type-specific option shapes.
 - **Step generator** translates the three-part specification into a step array.
   All design decisions are already made. It is a translation task, not a design task.
@@ -95,7 +95,7 @@ Each call produces ~800–1,200 tokens and is independently correctable by the
 The critical ordering change from v3: gap analysis runs in Phase 1 and drives
 Phase 2 routing before any Phase 3 design work begins.
 
-In v3, `analyze_and_design_workflow` combined all left-brain work in one step.
+In v3, `analyze_and_design_workflow` combined all design work in one step.
 Gap routing (steps 12–20) ran after this combined call. This wasted design tokens
 on workflows that would immediately be gated by `blocked` or `needs_schema`.
 
@@ -106,17 +106,17 @@ all schema issues are decided, and all missing prompts are seeded.
 
 ---
 
-## Decision: right brain first, user second, left brain third
+## Decision: research first, user second, design third
 
-The right brain runs before the left brain because the left brain
-designs better when it starts with domain knowledge already in hand. The right brain
+The research step runs before the design step because the design step
+designs better when it starts with domain knowledge already in hand. The research step
 uses Perplexity sonar (`LLM_CHAT_URL`) because this is a retrieval task: retrieve
 current, sourced best practices about the domain. Sonnet generates structured output
 from a complete specification — it is not the right model for open-ended domain research.
 
-User preference gates run between right brain and left brain. By the time the left
-brain runs gap analysis, all preference questions are answered. By the time the left
-brain designs the process, preferences are resolved.
+User preference gates run between the research step and the design steps. By the time
+gap analysis runs, all preference questions are answered. By the time the process is
+designed, preferences are resolved.
 
 ---
 
@@ -138,7 +138,7 @@ locus of control for evolving the instruction set.
 
 ---
 
-## Decision: left brain writes missing prompts inline (gap analysis phase)
+## Decision: the design step writes missing prompts inline (gap analysis phase)
 
 When `analyze_workflow_gaps` identifies a required prompt that does not exist
 in `PGC_Prompt` (Type 4a gap), it writes the full `prompt_text`, `output_shape`,
@@ -232,18 +232,18 @@ set by `create-workflow.mjs` at `PGC_WorkflowRun` creation via `matchDomainAlias
 | Step | Step Description | Data Used | Data Added |
 |------|-----------------|-----------|-----------|
 | **PHASE 0 — DATA LOAD** | | | |
-| 1 | `serv_query PGC_Schema` — Load domain schema rows for the target domain so the left brain has live column definitions. Filter: `domain = {{input.domain}}` OR `domain IS NULL` for cross-domain workflows. `output_key: domain_schema`. `on_else: cancel` | **`input.domain`** | `input.userInput`, `input.domain`<br>**`domain_schema`** ←Added |
+| 1 | `serv_query PGC_Schema` — Load domain schema rows for the target domain so the design steps have live column definitions. Filter: `domain = {{input.domain}}` OR `domain IS NULL` for cross-domain workflows. `output_key: domain_schema`. `on_else: cancel` | **`input.domain`** | `input.userInput`, `input.domain`<br>**`domain_schema`** ←Added |
 | 2 | `human_gate choice` — User declares workflow mode before research begins; eliminates entire classes of irrelevant preference questions. Message: "What should this workflow do with your `{{input.domain}}` data?" Options: A=read, B=write, C=enrich, D=analyze; Other (modal: describe workflow) → step:3; Cancel → cancel. `output_key: workflow_mode` | **`input.domain`**, `input.userInput` | `input.userInput`, `input.domain`, `domain_schema`<br>**`workflow_mode`** ←Added |
-| **PHASE 1 — L/R COLLABORATION** | | | |
-| 3 | `llm_call research_workflow_domain` (Perplexity sonar) — RIGHT BRAIN: retrieve domain best practices; identify preference questions that materially affect workflow structure. Input: `{ workflow_description: "{{input.userInput}}", domain: "{{input.domain}}", domain_schema: "{{domain_schema}}", workflow_mode: "{{workflow_mode}}" }`. Output: `right_brain_research { findings[], preference_questions[], out_of_scope[] }`. `on_else: next` — research failure is non-blocking | **`input.userInput`**, **`input.domain`**, **`domain_schema`**, **`workflow_mode`** | `input.userInput`, `input.domain`, `domain_schema`, `workflow_mode`<br>**`right_brain_research`** ←Added |
+| **PHASE 1 — RESEARCH, PREFERENCES, DESIGN** | | | |
+| 3 | `llm_call research_workflow_domain` (Perplexity sonar) — RESEARCH: retrieve domain best practices; identify preference questions that materially affect workflow structure. Input: `{ workflow_description: "{{input.userInput}}", domain: "{{input.domain}}", domain_schema: "{{domain_schema}}", workflow_mode: "{{workflow_mode}}" }`. Output: `right_brain_research { findings[], preference_questions[], out_of_scope[] }`. `on_else: next` — research failure is non-blocking | **`input.userInput`**, **`input.domain`**, **`domain_schema`**, **`workflow_mode`** | `input.userInput`, `input.domain`, `domain_schema`, `workflow_mode`<br>**`right_brain_research`** ←Added |
 | 4 | `js_transform` — Build Tier 1 choice gate descriptors from `right_brain_research.preference_questions`. Maps each question to lettered options (A–E), appends N/A and Cancel. `output_key: preference_gates` | **`right_brain_research`** | `…`, `right_brain_research`<br>**`preference_gates`** ←Added |
-| 5 | `js_transform` — Format right brain findings and autonomous decisions into a readable summary for the user gate. Reads `right_brain_research.findings` and `.preference_questions`. Output: `research_summary { summary, decision_note, question_note }` | **`right_brain_research`** | `…`, `preference_gates`<br>**`research_summary`** ←Added |
-| 6 | `human_gate confirm` — Transparency gate: show user what the right brain researched and which decisions were resolved before preference questions appear. Message: findings summary + decision count + question count. Options: Continue → next; Cancel → cancel | **`input.userInput`**, **`research_summary`** | (no new keys) |
-| 7 | `condition` — Skip Tier 1 preference gates if right brain found no preference questions. `expression: {{preference_gates.length}}`. `on_success: 8` (iterator). `on_else: 9` (skip to design notes gate) | **`preference_gates`** | (no new keys) |
+| 5 | `js_transform` — Format the research step's findings and autonomous decisions into a readable summary for the user gate. Reads `right_brain_research.findings` and `.preference_questions`. Output: `research_summary { summary, decision_note, question_note }` | **`right_brain_research`** | `…`, `preference_gates`<br>**`research_summary`** ←Added |
+| 6 | `human_gate confirm` — Transparency gate: show the user what the research step found and which decisions were resolved before preference questions appear. Message: findings summary + decision count + question count. Options: Continue → next; Cancel → cancel | **`input.userInput`**, **`research_summary`** | (no new keys) |
+| 7 | `condition` — Skip Tier 1 preference gates if the research step found no preference questions. `expression: {{preference_gates.length}}`. `on_success: 8` (iterator). `on_else: 9` (skip to design notes gate) | **`preference_gates`** | (no new keys) |
 | 8 | `iterator` (sequential) — Tier 1 USER PREFERENCE GATES. One `human_gate choice` per `preference_gates` entry; lettered buttons with descriptions. Each gate writes its selection to `user_preferences`. `on_complete: 9`. Output: `user_preferences [{ id, selected_value }, ...]` | **`preference_gates`** | `…`, `research_summary`<br>**`user_preferences`** ←Added |
 | 9 | `human_gate text_input` — Optional free-text gate for design context not surfaced by preference questions. Message: "Anything else I should know about how this workflow should behave?" Options: Submit → next; Skip → next; Cancel → cancel. `output_key: user_design_notes` | (no `local_state` refs in message) | `…`, `user_preferences`<br>**`user_design_notes`** ←Added |
-| 10 | `serv_query PGC_StepType` — Load live step type contracts for injection into left brain prompts. Filter: `status = 'live'`. `output_key: step_type_contracts` | (static filter — no `local_state` refs) | `…`, `user_design_notes`<br>**`step_type_contracts`** ←Added |
-| 11 | `llm_call analyze_workflow_gaps` (Sonnet) — LEFT BRAIN PASS 1: classify all gaps; determine routing. No design work. Input: `{ userInput, domain, domain_schema, right_brain_research, user_preferences, user_design_notes, step_type_contracts }`. Output: `gap_analysis { confidence, blocked_reason, schema_changes[], prompts_needed[], deferred[] }`. Narrow, focused output — reliable Ajv validation. | **`input.userInput`**, **`input.domain`**, **`domain_schema`**, **`right_brain_research`**, **`user_preferences`**, **`user_design_notes`**, **`step_type_contracts`** | `…`, `step_type_contracts`<br>**`gap_analysis`** ←Added |
+| 10 | `serv_query PGC_StepType` — Load live step type contracts for injection into design prompts. Filter: `status = 'live'`. `output_key: step_type_contracts` | (static filter — no `local_state` refs) | `…`, `user_design_notes`<br>**`step_type_contracts`** ←Added |
+| 11 | `llm_call analyze_workflow_gaps` (Sonnet) — DESIGN PASS 1: classify all gaps; determine routing. No design work. Input: `{ userInput, domain, domain_schema, right_brain_research, user_preferences, user_design_notes, step_type_contracts }`. Output: `gap_analysis { confidence, blocked_reason, schema_changes[], prompts_needed[], deferred[] }`. Narrow, focused output — reliable Ajv validation. | **`input.userInput`**, **`input.domain`**, **`domain_schema`**, **`right_brain_research`**, **`user_preferences`**, **`user_design_notes`**, **`step_type_contracts`** | `…`, `step_type_contracts`<br>**`gap_analysis`** ←Added |
 | **PHASE 2 — GAP RESOLUTION** | | | |
 | 12 | `js_transform` — Evaluate routing flags from `gap_analysis`. Output: `routing_flags { is_blocked, needs_schema, has_missing_prompts }` | **`gap_analysis`** | `…`, `gap_analysis`<br>**`routing_flags`** ←Added |
 | 13 | `condition` — Hard stop if gap analysis detected a missing step type capability. `expression: {{routing_flags.is_blocked}}`. `on_success: 14`. `on_else: 15` | **`routing_flags.is_blocked`** | (no new keys) |
@@ -255,12 +255,12 @@ set by `create-workflow.mjs` at `PGC_WorkflowRun` creation via `matchDomainAlias
 | 19 | `condition` — Skip prompt seeding if there are no missing prompts. `expression: {{missing_prompts.length}}`. `on_success: 20`. `on_else: 21` | **`missing_prompts`** | (no new keys) |
 | 20 | `iterator` (sequential) — Seed each missing prompt into `PGC_Prompt` (Type 4a resolution). One `serv_insert` per item. `output_key: seeded_prompts` | **`missing_prompts`** | `…`, `missing_prompts`<br>**`seeded_prompts`** ←Added |
 | **PHASE 3 — WORKFLOW DESIGN** | | | |
-| 21 | `llm_call design_workflow_process` (Sonnet) — LEFT BRAIN PASS 2: design step sequence and state map. No dialogs — those are designed separately. Input: `{ userInput, domain, domain_schema, gap_analysis, right_brain_research, user_preferences, user_design_notes, step_type_contracts }`. Output: `process_spec { process_design[], state_map }`. `process_design` items exactly: `{ step_label, step_type, description, inputs{}, outputs{}, routing? }`. `routing` carries explicit step_label targets for every routing field — never `"next"`. `state_map`: `{ key: { type, written_by, read_by[] } }` | **`input.userInput`**, **`input.domain`**, **`domain_schema`**, **`gap_analysis`**, **`right_brain_research`**, **`user_preferences`**, **`user_design_notes`**, **`step_type_contracts`** | `…`, `seeded_prompts`<br>**`process_spec`** ←Added<br>(exposes `process_spec.process_design`, `process_spec.state_map`) |
+| 21 | `llm_call design_workflow_process` (Sonnet) — DESIGN PASS 2: design step sequence and state map. No dialogs — those are designed separately. Input: `{ userInput, domain, domain_schema, gap_analysis, right_brain_research, user_preferences, user_design_notes, step_type_contracts }`. Output: `process_spec { process_design[], state_map }`. `process_design` items exactly: `{ step_label, step_type, description, inputs{}, outputs{}, routing? }`. `routing` carries explicit step_label targets for every routing field — never `"next"`. `state_map`: `{ key: { type, written_by, read_by[] } }` | **`input.userInput`**, **`input.domain`**, **`domain_schema`**, **`gap_analysis`**, **`right_brain_research`**, **`user_preferences`**, **`user_design_notes`**, **`step_type_contracts`** | `…`, `seeded_prompts`<br>**`process_spec`** ←Added<br>(exposes `process_spec.process_design`, `process_spec.state_map`) |
 | **SKELETON VALIDATION (Sprint 4 — Track S)** | | | |
 | 21a | `js_transform` — Build `routing_skeleton`: a minimal step array (one entry per `process_design` item) containing only `step_label` as the step key, `step_type`, `description`, and routing fields from `item.routing`. Appends a terminal `end` step. Any item without explicit routing defaults to `on_success: 'next'`. Output: `routing_skeleton []`. The skeleton uses step_labels as step keys — the same tokens the LLM used in routing targets. | **`process_spec.process_design`** | `…`, `process_spec`<br>**`routing_skeleton`** ←Added |
 | 21b | `simulate` Level 1 BFS on `routing_skeleton` — validates that all routing targets name a real step_label (or "end"/"cancel"), no dead ends, no isolated steps. Runs before dialog design and step generation so a broken routing graph is caught before any content is generated. `on_success: step:22`. `on_else: step:21c` | **`routing_skeleton`** | `…`, `routing_skeleton`<br>**`skeleton_validation`** ←Added |
 | 21c | `human_gate confirm` — skeleton L1 failed gate. Message: "Process design has routing issues — {{skeleton_validation.static_analysis.issues.length}} found. Fix the process design before content is generated." Options: "Redesign process" → step:21 (re-runs `design_workflow_process`); "Cancel" → cancel. On re-run, `process_spec` is overwritten by the new LLM output and steps 21a/21b re-validate the fresh skeleton. | **`skeleton_validation.static_analysis.issues.length`** | (no new keys; loops back to step:21) |
-| 22 | `llm_call design_workflow_dialogs` (Sonnet) — LEFT BRAIN PASS 3: design Slack dialogs for every `human_gate` step. Joined to `process_spec` by `step_label`. Input: `{ process_design: "{{process_spec.process_design}}", domain_schema, user_preferences }`. Output: `dialog_spec { dialog_designs[] }`. Each item: `{ step_label, gate_type, message_template, options[], output_key?, context_key? }`. Options shape is gate_type-specific. | **`process_spec.process_design`**, **`domain_schema`**, **`user_preferences`** | `…`, `process_spec`<br>**`dialog_spec`** ←Added<br>(exposes `dialog_spec.dialog_designs`) |
+| 22 | `llm_call design_workflow_dialogs` (Sonnet) — DESIGN PASS 3: design Slack dialogs for every `human_gate` step. Joined to `process_spec` by `step_label`. Input: `{ process_design: "{{process_spec.process_design}}", domain_schema, user_preferences }`. Output: `dialog_spec { dialog_designs[] }`. Each item: `{ step_label, gate_type, message_template, options[], output_key?, context_key? }`. Options shape is gate_type-specific. | **`process_spec.process_design`**, **`domain_schema`**, **`user_preferences`** | `…`, `process_spec`<br>**`dialog_spec`** ←Added<br>(exposes `dialog_spec.dialog_designs`) |
 | **PHASE 4 — STEP GENERATION** | | | |
 | 23 | `llm_call generate_workflow_steps` (Sonnet) — Translation task only; all design decisions already made. The step generator joins `process_design` + `dialog_designs` by `step_label`. Input: `{ process_design, state_map, dialog_designs, domain_schema, user_feedback (←user_workflow_feedback), static_analysis (←static_analysis_result), previous_draft_steps (←draft_workflow.steps), simulation_error_summary (←simulation_error_summary) }`. Plus PGC_SystemContext injections: `step_type_contracts`, `routing_value_rules`, `flat_loop_example`. Output: `draft_workflow { name, description, intent_keywords, steps[] }`. Correction mode is **Phase 1 only**: apply static analysis fixes (content locked after fix, `level1_applied: true`). Phase 2 routing repair is handled exclusively by `fix_workflow_routing` (step 33a) — `generate_workflow_steps` does not receive `path_simulation` or `path_error_summary`. Correction state (`level1_applied`, `level1_issue`, `level2_applied`, `level2_issue`) is embedded on each step in `previous_draft_steps` by js_transform steps; the LLM reads these fields but must not include them in its output. | **`process_spec.process_design`**, **`process_spec.state_map`**, **`dialog_spec.dialog_designs`**, **`domain_schema`**; `user_workflow_feedback`, `static_analysis_result`, `draft_workflow.steps`, `simulation_error_summary` (all null on first run; populated on retry loops) | `…`, `dialog_spec`<br>**`draft_workflow`** ←Added<br>(or ←Updated on retry; exposes `draft_workflow.name`, `.description`, `.intent_keywords`, `.steps`) |
 | **PHASE 4.5 — PROMPT REGISTRATION** | | | |
@@ -332,11 +332,11 @@ on user input and LLM processing with no DB reads/writes required.
 
 | Gap type | Who owns it | When resolved | How resolved in v4 |
 |---|---|---|---|
-| Type 1 — Preference | User | After right brain, before left brain | Tier 1 preference gate iterator (steps 7–9) |
-| Type 2 — Knowledge | Right brain | Before left brain | `research_workflow_domain` sonar call (step 3) |
+| Type 1 — Preference | User | After the research step, before the design step | Tier 1 preference gate iterator (steps 7–9) |
+| Type 2 — Knowledge | The research step | Before the design step | `research_workflow_domain` sonar call (step 3) |
 | Type 3a — Schema non-blocking | User | After gap analysis | Schema gap gate (steps 15–17), user chooses to proceed |
 | Type 3b — Schema blocking | User | After gap analysis | Schema gap gate cancels cleanly with domain creation suggestion |
-| Type 4a — Missing prompt | Left brain | After gap analysis, before process design | Inline prompt authoring in `gap_analysis.prompts_needed`, auto-seeded (steps 18–20) |
+| Type 4a — Missing prompt | The design step | After gap analysis, before process design | Inline prompt authoring in `gap_analysis.prompts_needed`, auto-seeded (steps 18–20) |
 | Type 4b — Missing step type | Developer (hard stop) | After gap analysis | `confidence: "blocked"` → notify → end (steps 13–14) |
 | Type 5 — Ambiguity | User | Pre-step (not yet implemented) | Future: clarification gate before step 1 when intent is underspecified |
 
@@ -348,16 +348,16 @@ Tier 1 preference gates use the `human_gate choice` type with an iterator
 driving sequential gates — one gate per `preference_questions` entry from
 `right_brain_research`. The user cannot get more than one gate at a time. The
 iterator collects all selections into `user_preferences` as an array of
-`{ id, selected_value }` objects before any left-brain call runs.
+`{ id, selected_value }` objects before any design call runs.
 
 Each gate shows: the question as a typography heading; a description list showing
 `*A* — label: description` for each option; and lettered action buttons (`A`, `B`, `C`, `Cancel`).
 This mirrors HTML radio button semantics — the button submits the `value` field,
 not the display label. The selected `value` is written to `user_preferences` via `output_key`.
 
-The right brain is instructed to surface preference questions **only when the answer
+The research step is instructed to surface preference questions **only when the answer
 materially changes the step structure** of the generated workflow. If best practice
-clearly recommends one approach, the right brain resolves it in `findings` and does
+clearly recommends one approach, the research step resolves it in `findings` and does
 not surface a preference question. The number of preference gates in practice should
 be 0–3 for most workflows.
 
@@ -507,7 +507,7 @@ PGC_SystemContext rows injected via `executeLlmCall`:
   `'1'` (serv_query) not at a prior classification step.
 - Steps 5 and 6 (research summary format + confirm gate) are live in the workflow seed and
   present in every run. They are implementation steps within Phase 1 that give the user
-  visibility into what the right brain found before preference gates appear.
+  visibility into what the research step found before preference gates appear.
 - The `example` field in step 23's input is populated from `PGC_SystemContext`
   injection, not from `local_state`. The step definition passes `"example":
   "injected_from_pgc_system_context"` as a placeholder; `executeLlmCall` replaces
@@ -544,7 +544,7 @@ PGC_SystemContext rows injected via `executeLlmCall`:
   failure gate). Both regenerate options in step 33 route to step 23 directly; no separate clearing
   branch needed.
 - **`user_design_notes`** (step 9) is passed to step 11 (`analyze_workflow_gaps`) and
-  step 21 (`design_workflow_process`) so the left brain can incorporate user intent that
+  step 21 (`design_workflow_process`) so the design step can incorporate user intent that
   was not captured by preference questions. Both prompts accept it as an optional variable.
 - **Structural fix (v20):** Steps 24 (`generate_workflow_mocks`) and 25
   (`generate_workflow_paths`) were moved from after Level 1 pass to immediately after
