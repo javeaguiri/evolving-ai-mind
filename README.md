@@ -14,7 +14,15 @@
 
 You describe what you want to keep track of or get done in plain language. evolving-mind designs the tables to hold it, builds the routines (workflows) that act on it, and stores both in PostgreSQL, where they are reused indefinitely. Over time the brain becomes more capable: it adds new domains, new workflows and new prompts, and it records how well its own outputs worked so it can improve them. This is what makes it self-evolving.
 
-The design philosophy is strict: **LLMs are used sparingly.** Once a workflow exists it runs as ordinary code against the database. The infrastructure costs approximately **$10–$14/month** on AWS because the great majority of operations are Lambda + PostgreSQL with no LLM call at all. LLMs are invoked for genuinely new problems and for conversation with the agent.
+The design philosophy is strict: **LLMs are used sparingly.** Once a workflow exists it runs as ordinary code against the database, and the great majority of operations are Lambda + PostgreSQL with no LLM call at all. LLMs are invoked for genuinely new problems and for conversation with the agent.
+
+### What it costs to run
+
+| | Monthly cost |
+|---|---|
+| **Today** | **$22–$50/month**, depending on how much the minds-eye agent is used. The database (RDS) is about **$15/month**; the rest is LLM API fees. Creating and altering workflows with the agent is the expensive part: a session can cost up to **$6** in Perplexity API fees. Running finished workflows costs little or nothing in LLM fees |
+| **Goal** | **Under $15/month**, by exploring other platform and LLM API sourcing and cheaper model types and versions |
+| **Multi-tenant target** | **$10/month** per household, once the multi-tenant enhancements share the platform across households |
 
 What makes it *usable* is the **minds-eye agent**, a conversational agent that reasons about the system's own state and extends, repairs and maintains it on request. You give the agent whatever name you like.
 
@@ -33,7 +41,7 @@ Anyone who keeps track of things, repeats routines, or wants one assistant that 
 | **Labs, makers and hobbyists** | Sample and experiment logs, equipment and supplies, observations recorded and reported the same way every time |
 | **Anyone else** | Any domain you can describe in plain language: the brain designs it on request |
 
-Because routines are stored and reused rather than re-asked of an LLM each time, running costs stay low, and everything the brain builds stays in your own database.
+Because routines are stored and reused rather than re-asked of an LLM each time, running costs stay low (see *What it costs to run*), and everything the brain builds stays in your own database.
 
 ---
 
