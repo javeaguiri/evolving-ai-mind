@@ -78,4 +78,12 @@ question the thread has not read from `/gates`, read again at once, not after th
 cleanup needed for space. The gate delay traced to the thread's read order (above). Sprint opened.
 Item 4 added: §5.4 found designed and approved but unbuilt; only `review_inventory` pages.
 
+**Session 2 — 2026-12-10.** No sprint work; docs for Javear's AI interest group presentation, each
+merged straight to `main` on his instruction and merged back here. README rewritten: who benefits,
+Slack and the website (PC and phone), troubleshooting tools (replay, `/explain`, sandbox tests),
+running costs ($22–$50/month today, goal under $15, multi-tenant $10), roadmap (domain creation into
+the agent; an MCP server for Home Assistant, Matter, ONVIF and S3). The left/right-brain wording
+retired from `CLAUDE.md`, the arch and design docs and the backlog; code comments backlogged (Low);
+seeds left until `create_domain` moves into the agent. `arch-replay.md` status: built.
+
 **Next session starts here:** Javear may add more UI usability items. Then the designs and mock-ups for items 2, 3 and 4 (AC1); item 4's design must settle a `multi_select` past Slack's 100 choices. Item 1 can be built at once (Execution, no design needed).
