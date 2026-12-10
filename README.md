@@ -46,6 +46,16 @@ Because routines are stored and reused rather than re-asked of an LLM each time,
 
 Both surfaces answer the same workflows. A question a run waits on can be answered on either, and the other shows that it was answered. The procedure layer decides *what* is shown. Each surface decides only *how* it is drawn, so further surfaces (a voice interface, another chat tool) can be added without touching business logic.
 
+### Replies, follow-ups and explanations
+
+Every answer is the start of a conversation, not the end of one. Each conversation is a session (`PGC_Session`) that keeps its whole history, so a reply picks up exactly where it left off.
+
+| Feature | What it does |
+|---|---|
+| **Reply to the agent** | Write a follow-up to the agent's answer, in its Slack thread or in its region on the website. The agent continues with the full conversation behind it. A conversation reopened later on the website, from any device, still has its history |
+| **Ask follow-up** | A `/chat` answer, or the output of a workflow's LLM step, carries an *Ask follow-up* button. A question asked there continues that same session with everything it has seen so far |
+| **`/explain`** | Ask why a workflow run did what it did. `/explain` takes a run, lists its LLM steps, and answers questions about the one you choose, using the exact prompt, input and output that step had, including the model's own reasoning when it gave some. Follow-up questions keep going from there. Today this is a Slack command |
+
 ---
 
 ## The Minds-Eye Agent — The Central Tenet
@@ -439,7 +449,7 @@ In the [Slack API dashboard](https://api.slack.com/apps):
    | `/delete-domain` | `delete-domain` | Drop a domain's tables and deregister it |
    | `/delete-workflow` | `delete-workflow` | Remove a workflow |
    | `/chat` | `chat` | A general conversation companion |
-   | `/explain` | `explain` | Explain what happened in a run |
+   | `/explain` | `explain` | Ask why a run did what it did, step by step, with follow-ups |
    | `/shutdown` | `shutdown` | Emergency stop: cancel all active workflow runs |
 
 2. **Interactivity** → Request URL:
