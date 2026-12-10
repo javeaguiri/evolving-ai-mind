@@ -3,9 +3,9 @@
 
 > Part of the evolving-mind-ai architecture. Main doc: `docs/architecture.md`. See also: `docs/arch-step-types.md`, `docs/arch-step-processor.md`, `docs/arch-intent.md`.
 
-### 6.6 Right-Brain Output Validation, Resumption, and Quality Monitor
+### 6.6 Output Validation, Resumption, and Quality Monitor
 
-Every `llm_call` step passes through a multi-stage right-brain pipeline before its
+Every `llm_call` step passes through a multi-stage validation pipeline before its
 output is accepted and stored in `local_state`. This pipeline is implemented across
 three modules — `review-output.mjs`, `llm-client.mjs`, and `monitor-prompt-quality.mjs`
 — all called directly (intra-proc import) from `step-executor.mjs`. No workflow
@@ -104,7 +104,7 @@ the budget.
 fails, `validate()` receives `priorErrorType: "token_truncation"` so the error_log
 correctly records the root cause rather than the downstream schema error.
 
-#### `PGC_Prompt.error_log` -- the right-brain accumulation surface
+#### `PGC_Prompt.error_log` -- the prompt-improvement accumulation surface
 
 Every 2-attempt failure appends a structured entry to `PGC_Prompt.error_log`:
 
@@ -165,7 +165,7 @@ the last 24 hours, preventing runaway version inflation when a prompt is failing
 persistently faster than the fix can be verified.
 
 **Advisory only -- `schema_contract` / `schema_violation`:**
-These require a right-brain prompt improvement loop (Phase 3). The monitor logs an
+These require a prompt improvement loop (Phase 3). The monitor logs an
 advisory to CloudWatch and does not modify the prompt. The `error_log` accumulates
 the failure data that the Phase 3 loop will consume.
 
@@ -279,7 +279,7 @@ do not duplicate step-by-step or per-sprint change detail here.
 
 ### 6.9 create_workflow Workflow
 
-Full design documentation — L/R collaboration architecture decisions, the
+Full design documentation — research-then-design architecture decisions, the
 six-phase step structure with `local_state` data flow, gap taxonomy application,
 simulation correction loops, skeleton-mode/`on_cancel` decisions, and
 implementation notes — is in [`docs/arch-create-workflow.md`](arch-create-workflow.md) —
@@ -304,10 +304,10 @@ available. These deficiencies are **design gaps**. The gap taxonomy classifies e
 type of gap by its nature, its owner, and its correct resolution path.
 
 Applying the taxonomy is mandatory for any `create_*` workflow. It explains which
-decisions belong to the user, which belong to the right brain, which belong to the
-left brain, and which are hard blockers requiring system capability changes. Resolving
-gaps through the wrong path — for example, asking the user a question the right brain
-could answer, or asking the right brain a question only the user can answer — produces
+decisions belong to the user, which belong to the research step, which belong to the
+design step, and which are hard blockers requiring system capability changes. Resolving
+gaps through the wrong path — for example, asking the user a question the research step
+could answer, or asking the research step a question only the user can answer — produces
 either unnecessary user friction or incorrect defaults.
 
 ---
@@ -325,21 +325,21 @@ repeat until a score threshold; track transaction history vs current holdings on
 multi-currency portfolio vs single-currency.
 
 Owner: **User**. Presented as structured gate options — never as free text. The
-user picks from options derived from right brain research, not from a blank field.
+user picks from options derived from research, not from a blank field.
 
-Timing: **After right brain, before left brain.** The left brain designs the
+Timing: **After the research step, before the design step.** The design step designs the
 implementation of known preferences, not the preferences themselves. If preference
-gates run after the left brain, the design must be partially redone.
+gates run after the design step, the design must be partially redone.
 
 Surface condition: Surface to the user only when the answer produces a structurally
-different step array. If best practice clearly favours one option, the right brain
+different step array. If best practice clearly favours one option, the research step
 resolves it in `findings` and it never becomes a user question.
 
 ---
 
 **Type 2 — Knowledge gap**
 
-A question about the subject matter domain that the left brain cannot answer from
+A question about the subject matter domain that the design step cannot answer from
 schema inspection or step type contracts. The gap is in the system's knowledge about
 the world, not about the user's data.
 
@@ -348,25 +348,25 @@ What session length is optimal for vocabulary retention? What normalisation conv
 apply to stock portfolio data? What is the canonical pattern for a recipe with
 ingredients?
 
-Owner: **Right brain**. Resolved by `research_workflow_domain` (Perplexity sonar)
-before the left brain runs. Never surfaced to the user directly. If the right brain
-cannot resolve a knowledge gap — "no clear best practice found" — the left brain uses
+Owner: **The research step**. Resolved by `research_workflow_domain` (Perplexity sonar)
+before the design step runs. Never surfaced to the user directly. If the research step
+cannot resolve a knowledge gap — "no clear best practice found" — the design step uses
 a reasonable default and notes it in `design_spec.deferred`. The workflow may be
 suboptimal but it will function.
 
-Timing: **First** — before any other cognitive work begins. The right brain researches
-from the raw user input and domain name. It does not need the left brain's analysis
+Timing: **First** — before any other cognitive work begins. The research step researches
+from the raw user input and domain name. It does not need the design step's analysis
 to know what to research.
 
-Surface condition: Never surface to user. Always resolve internally. The right brain
-should bring its full domain knowledge regardless of what the left brain later identifies.
+Surface condition: Never surface to user. Always resolve internally. The research step
+should bring its full domain knowledge regardless of what the design step later identifies.
 
 ---
 
 **Type 3 — Schema gap**
 
 The workflow would benefit from, or requires, a table or column that does not exist
-in the current domain schema. Detected by the left brain during schema inspection.
+in the current domain schema. Detected by the design step during schema inspection.
 
 Two subtypes with different resolution paths:
 
@@ -376,7 +376,7 @@ at reduced capability. The user is informed what they gain and lose.
 Examples: No `PGD_QuizResults` table — quiz runs fine, no history stored; no
 `difficulty` column — no difficulty-weighted card selection.
 
-Owner: **User**. Presented via schema gap gate after left brain inspection. Options:
+Owner: **User**. Presented via schema gap gate after the design step's inspection. Options:
 create the missing table first (cancel workflow, run `create_domain`, return) or
 build the simpler version now. The gate message includes a concrete domain creation
 suggestion from `design_spec.schema_changes[].domain_suggestion`.
@@ -390,7 +390,7 @@ Examples: No `PGD_Flashcards` table in a flashcard quiz workflow; no `term` or
 Owner: Hard stop. `design_spec.confidence = "needs_schema"`. Schema gap gate always
 appears. There is no "build without it" option for blocking gaps.
 
-Timing: **After left brain schema inspection.** Never ask about tables before knowing
+Timing: **After the design step's schema inspection.** Never ask about tables before knowing
 whether they exist. Asking speculatively about tables that might exist is confusing.
 
 ---
@@ -400,9 +400,9 @@ whether they exist. Asking speculatively about tables that might exist is confus
 The workflow requires something the system cannot currently provide.
 
 **Type 4a — Missing prompt:** A required LLM prompt does not exist in `PGC_Prompt`.
-Detected by the left brain as part of `design_spec.prompts_needed[]`.
+Detected by the design step as part of `design_spec.prompts_needed[]`.
 
-Owner: **Left brain**. Resolved automatically — the left brain writes the full
+Owner: **The design step**. Resolved automatically — the design step writes the full
 `prompt_text` in `prompts_needed` with `exists: false`. A seed iterator inserts it
 into `PGC_Prompt` before step generation runs. Never blocking. Never surfaced to user.
 
@@ -415,7 +415,7 @@ The workflow cannot be generated. A `notify` step informs the user what capabili
 missing and that it is noted for future implementation. No user decision is possible;
 this is a system limitation.
 
-Timing: Detected by left brain during step type mapping. Hard stop before any gate
+Timing: Detected by the design step during step type mapping. Hard stop before any gate
 is presented to the user.
 
 ---
@@ -433,7 +433,7 @@ Owner: **User**. Resolved by a clarification gate before any other processing. T
 gate asks a targeted question — not an open field — to collect the minimum information
 needed to proceed.
 
-Timing: **Before the right brain runs.** The right brain's research query may be
+Timing: **Before the research step runs.** The research step's research query may be
 incorrect if the intent is ambiguous. The condition check runs on `input.userInput`
 specificity before step 1. For most intents this condition passes immediately with no
 gate shown.
@@ -443,17 +443,17 @@ gate shown.
 #### Gap resolution sequence
 
 Gaps must be resolved in this order. Resolving in the wrong order produces either
-wasted LLM calls (running the right brain before ambiguity is resolved) or incorrect
-designs (running the left brain before preferences are confirmed).
+wasted LLM calls (running the research step before ambiguity is resolved) or incorrect
+designs (running the design step before preferences are confirmed).
 
 ```
 Type 5 — Ambiguity      Pre-step clarification gate (if needed)
                                 │
-Type 2 — Knowledge      Right brain research
+Type 2 — Knowledge      The research step
                                 │
 Type 1 — Preference     User preference gates (derived from research)
                                 │
-Left brain analysis (schema inspection, state mapping, dialog design)
+The design step analysis (schema inspection, state mapping, dialog design)
                                 │
 Type 4a — Missing prompt    Auto-seeded inline
 Type 3a — Schema non-blocking   User decision gate
@@ -469,23 +469,23 @@ Step generation (implements the complete, gap-free design_spec)
 
 | Type | Name | Owner | Surface to user? | Blocking? | When resolved |
 |---|---|---|---|---|---|
-| 1 | Preference | User | Yes — structured options | Structural (not fatal) | After right brain |
-| 2 | Knowledge | Right brain | Never | Never | First — before everything |
-| 3a | Schema non-blocking | User | Yes — schema gap gate | No | After left brain |
-| 3b | Schema blocking | User | Yes — hard stop | Yes | After left brain |
-| 4a | Missing prompt | Left brain | Never | Never | After left brain, auto-seeded |
-| 4b | Missing step type | Developer | Yes — informational stop | Yes | After left brain |
-| 5 | Ambiguity | User | Yes — clarification gate | Yes | Before right brain |
+| 1 | Preference | User | Yes — structured options | Structural (not fatal) | After the research step |
+| 2 | Knowledge | The research step | Never | Never | First — before everything |
+| 3a | Schema non-blocking | User | Yes — schema gap gate | No | After the design step |
+| 3b | Schema blocking | User | Yes — hard stop | Yes | After the design step |
+| 4a | Missing prompt | The design step | Never | Never | After the design step, auto-seeded |
+| 4b | Missing step type | Developer | Yes — informational stop | Yes | After the design step |
+| 5 | Ambiguity | User | Yes — clarification gate | Yes | Before the research step |
 
 ---
 
 #### Design rules derived from the taxonomy
 
 **Never surface to the user what the system can resolve internally.** Type 2 gaps
-are knowledge gaps the right brain owns. Type 4a gaps are prompt gaps the left brain
+are knowledge gaps the research step owns. Type 4a gaps are prompt gaps the design step
 owns. Showing these to the user adds friction with no benefit.
 
-**Surface Type 1 questions before the left brain designs.** If the left brain runs
+**Surface Type 1 questions before the design step designs.** If the design step runs
 before preferences are confirmed, it must guess — reproducing the problem that the
 taxonomy is designed to eliminate.
 
@@ -518,8 +518,8 @@ this taxonomy. The questions to answer before writing a step definition:
 6. What step types are needed — do they exist? (Type 4b)
 
 The answers determine the pre-generation pipeline. For simple workflows (well-known
-domain, no schema gaps, obvious implementation), the right brain may find no
-preference questions, the left brain may find no gaps, and step generation runs with
+domain, no schema gaps, obvious implementation), the research step may find no
+preference questions, the design step may find no gaps, and step generation runs with
 a single pass — fast and cheap. For complex workflows, the full pipeline runs and the
 user is only interrupted where their specific input is genuinely required.
 
@@ -532,7 +532,7 @@ to a registered workflow passes a human confirmation gate before it is committed
 
 ---
 
-#### Three tiers of right-brain activity
+#### Three tiers of self-correction
 
 **Tier 1 — Workflow repair**
 A failed step reaches the user as `WORKFLOW_ERROR` and nothing more is enqueued.
@@ -943,7 +943,7 @@ step detail here.
 
 #### `create_workflow`
 
-Full annotated step-by-step design (six-phase structure, L/R collaboration
+Full annotated step-by-step design (six-phase structure, research-then-design
 decisions, gap taxonomy application, simulation correction loops, prompt
 dependencies): `docs/arch-create-workflow.md` — authoritative, do not duplicate
 step detail here.

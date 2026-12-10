@@ -720,7 +720,7 @@ for direct testing with curl. The SQS path is the production path.
 ```
 POST /proc/classify-intent     classify-intent.mjs — intent pipeline entry point
 POST /proc/run-workflow        run-workflow.mjs    — execute_top | resume_gate | cancel
-POST /proc/review-output       review-output.mjs   — right-brain validation (also intra-proc direct import)
+POST /proc/review-output       review-output.mjs   — output validation (also intra-proc direct import)
 POST /proc/create-domain       create-domain.mjs   — direct /create-domain command entry point
 POST /proc/create-workflow     create-workflow.mjs — Phase 2
 POST /proc/shutdown            shutdown.mjs        — emergency stop
@@ -788,15 +788,15 @@ from PGC at runtime.
 | `PGC_Workflow` | Program store — stores the step array for every workflow. `intent_keywords` is the authoritative verb vocabulary for Pass 2 domain-workflow lookup | Step Processor, Intent Preprocessor (Pass 2, pre-loaded) | `upsert-workflow.mjs` / create_workflow workflow |
 | `PGC_WorkflowRun` | Process control block — stack, status, state, callback for each run | Step Processor | Step Processor |
 | `PGC_WorkflowRunStep` | Audit log — one row per step execution, used for idempotency | Step Processor | Step Processor |
-| `PGC_Prompt` | Prompt store — `prompt_text`, `output_schema`, `model`, `error_log` per intent | Step Processor (llm_call steps) | `upsert-prompt.mjs` / right-brain |
+| `PGC_Prompt` | Prompt store — `prompt_text`, `output_schema`, `model`, `error_log` per intent | Step Processor (llm_call steps) | `upsert-prompt.mjs` / prompt improvement |
 | `PGC_IntentMap` | Intent routing table — regex patterns → `intent_category` + `action_type`, the routing signal. Full detail: `docs/arch-intent.md` | Intent Preprocessor | `create_domain` (step 18/21), `create_workflow` (step 35b/36) |
 | `PGC_DomainHelp` | Domain registry — aliases, description, CRUD commands per domain | Intent Preprocessor | `create_domain` workflow (step 20) |
 | `PGC_Schema` | Schema registry — column definitions per PGD table | SERV (column validation) | `create_domain` workflow (DDL iterator) |
 | `PGC_TableMap` | Table routing — maps table names to their database target | SERV (insertRow gate) | `create_domain` workflow (DDL iterator) |
 | `PGC_SystemContext` | System-wide config — thresholds, defaults, feature flags | Step Processor, Preprocessor | `init-brain.mjs` / admin |
-| `PGC_StepType` | Step type registry — canonical list of valid step types | Right-brain (Backlog) | `init-brain.mjs` |
+| `PGC_StepType` | Step type registry — canonical list of valid step types | Prompt improvement (Backlog) | `init-brain.mjs` |
 | `PGC_Capability` | Service registry — external capabilities the brain can reach (e.g. a stock-price service, a thermostat API), not the agent's own tool catalog. Empty today. Carries `endpoint`/`method`/`auth_ref`/`input_schema`/`output_schema` for `category: 'external'`, one row per operation; `auth_ref` is an SSM parameter name, never a credential. **Novia registers capabilities through the gated `register_capability` tool** — the earlier position, that this stays a developer action, was settled the other way in Sprint 10. The external columns are live in both the database and the registry, applied via `addColumn`/`modifyConstraint` — **never via bootstrap, which cannot add a column to an existing table yet upserts the registry anyway** | Sprint 10 (stubbed) | `init-brain.mjs`, `minds-eye.mjs` |
-| `PGC_WorkflowStats` | Aggregate view — run counts, failure rates per workflow | Right-brain, monitoring | DB view (auto-maintained) |
+| `PGC_WorkflowStats` | Aggregate view — run counts, failure rates per workflow | Prompt improvement, monitoring | DB view (auto-maintained) |
 
 #### How these tables are used together in a workflow run
 
@@ -811,7 +811,7 @@ When `create_domain` runs, the Step Processor:
 
 The PGC tables are not just config — they are the evolving state of the brain.
 The Intent Preprocessor reads from PGC to route incoming intents. The Step
-Processor writes to PGC as a side-effect of running workflows. The right-brain
+Processor writes to PGC as a side-effect of running workflows. The minds-eye agent
 reads PGC to understand what has happened and improve future behaviour.
 
 ---
@@ -836,7 +836,7 @@ When the Intent Preprocessor decides a workflow should run, it creates a `PGC_Wo
 ### 6.6–6.16 Workflow Patterns, Validation, and Memory
 
 > **Full detail extracted to `docs/arch-workflow-patterns.md`** — covers:
-> - **6.6** Right-brain output validation pipeline (Ajv → semantic → routing rules, correction loop, `PGC_Prompt.error_log`)
+> - **6.6** Output validation pipeline (Ajv → semantic → routing rules, correction loop, `PGC_Prompt.error_log`)
 > - **6.7** Workflow safety — circuit breakers, Guard 1, `/shutdown`
 > - **6.8** `create_domain` workflow (pointer to `docs/arch-create-domain.md`)
 > - **6.9** `create_workflow` workflow (pointer to `docs/arch-create-workflow.md`)
@@ -889,7 +889,7 @@ Any high/critical CVE blocks the addition unless a patch is available and pinned
 | `@aws-sdk/client-sqs` | ^3 | ~5M | Apache-2.0 | SQS SendMessage — WorkflowQueue + SlackResultsQueue | bootstrap |
 | `@aws-sdk/client-ssm` | ^3 | ~5M | Apache-2.0 | SSM GetParameter — reads SecureString API keys (OpenAI, Slack signing, etc.) in `embed-client.mjs` | Session 26 |
 | `@slack/web-api` | ^7 | ~1M | MIT | Slack API — chat.postMessage, chat.update, Block Kit | bootstrap |
-| `ajv` | ^8 | ~100M | MIT | JSON Schema validation — right-brain output validation loop | v3.2-design-domain-foundation |
+| `ajv` | ^8 | ~100M | MIT | JSON Schema validation — output validation loop | v3.2-design-domain-foundation |
 | `acorn` | ^8 | ~50M | MIT | AST parser for `js_transform` sandbox gate — see Section 6.5.1 | Session 19 |
 | `react`, `react-dom` | 19.3.1 (dev) | ~250M | MIT | The web app's components (`docs/arch-web-app.md` §1) — bundled into the site by `deploy-web.mjs`, imported by no Lambda; `react-dom` brings `scheduler` | Sprint 17 |
 | `i18next`, `react-i18next` | 27.1.3, 18.0.2 (dev) | ~35M, ~26M | MIT | The web app's catalogs (§13); `react-i18next` brings `html-parse-stringify` | Sprint 17 |
