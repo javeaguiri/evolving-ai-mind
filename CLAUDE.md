@@ -45,7 +45,7 @@ Unless the change is in **system code** (a genuine engine defect), bug fixes mus
 
 ### Experience Layer vs Procedure Layer Partitioning
 
-The boundary is about the backend (`/proc`) giving the experience layer sufficient information so content can be rendered in a suitable and pleasant way for the user. There is no web frontend today — Slack fills the experience-layer role — but `/proc` may work with a different experience layer in the future. `/ui/slack` must be given UI-agnostic instructions that it translates into Slack-specific rendering; a different experience layer could do the same from the same instructions.
+The boundary is about the backend (`/proc`) giving the experience layer sufficient information so content can be rendered in a suitable and pleasant way for the user. There are two experience layers today, Slack (`/ui/slack`) and the web app (`/ui/web`), and `/proc` may serve others in the future. Each must be given UI-agnostic instructions that it translates into its own rendering; any experience layer could do the same from the same instructions.
 
 | Category | Examples |
 |----------|---------|
