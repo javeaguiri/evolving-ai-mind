@@ -3,7 +3,7 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Status: **Design — not yet implemented.** Sprint 8 lead item.
+Status: **Built and live — Sprint 8 (closed 2026-07-25).** `src/proc/fingerprint.mjs`, `src/proc/replay-corpus.mjs`, `src/proc/replay.mjs`, `/replay` in Slack, `dev_scripts/replay.mjs`; the minds-eye agent replays a run in the sandbox with `replay_run` (Sprint 15). Not yet exercised live: `soft_drift` (§8) and `dev_scripts/replay.mjs`'s own file loop.
 
 ---
 
