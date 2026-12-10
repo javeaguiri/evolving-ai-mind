@@ -10,10 +10,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **evolving-mind-ai** is a standalone secondary brain for individuals and households with a low cost of ownership. It builds memory structures through a `create_domain` workflow and stores them in PostgreSQL tables with a `PGD_` prefix. Complex processing is handled by user-defined workflows that are then reused with minimal or no AI.
 
-### L/R Brain
-
-LLM prompts are divided into Left-brain (analytical, structured reasoning) and Right-brain (environmental awareness, surfacing general subject matter content) activities. Maintain this division in new prompts.
-
 ### Static System vs Evolving Artifacts
 
 **This boundary is the most important architectural constraint in the codebase.**
@@ -45,7 +41,7 @@ This principle extends to all system code boundaries: `step-executor.mjs`, `temp
 
 ### Bug Fix Philosophy
 
-Unless the change is in **system code** (a genuine engine defect), bug fixes must be made **indirectly** — by enhancing the system's self-correction and improvement capabilities (L/R brain prompts, workflow updates, system context updates). Never patch evolving artifact behaviour by adding `if` branches to system code.
+Unless the change is in **system code** (a genuine engine defect), bug fixes must be made **indirectly** — by enhancing the system's self-correction and improvement capabilities (prompt updates, workflow updates, system context updates). Never patch evolving artifact behaviour by adding `if` branches to system code.
 
 ### Experience Layer vs Procedure Layer Partitioning
 
