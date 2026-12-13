@@ -250,6 +250,14 @@ checked by `workflow-display.mjs` `displayProblem` before the gate and again at 
 it replaces the stored display whole, may be sent on its own with `baseVersion`, and `null` clears
 it; the gate shows it as one line (`displayLine`), and `read_workflow` returns it.
 
+**`description` on `propose_workflow_fix`** (Sprint 23) — what the workflow does, the sentence
+`read_workflow` and her workflow list return. A change that alters what a workflow does keeps it
+true: sent with the patch, or on its own with `baseVersion` and no patch, it replaces the stored
+description; omitted, it is left as it is. It must be non-empty text, checked before the gate and
+again at the write (`descriptionProblem`). The gate shows it changed as *Description: old → new*,
+the result carries `description: { from, to }`, and the factual memory of the fix names it. Only
+Novia reads it; the person sees the workflow's `display`.
+
 **`respond` with `questions`** (Sprint 15x) — `[{ id, text, options? }]`, the questions the user
 must answer, kept separate from `message`. The experience layer draws an answer box under each
 question (choices with room for a comment when `options` is given), plus one for anything else.
