@@ -277,9 +277,12 @@ Continue on a gate under one of her replies is delivered as the user's answer to
 Follow-up closes that gate in Slack (`followupClosedBlocks`).
 
 **A continue gate says why it was posted** (Sprint 18). /proc sends its `reason` —
-`turn_limit`, `action_limit`, `round_budget`, or `after_followup` when it is re-posted after her
-reply to a follow-up so the earlier task can be resumed — and the experience layer chooses the
-words from it (`CONTINUE_GATE_TEXT` in Slack). A round whose time ran out after a turn was cut
+`turn_limit`, `action_limit`, `round_budget`, `cut_off`, or `after_followup` when it is re-posted
+after her reply to a follow-up so the earlier task can be resumed — and the experience layer
+chooses the words from it (`CONTINUE_GATE_TEXT` in Slack). `cut_off` (Sprint 23) is a round that
+ended — on its time or its turns — with her last response cut off at the output ceiling and not
+yet asked again: that response was not kept, so the person is not told nothing went wrong, and is
+told she carries on in smaller pieces. A round whose time ran out after a turn was cut
 off at the output ceiling, before the re-ask, carries `afterTruncation` on the gate and its
 Continue and Follow-up buttons; the next round opens with the truncation notice, so she does not
 write the same over-long response again.
