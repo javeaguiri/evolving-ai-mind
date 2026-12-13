@@ -179,32 +179,44 @@ levels, cheapest first:
    actually need full data.
 3. **Self-hosted inference for PII-heavy steps** (below).
 
-### 8.2 Self-hosted LLM on OVHcloud (Qwen)
+### 8.2 Getting off Perplexity 100% (phased; decided 2026-12-13)
 
-**Reality check on hosting:** a dedicated GPU is uneconomic here — OVH's cheapest current-GPU
-inference instance is ~$0.60–1.00/hour, i.e. **$430–720/month** if always on. A 24/7
-self-hosted LLM therefore runs **CPU inference** (llama.cpp, quantised GGUF), which fits the
-Option A VM but wants more RAM than the base tier:
+**Decision: Perplexity is fully retired by the end of this plan.** Three phases, each gated by
+the same replay-test discipline as the migration phases:
 
-| Setup | Cost | What it runs |
+**Phase L0 — during migration Phase 2 (compute lift):**
+- `LLM_AGENT_URL` (`api.perplexity.ai/v1/agent`) → **Mistral API**: Mistral Small 4
+  ($0.15/$0.60 per M tokens) as the default for classification, routing, entity extraction and
+  short generation; Mistral Large 3 ($0.50/$1.50) where a step needs stronger reasoning.
+- `EMBEDDING_API_URL` (`api.perplexity.ai/v1/embeddings`) → **mistral-embed** (same provider,
+  one key for both — replaces `llm-api-key`'s dual use in SSM).
+- Prompt minimisation (§8.1 item 2) lands here: per-step field allowlists before any step
+  switches provider.
+
+**Phase L1 — search-dependent steps (the Sonar replacement):**
+- **Mistral's built-in `web_search` tool** (and `web_search_premium` where news verification
+  matters) via the **Conversations API** — the model searches the web on demand and the
+  response carries the search references, which Chat Completions does not support. This is the
+  direct functional replacement for Sonar's search-augmented answers.
+- Each search step is switched per-step after an output comparison on replayed runs
+  (§8.3 quality evaluation); a step stays on the old path until its replay outputs match.
+- **Gate: every step off Perplexity → cancel the Perplexity subscription.** The SSM
+  `llm-api-key` rotation in `ops-key-rotation.md` §5 then covers a single provider.
+
+**Phase L2 — self-hosted Qwen (later, optional, PII-first):**
+- The CPU inference setups below move PII-bearing steps fully in-house. With Perplexity gone,
+  the only remaining cloud LLM is Mistral; Qwen adoption is about PII (§8.1) and cost floor,
+  not about escaping Perplexity.
+
+**Expected result after L1:** no Perplexity at all; LLM spend $5–12/month on Mistral
+(less after prompt minimisation and caching at ~10% of input price); the PII surface for cloud
+prompts limited to minimised prompts at one provider until Phase L2.
+
+| Setup (L2, for reference) | Cost | What it runs |
 |---|---|---|
 | Qwen3-4B (Q4_K_M, ~2.6 GB) on the Option A VM upgraded to 8 GB | +€5–10/month | classification, routing, entity extraction, short generation — most workflow steps |
 | Qwen3-8B (Q4, ~5 GB) on a 16 GB VM | +€15–25/month | better long-context reasoning; still fine on CPU (seconds per step, not ms) |
 | A small GPU instance **on demand** for bursts | ~$0.60–1.00/hour, stopped when idle | optional; only if CPU latency proves unacceptable |
-
-**Proposed architecture — a routing split, not a full swap:**
-
-- **PII-bearing steps → local Qwen** (OpenAI-compatible endpoint via llama.cpp/vLLM on the VM).
-  The prompt never leaves the VM; nothing new is logged.
-- **Search-dependent steps → Perplexity (Sonar)**, but only after prompt minimisation: send the
-  query, never raw household records.
-- **Generic non-PII steps → cheapest cloud model** (e.g. Mistral Small 4 at $0.15/$0.60 per
-  million tokens, Large 3 at $0.50/$1.50, cached input ~10%) as fallback for quality or volume.
-- **Embeddings:** a small local embedding model is an option since embeddings are pure function
-  calls with no latency sensitivity.
-
-**Expected result:** infra €10–30/month (VM sized 8–16 GB), LLM $5–12/month instead of $25, and
-no household PII leaves the VM for the majority of LLM calls.
 
 ### 8.3 Additional work items this adds
 
