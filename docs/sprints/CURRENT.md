@@ -52,7 +52,7 @@ question the thread has not read from `/gates`, read again at once, not after th
 | **AC5** | ✅ confirmed live by Javear 2026-12-13 | Javear opens a row's document from a scrolled, sorted or filtered entity grid and goes back; the grid stands where it was, the row he opened in view and marked | 3 | Shown live, desktop and iPhone; a test on a live entity read |
 | **AC7** | ✅ confirmed live in Slack by Javear 2026-12-13; built and tested on `review_inventory`'s live gate (PGC_UiMessage 1168) given all 173 Regular items, through the real `callback.mjs`, `interactive.mjs`, `withPage` and `heldValues` (`gate-paging.test.mjs`); a single-pick list on live list gate PGC_UiMessage 553 and all 215 inventory rows, every row reached across its pages; deployed 2026-12-13 | In Slack, a gate longer than Slack's ceiling is paged by Slack itself, its answer the one an unpaged gate sends; a whole-set gate passes L1 | 4 | Shown live in Slack; tests through the real `callback.mjs`/`interactive.mjs` on a live gate capture |
 | **AC8** | ✅ accepted by Javear 2026-12-13 on Wren's read-back of v16 and his live Slack run for AC7: pager removed by Novia 2026-12-13 (session 1466): v16 read back — one `multi_select` of the whole filtered set, steps 5a/5b/5d gone, no paging key left, L1+L2 pass, her sandbox run 1163 through every path; her review of the contract's older passages applied (22c13ec). | `review_inventory`, its pager removed by Novia at Javear's request, shows every item on the web in one scrolling list with no page buttons, and is paged by Slack in Slack | 4 | Shown live on web and Slack; the new version read back |
-| **AC6** | ⬜ | Spec before code for every contract change, its own commit; every view test fed a live capture; every commit that changes data the tests read runs the suite first | all | Review as each lands, and tests |
+| **AC6** | ✅ met 2026-12-13 by review — every contract change specced in its own commit before its code; every view test fed a live capture. One miss for the retro: 9502da6 committed with a failing conformance test (a `grep | head &&` chain), restored in d0994db, the gating rule since in memory | Spec before code for every contract change, its own commit; every view test fed a live capture; every commit that changes data the tests read runs the suite first | all | Review as each lands, and tests |
 
 ## Retro lessons to apply (sprint-22)
 
@@ -71,6 +71,7 @@ question the thread has not read from `/gates`, read again at once, not after th
 | *Ask Novia about this*; `chart`/`metric` panels | Not chosen |
 | Novia setting the edit policy, display and stamps; a person's view presets | Not chosen (backlog) |
 | An open web tab told of a page written from Slack | Judged not worth fixing (Sprint 22, AC3) |
+| *Continue in a new session* — the harness offers a fresh session when Novia's turns grow long, and writes the handoff | Designed 2026-12-13 from sessions 1467 and 1468; to the backlog at Javear's request (`backlog.md` §2.5) |
 
 ## Session notes
 

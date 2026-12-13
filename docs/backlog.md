@@ -418,6 +418,55 @@ Auth credentials are stored in SSM, never in the database.
 
 **Then:** a migration plan in its own design doc, written after the investigation, with a rollback for each phase. Do §2.3 with this in mind: the OCR engine and the file storage are chosen so they move unchanged.
 
+### 2.5 Continue in a new session — the harness offers it, and writes the handoff (Javear, 2026-12-13)
+
+**Why.** A long build slows Novia and costs more each turn. In session 1467 her input reached 55–61K
+tokens a turn (about $0.03–0.05 each, against $0.015–0.03 at the 28K a fresh session starts with),
+and she spent turns reading her own earlier work back. Javear ended it and opened session 1468 with
+a handoff he wrote by hand; 1468 finished the work in about six minutes. She cannot judge a
+session's size from inside it, and the harness already knows it: every call's `usage.input_tokens`.
+The harness offers the new session, and writes the handoff from what she has already said. No extra
+model call.
+
+**When it is offered.** The round's last call read at least `handoff_input_tokens` (a new key in
+`minds_eye_preferences`, so it is tuned without a deploy; `DEFAULT_PREFERENCES` holds 60000). The
+message that ends the round carries `longSession: { inputTokens }`: her continue gate, whatever its
+reason, or her reply (`respond`). Only the session's latest message offers it.
+
+**What the person sees.** Under that message, beside Continue (or under her reply), one more
+choice: **Continue in a new session**, with one line: *"This conversation has grown long, so each
+step is slower and costs more. A new session picks up from here."* On the web, a button in her
+region; in Slack, a button in the actions block (a reply gets a one-button actions block). End and
+Continue are unchanged.
+
+**What a click does.**
+- **The old session ends,** as End does, and says where it went: *"⏹ Continued in session 1468."*
+- **A new session starts** with the same `topic` (a minds-eye panel keeps it), labelled from the
+  old one's label with *(continued)*. On the web, `POST /proc/minds-eye/sessions/{id}/handoff`
+  returns the new `sessionId` and the region opens it. In Slack, `interactive.mjs` posts the new
+  thread's first message in the channel, as `/novia` does, and enqueues `MINDS_EYE` with
+  `handoffFrom` and the new thread's callback.
+- **Its first message is the handoff,** built by `minds-eye.mjs` `handoffPrompt` from stored data:
+  the old session's id and label; her last reply there, word for word; the progress lines (each
+  turn's `reasoning`) of the calls after that reply, if the round ended mid-work; the open sandbox,
+  if any; and the instruction to pick up from what that reply says remains, reading her memory and
+  any sandbox copy rather than rebuilding. The text is generic: it names no domain, table or
+  workflow of its own.
+
+**Her side, one instruction line** (the minds-eye system context): a reply that ends a stretch of
+work says what is done, what remains, and where things are (versions, the sandbox, the memory
+written). She already does this most of the time; the handoff depends on it.
+
+**Built in:** `minds-eye.mjs` (the measure, the flag, `handoffPrompt`, the new session), PROC's
+`minds-eye-sessions.mjs` (the handoff route), `openapi.yaml`, Slack `callback.mjs` and
+`interactive.mjs`, the web's minds-eye region, the preference key, and `arch-minds-eye.md`. Tests
+on session 1467's entries, gates and token counts. A mock-up of both surfaces with the review when
+it is scheduled.
+
+**Not in it:** trimming the transcript partway through a request. Her cached prefix is reused only
+while it stays the same; a moving window would rewrite it every turn and cost more. The stub of an
+earlier request's results at each typed message (`renderToolOutput`) stays the trim.
+
 ---
 
 ## 3. Build History
