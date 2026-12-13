@@ -815,6 +815,33 @@ text in the column — short or long — wraps to two lines and ends in …, rea
 width lasts while the panel is on screen, across its Grid and Edit; reloading or leaving the page
 draws every column as it starts. It writes no page version. A phone has no handle.
 
+#### 6.2.3 Back from a document to the same place in the grid (Sprint 23)
+
+**Mock-up:** `docs/web-app-mockup/grid-back-to-row-v0.17.html`, published as an artifact for review.
+
+An entity's row opens as its document in the panel (§6.2). Going back puts the grid where it was:
+
+- **What was read, and how.** The rows read so far — every page the scroll read on — and the
+  viewer's sort and filter are the panel's while the document is open, so going back draws the same
+  rows in the same order without reading them again.
+- **Where it stood.** The grid's scroll is kept when the row opens and restored when the grid is
+  drawn again, and the row of the record the document was on when it closed is brought into view if
+  it is not already. That record is the one the row opened, or the last picked in the document's
+  own *Open* list; a record not among the rows read is not looked for, and the scroll alone is kept.
+- **Marked.** That row is marked as the record drawer marks its row (`aria-selected`, the accent's
+  soft ground) until another row is opened, the sort or filter changes, or the panel leaves the screen.
+- **What was saved.** A record saved in the document is read again on going back — its row alone,
+  by `id`, with the grid's own columns — and drawn in its place, so the grid shows what was saved
+  without a new read losing the pages and the scroll. A saved row that no longer fits the filter stays,
+  marked, until the grid is next read.
+- **The browser's Back.** Opening a row's document adds a history entry, so Back — the browser's
+  button, a phone's back gesture, the mouse's back button — closes the document as *All of …* does,
+  with the same question when its changes are unsaved. The address does not change: reloading
+  draws the grid. *Platform:* a phone's back-swipe animation (Safari's snapshot of the page before)
+  is the browser's own and cannot be styled.
+
+A table's record drawer is unaffected: the grid stays on screen beside it.
+
 ### 6.3 Display metadata — in the registry
 
 A `display` object, on the table (`PGC_Schema.display`) and on the entity (`PGC_EntitySchema`). Every
