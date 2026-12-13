@@ -859,6 +859,7 @@ export const CONTINUE_GATE_TEXT = {
   action_limit:   "I've reached my action limit. Continue to keep going (resets the limit), ask a Follow-up question, or Cancel to end the session.",
   round_budget:   "I've used up this round's time — nothing has gone wrong, and everything so far is saved. Continue to pick up where I left off, ask a Follow-up question, or Cancel to end the session.",
   turn_limit:     "I've reached my turn limit. Continue to keep reasoning, ask a Follow-up question, or Cancel to end the session.",
+  cut_off:        "My last reply was too long and was cut off, so it wasn't kept — everything before it is saved. Continue and I'll carry on in smaller pieces, ask a Follow-up question, or Cancel to end the session.",
   after_followup: 'Continue the earlier task, ask another Follow-up question, or Cancel to end the session.',
 };
 

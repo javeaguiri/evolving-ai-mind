@@ -1372,7 +1372,7 @@ async function runReasoningLoop({ session, prefs, systemPrompt, layer1Context, l
     } else {
       await postContinueGate({
         sessionId: session.id, callback, traceId, atSeq: seq - 1,
-        reason:    continueGateReason({ responded, budgetExhausted }),
+        reason:    continueGateReason({ responded, budgetExhausted, cutOff: truncationNotice !== null }),
         afterTruncation: truncationNotice !== null,
       });
     }
@@ -4269,15 +4269,18 @@ export async function executeReadTool(action, params, traceId, session) {
  * budget, or on the turn limit. The action limit is decided where it is hit. Pure — exported
  * for test.
  */
-export function continueGateReason({ responded, budgetExhausted }) {
+export function continueGateReason({ responded, budgetExhausted, cutOff = false }) {
   if (responded)       return 'after_followup';
+  // Her last response was cut off and not yet asked again: it was not kept, so the person is
+  // never told nothing went wrong (session 1467).
+  if (cutOff)          return 'cut_off';
   if (budgetExhausted) return 'round_budget';
   return 'turn_limit';
 }
 
 /**
  * The continue gate (`minds_eye_continue_gate`). `reason` is why it was posted —
- * `turn_limit`, `action_limit`, `round_budget` or `after_followup` — and only what the user is
+ * `turn_limit`, `action_limit`, `round_budget`, `cut_off` or `after_followup` — and only what the user is
  * told differs; a round that stopped on time means nothing is wrong. `afterTruncation` says the
  * round ended before a cut-off response was asked for again, so the next round must open with
  * the notice. `atSeq` is the entry it was posted after: a click is refused once the session has

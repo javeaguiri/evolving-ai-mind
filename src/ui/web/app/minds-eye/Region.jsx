@@ -256,6 +256,7 @@ const PAUSED = {
   turn_limit:     t => t('mindsEye.paused.turn_limit'),
   action_limit:   t => t('mindsEye.paused.action_limit'),
   round_budget:   t => t('mindsEye.paused.round_budget'),
+  cut_off:        t => t('mindsEye.paused.cut_off'),
   after_followup: t => t('mindsEye.paused.after_followup'),
 };
 

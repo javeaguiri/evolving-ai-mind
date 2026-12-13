@@ -26,13 +26,26 @@ describe('continueGateReason — why a round ended on a continue gate', () => {
     assert.equal(continueGateReason({ responded: false, budgetExhausted: true }), 'round_budget');
     assert.equal(continueGateReason({ responded: false, budgetExhausted: false }), 'turn_limit');
   });
+
+  it('a round that ended with her last response cut off says that, on its time or its turns — session 1467', () => {
+    // PGC_UiMessage 1344: the round ended on its time with afterTruncation, and was told
+    // 'nothing has gone wrong' while the cut-off response was thrown away.
+    assert.equal(continueGateReason({ responded: false, budgetExhausted: true, cutOff: true }), 'cut_off');
+    assert.equal(continueGateReason({ responded: false, budgetExhausted: false, cutOff: true }), 'cut_off');
+    assert.equal(continueGateReason({ responded: true, budgetExhausted: false, cutOff: false }), 'after_followup');
+  });
 });
 
 describe('CONTINUE_GATE_TEXT — what Slack says for each reason', () => {
   it('has a text for every reason /proc sends', () => {
-    for (const reason of ['turn_limit', 'action_limit', 'round_budget', 'after_followup']) {
+    for (const reason of ['turn_limit', 'action_limit', 'round_budget', 'cut_off', 'after_followup']) {
       assert.ok(CONTINUE_GATE_TEXT[reason], reason);
     }
+  });
+
+  it('after a cut-off, nothing is claimed saved that was not', () => {
+    assert.doesNotMatch(CONTINUE_GATE_TEXT.cut_off, /nothing has gone wrong/);
+    assert.match(CONTINUE_GATE_TEXT.cut_off, /cut off, so it wasn't kept/);
   });
 
   it('after a follow-up, no limit is claimed', () => {

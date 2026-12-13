@@ -1296,6 +1296,13 @@ describe('components and catalog', () => {
       assert.match(convo({ messages: [{ ...gate, payload: { gate_type: 'minds_eye_continue_gate', atSeq: 6 } }] }), /I’ve reached my turn limit/);
     });
 
+    it('a continue gate after a cut-off response says it was not kept — session 1467\'s gate (PGC_UiMessage 1344) as it now comes', () => {
+      const gate = her(56, { type: 'HUMAN_GATE', atSeq: 56, reason: 'cut_off', gate_type: 'minds_eye_continue_gate', sessionId: 1467, afterTruncation: true, resetActionCount: false }, '2026-12-13T13:22:25.568Z', 'HUMAN_GATE');
+      const html = convo({ session: { ...S, gate: { kind: 'continue', atSeq: 56 } }, messages: [gate] });
+      assert.match(html, /<p class="plain">My last reply was too long and was cut off, so it wasn’t kept — everything before it is saved\./);
+      assert.doesNotMatch(html, /nothing has gone wrong/);
+    });
+
     it('Working… while she works; the lost-replies notice only on a session older than the inbox', () => {
       assert.match(convo({ session: { ...S, state: 'working' } }), /<p class="working" role="status">Working…<\/p>/);
       assert.doesNotMatch(convo({}), /were not kept/);
