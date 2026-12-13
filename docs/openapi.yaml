@@ -94,6 +94,7 @@ components:
         dialog:       { type: object, description: "The provider-neutral dialog, as buildDialog builds it for Slack, carrying gate_id." }
         provider:     { type: string, nullable: true, description: "slack, web, or null for a scheduled run." }
         waitingSince: { type: string, format: date-time }
+        draft:        { type: object, nullable: true, description: "The gate's draft, when one is held: { formValues } — a surface's picks across its own pages, written by POST /proc/gates/{runId}/draft (docs/arch-web-app.md §5.4). Null when none." }
     UiMessage:
       type: object
       description: >
@@ -3086,6 +3087,40 @@ paths:
         '401': { description: principal_required }
         '403': { description: run_forbidden }
         '404': { description: "run_not_found, or gate_not_waiting when the run is not at a gate" }
+
+  /api/v1/proc/gates/{runId}/draft:
+    post:
+      summary: Hold a gate's values between a surface's pages — not an answer
+      description: >
+        A surface that pages a long multi_select itself (Slack, docs/arch-web-app.md §5.4) holds
+        the values given so far as the gate's draft: written on the waiting frame, returned with
+        the gate by GET /proc/gates/{runId}, and ended with the gate. The run is not resumed.
+        The body's formValues replace the draft whole; the surface puts this page's values
+        together with the draft it read before sending. Checked against the principal as an
+        answer is.
+      operationId: holdGateDraft
+      tags: [PROC]
+      parameters:
+        - $ref: '#/components/parameters/PrincipalUser'
+        - $ref: '#/components/parameters/CorrelationId'
+        - { name: runId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gateId, formValues]
+              properties:
+                gateId:     { type: string, description: The waiting gate's gate_id. }
+                formValues: { type: object, description: "{ fieldName: value } — every field's value so far; a multi_select's value is every pick, from every page." }
+      responses:
+        '200': { description: "Held. Body: { runId, gateId }" }
+        '400': { description: "missing_fields — gateId or formValues missing, or formValues not an object." }
+        '401': { description: principal_required }
+        '403': { description: run_forbidden }
+        '404': { description: run_not_found }
+        '409': { description: "gate_not_waiting — the run is not at a gate; gate_moved — gateId is not the gate it is waiting at." }
 
   /api/v1/proc/outputs/{workflow}:
     get:
