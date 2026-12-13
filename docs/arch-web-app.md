@@ -689,7 +689,8 @@ set within its own limits — the rule §1.5 of `architecture.md` states for the
 
 | Gate content | Web | Slack |
 |---|---|---|
-| A long `list`, `list_selection`, `review_object` or markdown | The whole set; a table scrolls, sorts and filters in the browser | **Slack pages the gate itself**: one slice per message with *‹ Prev* / *Next ›*. A page click redraws the slice from the run's waiting gate, rebuilt by `buildDialog` through `GET /proc/gates/{runId}` (§3.1); the answer is the one an unpaged gate sends |
+| A long `list_selection` — a list the user picks ONE record from — Sprint 23 | The whole set; a table scrolls, sorts and filters in the browser | **Slack pages the list itself**, each table of the list by itself, once its table passes 8,000 characters (Slack's 12,000 across a message's markdown, less room for the gate's message): rows packed into pages of at most 8,000 characters, every page with the whole list's columns, *Rows 51–112 of 215* and *‹ Prev* / *Next ›* under the table, above its ID box. A page click travels as a pick-several page does (below), with nothing to hold. The id typed is matched against every row of the gate, so the answer is the one an unpaged gate sends |
+| A long `review_object` or markdown | The whole set | Not yet paged: a table past 12,000 characters is cut and says how many rows it withheld |
 | A `form` whose pick-several (`multi_select`) field has more choices than Slack's box holds (100) — Sprint 23 | Every choice, as tick boxes in a list that scrolls in its own window; **what is picked shown above that window**, each pick with × to take it off, so the picks are in sight before Edit / Merge is pressed | **Slack pages the field**: 50 choices a page, *‹ Prev* / *Next ›* beside the gate's buttons, *Items 51–100 of 182* above the box. **The picks are kept across pages**: above the box, *Picked (n):* names every pick, on every page; a page's own picks open ticked in its box, so unticking there takes one off. The answer is the one an unpaged gate sends — every pick, from every page |
 | A `form` with grid hints (§5.2) past Slack's ceiling | The whole grid, one Save | **Pick one row**: the row headers as a list; picking opens a modal with that row's fields (a modal holds 100 blocks and takes `number` inputs); its Save answers the gate with that row's fields only |
 | A `form` without grid hints past Slack's ceiling | The whole form | Not drawable — L1 refuses it, as today, because nothing in the form says where to split it |
@@ -708,7 +709,9 @@ renderers' own constants, not set by a workflow: Slack pages a `multi_select` wi
 options (its box's ceiling), 50 a page; the web draws a `multi_select` with more than 10 options as
 the scrolling list with its picks above (10 and fewer stay plain tick boxes). A pick is shown by its
 option's `label`, as the workflow wrote it. A gate with two long fields pages each by itself, each
-with its own *‹ Prev* / *Next ›* under its box; the draft holds every field.
+with its own *‹ Prev* / *Next ›* under its box; the draft holds every field. A long single-pick list is
+the same: the renderers read only a list's rows (`id`, `fields`, `secondaryAction`, the table a row
+comes from) and the gate's buttons, and Slack's 8,000 characters a page is its own constant.
 
 **Where Slack keeps the picks between pages.** A page click is not an answer: the run stays at its
 gate. It travels as a Slack answer does, on the workflow queue: `interactive.mjs` enqueues
@@ -720,7 +723,8 @@ each field's picks are those held, less this page's choices, plus this page's ti
 result on the waiting frame as its **draft** (`{ gate_id, formValues }`). It then sends `GATE_PAGE`
 to the run's callback: the gate rebuilt by `buildDialog`, the draft and the pages. The listener posts
 the new page in the run's thread and deletes the message clicked (`chat.update` is unreliable on a
-message holding input blocks). `GATE_PAGE` is never written to the inbox. A gate's button other than
+message holding input blocks). A list's page click holds nothing — a list gate has no draft — and
+is sent the gate again for the page asked. `GATE_PAGE` is never written to the inbox. A gate's button other than
 a page enqueues `resume_gate` as always, with `shown`; `resumeGate` puts the draft and this page
 together the same way before it reads the answer, so the workflow gets every pick, from every page.
 A draft belongs to its `gate_id`, so it ends with its gate. The web needs no draft: it holds the
@@ -735,7 +739,10 @@ L1's gate-size check stops applying to lists and gridded forms and stays for a f
 hints. For a pick-several field (Sprint 23): the Slack pager and the draft (`interactive.mjs`,
 `callback.mjs`, `run-workflow.mjs`), the web's list with its picks above (`gates/`), and L1's
 option-count check (`gate_too_many_options`, `gate_option_set_unbounded`) no longer applying to a
-`multi_select` — it stays for a single `select`, a `radio` and a `checkbox`.
+`multi_select` — it stays for a single `select`, a `radio` and a `checkbox`. For a single-pick list
+(Sprint 23): the Slack pager (`callback.mjs`, the same `page_gate` / `GATE_PAGE`), and the
+`human_gate` contract saying a workflow never pages a list either; L1 never bounded a list's rows.
+The gridded form's pick-one modal is not built.
 
 ---
 
