@@ -80,7 +80,7 @@ table.grid tbody tr.flash td { animation: flash 1.2s ease-out; }
 <div class="wrap">
   <div class="intro">
     <h1>Back from a document to the same place in the grid</h1>
-    <p>The Inventory panel, on its 215 live items (read 2026-12-13), 50 rows a page as the app reads them. Scroll down, sort, filter, open an item, change it and Save, then go back. Compare <b>Today</b> with <b>Proposed</b>. On the phone, the Safari bar's ‹ stands for the back swipe.</p>
+    <p>The Inventory panel, on its 215 live items (read 2026-12-13), 50 rows a page as the app reads them. Scroll down, sort or filter, open an item, then go back with <i>All of Inventory</i>. Compare <b>Today</b> with <b>Proposed</b>, on desktop and phone.</p>
   </div>
   <div class="bar">
     <span class="lbl">Behaviour</span>
@@ -90,7 +90,7 @@ table.grid tbody tr.flash td { animation: flash 1.2s ease-out; }
   </div>
   <div class="stage" id="stage">
     <div class="device">
-      <div class="safari"><button type="button" class="btn" id="swipe" aria-label="Back (Safari)">‹</button><span>dxghnv4qmxz62.cloudfront.net/p/inventory</span></div>
+      
       <section class="panel" id="panel"></section>
       <div class="log" id="log" role="status"></div>
     </div>
@@ -98,18 +98,14 @@ table.grid tbody tr.flash td { animation: flash 1.2s ease-out; }
       <div><b>Rows and order kept</b><span>Every page read so far, and your sort and filter, stay with the panel while the document is open. Nothing is read again. This already holds today.</span></div>
       <div><b>Scroll restored, row in view</b><span>The grid's scroll comes back as it was, and the row of the record you were on is brought into view if it isn't already.</span></div>
       <div><b>Row marked</b><span>The same soft accent the record drawer uses. It stays until you open another row, change the sort or filter, or leave the page.</span></div>
-      <div><b>Saved changes shown</b><span>A record saved in the document is read again by itself, and its row is redrawn in place. Today the grid shows the old value until it's read again.</span></div>
-      <div><b>Back closes the document</b><span>Back (the browser button, the phone's back swipe, a mouse's back button) returns to the grid, not to the page before. If you have unsaved changes, it asks first. The address doesn't change, so a reload draws the grid.</span></div>
-      <div class="plat"><b>What the platform controls</b><span>Safari's back-swipe animation (a snapshot of the screen before) is the browser's own and can't be styled. Bringing the row into view is instant, with no smooth scroll. The question about unsaved changes is the browser's own confirm box, as Cancel already uses.</span></div>
+      <div><b>Not in this change</b><span>The browser's Back and a phone's back swipe still leave the page, as today. A value saved in the document shows in the grid at its next read, as today.</span></div>
+      <div class="plat"><b>What the platform controls</b><span>Bringing the row into view is instant, with no smooth scroll. Nothing here is a native control.</span></div>
     </aside>
   </div>
   <div class="qs">
     <h2>For your yes or no</h2>
     <ol>
-      <li>Restore the scroll and mark the row you came back from: yes or no?</li>
-      <li>If you switched records with the document's <i>Open</i> list, mark the record you were on when you went back, not the one you first opened: yes or no?</li>
-      <li>Read a saved record again and redraw its row in place, even if it no longer matches the filter (it stays until the next read): yes or no?</li>
-      <li>Make Back (browser button and phone swipe) close the document rather than leave the page: yes or no?</li>
+      <li>Restore the scroll and mark the row you opened, and nothing more: yes or no?</li>
     </ol>
   </div>
 </div>
@@ -185,9 +181,8 @@ function drawDoc() {
 function open(id) {
   st.scroll = panel.querySelector('.pbody').scrollTop;
   st.opened = id; st.docId = id; st.view = 'doc'; st.dirty = false;
-  if (mode === 'proposed') st.history += 1;
   drawDoc();
-  say(mode === 'proposed' ? 'Opened. A history entry was added, so Back returns here.' : 'Opened.');
+  say('Opened.');
 }
 function back(viaBrowser) {
   if (st.dirty && !confirmBox()) return;
@@ -198,11 +193,7 @@ function back(viaBrowser) {
     say('Today: the grid opens at the top, with no row marked. A saved change shows only after the next read.');
     return;
   }
-  if (viaBrowser) st.history -= 1;
-  // Saved records read again by id, drawn in place
-  for (const id of st.saved) { const i = st.shown.findIndex(x => x.id === id); if (i >= 0) st.shown[i] = { ...INV.find(x => x.id === id) }; }
-  const savedNow = [...st.saved]; st.saved.clear();
-  st.mark = st.shown.some(x => x.id === st.docId) ? st.docId : null;
+  st.mark = st.shown.some(x => x.id === st.opened) ? st.opened : null;
   drawGrid(false);
   const body = panel.querySelector('.pbody');
   body.scrollTop = st.scroll;
@@ -210,9 +201,8 @@ function back(viaBrowser) {
   if (row) {
     const b = body.getBoundingClientRect(), r = row.getBoundingClientRect(), head = body.querySelector('thead').offsetHeight;
     if (r.top < b.top + head || r.bottom > b.bottom) body.scrollTop += r.top - b.top - head - (b.height - head) / 2 + r.height / 2;
-    for (const id of savedNow) body.querySelector(`tr[data-id="${id}"]`)?.classList.add('flash');
   }
-  say(row ? `Back${viaBrowser ? ' (by Back)' : ''}: the scroll is restored and the row is marked${savedNow.length ? ', its saved values read again' : ''}.` : 'Back: the scroll is restored. The record you were on isn\'t among the rows read, so no row is marked.');
+  say('Back: the scroll is restored, and the row you opened is in view and marked.');
 }
 // The browser's confirm box is refused in this frame, so the mock-up stands in for it.
 function confirmBox() { return window.__ok !== false; }
@@ -234,8 +224,7 @@ panel.addEventListener('click', e => {
   if (tr && st.view === 'grid') open(Number(tr.dataset.id));
 });
 panel.addEventListener('keydown', e => { const tr = e.target.closest('tbody tr[data-id]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(Number(tr.dataset.id)); } });
-panel.addEventListener('change', e => { if (e.target.id === 'pick') { st.docId = Number(e.target.value); st.dirty = false; drawDoc(); say('Another record opened from the Open list. Going back marks this one.'); } });
-document.getElementById('swipe').addEventListener('click', () => { if (st.view === 'doc') back(true); else say('Back from the grid leaves the page, as it does today.'); });
+panel.addEventListener('change', e => { if (e.target.id === 'pick') { st.docId = Number(e.target.value); st.dirty = false; drawDoc(); } });
 
 function setSw(id, v) { document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
 document.getElementById('mode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.v; setSw('mode', mode); reset(); drawGrid(false); say(''); });
