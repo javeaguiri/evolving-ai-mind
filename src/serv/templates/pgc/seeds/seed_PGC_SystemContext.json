@@ -1860,6 +1860,10 @@
                   "null"
                 ],
                 "description": "How people see this workflow in menus and lists: an object with up to three keys. label: what a person reads instead of the name, as text or a language map such as {\"en\": \"...\", \"es\": \"...\"}. menu: false keeps it out of menus. run_label: a {{...}} template over the run's local_state that names one run in lists. The engine fills it the first time every token has a value and never formats: a date or amount appears exactly as stored, so prepare the readable value in a js_transform and name that key. Any other key is refused. Sent here it replaces the stored display whole; omit it to leave the display as it is, or send null to clear it. It may be sent on its own, with baseVersion and no patch."
+              },
+              "description": {
+                "type": "string",
+                "description": "What this workflow does, in one sentence: the description read_workflow returns and your workflow list shows. When your change alters what the workflow does, send the new sentence so it stays true. Sent here it replaces the stored description; omit it to leave the description as it is. It must be non-empty. It may be sent on its own, with baseVersion and no patch."
               }
             },
             "required": [

@@ -1647,7 +1647,7 @@ export async function preGateRefusal(action, params, traceId) {
   if (planRefusal) return planRefusal;
 
   if (action === 'register_workflow' || action === 'propose_workflow_fix') {
-    const problem = displayProblem(params?.display);
+    const problem = displayProblem(params?.display) ?? (action === 'propose_workflow_fix' ? descriptionProblem(params?.description) : null);
     if (problem) return { error: `${problem} — nothing was written, and it was not sent for approval.` };
   }
 
@@ -2058,13 +2058,13 @@ function stepRoutesTo(step, targetKey) {
  * can form a different opinion about what is being written.
  */
 export async function resolveProposedSteps(params, { requireBaseVersion = true } = {}) {
-  const { workflowName, steps, patch, removeSteps = [], baseVersion, fromSandbox, display } = params ?? {};
+  const { workflowName, steps, patch, removeSteps = [], baseVersion, fromSandbox, display, description } = params ?? {};
   if (!workflowName) return { error: 'workflowName is required' };
   if (fromSandbox && (Array.isArray(steps) || Array.isArray(patch))) {
     return { error: 'fromSandbox commits the tested copy as it stands — send it without patch or steps.' };
   }
-  if (!fromSandbox && !Array.isArray(steps) && !Array.isArray(patch) && display === undefined) {
-    return { error: 'Send either patch (the steps you changed), steps (the whole array), fromSandbox: true to commit the copy you tested, or display on its own' };
+  if (!fromSandbox && !Array.isArray(steps) && !Array.isArray(patch) && display === undefined && description === undefined) {
+    return { error: 'Send either patch (the steps you changed), steps (the whole array), fromSandbox: true to commit the copy you tested, or display or description on their own' };
   }
 
   const wfResp = await getRows(
@@ -2145,6 +2145,26 @@ export async function resolveProposedSteps(params, { requireBaseVersion = true }
   return { wf, currentSteps, merged: result.merged, mode: 'patch', mergeReport: result };
 }
 
+/**
+ * A workflow's description, as a fix sends it (docs/arch-minds-eye.md): omitted is left as it is;
+ * sent, it must be non-empty text. Returns the problem, or null.
+ */
+export function descriptionProblem(description) {
+  if (description === undefined) return null;
+  if (typeof description !== 'string' || !description.trim()) return 'description must be non-empty text';
+  return null;
+}
+
+/** The columns a workflow fix writes: the merged steps, the next version, and a display or description sent. */
+export function workflowFixColumns(wf, steps, params) {
+  return {
+    steps,
+    version: wf.version + 1,
+    ...(params.display !== undefined ? { display: params.display } : {}),
+    ...(params.description !== undefined ? { description: params.description.trim() } : {}),
+  };
+}
+
 /** One line for a workflow's display on an approval gate. */
 export function displayLine(display) {
   if (!display) return '_(none)_';
@@ -2197,6 +2217,7 @@ export async function buildGateText(action, params, traceId) {
         let currentSteps  = [];
         let proposedSteps = [];
         let currentDisplay = null;
+        let currentDescription = null;
         try {
           // The merged array, not the submitted one. Under a patch only the steps she sent
           // can differ, so the diff below stops being an inference and becomes exactly what
@@ -2206,6 +2227,7 @@ export async function buildGateText(action, params, traceId) {
           currentSteps   = resolved.currentSteps ?? [];
           proposedSteps  = resolved.merged ?? [];
           currentDisplay = resolved.wf?.display ?? null;
+          currentDescription = resolved.wf?.description ?? null;
         } catch { /* best-effort */ }
 
         const currentMap  = Object.fromEntries(currentSteps.map(s => [String(s.step), s]));
@@ -2222,6 +2244,9 @@ export async function buildGateText(action, params, traceId) {
         ];
         const displayChanged = params.display !== undefined && JSON.stringify(params.display) !== JSON.stringify(currentDisplay);
         if (displayChanged) lines.push(`Display: ${displayLine(currentDisplay)} → ${displayLine(params.display)}`);
+        if (typeof params.description === 'string' && params.description.trim() !== (currentDescription ?? '')) {
+          lines.push(`Description: ${currentDescription ? `_${currentDescription}_` : '_(none)_'} → _${params.description.trim()}_`);
+        }
         if (added.length)   lines.push(`Added steps: ${added.join(', ')}`);
         if (removed.length) lines.push(`Removed steps: ${removed.join(', ')}`);
 
@@ -2680,10 +2705,9 @@ export async function executeWriteTool(action, params, traceId) {
           }
         }
 
-        const displayProblemAtWrite = displayProblem(params.display);
-        if (displayProblemAtWrite) return { error: `${displayProblemAtWrite} — nothing was written.` };
-        const displayUpdate = params.display === undefined ? {} : { display: params.display };
-        const resp = await updateRows('PGC_Workflow', [{ column: 'id', op: 'eq', value: wf.id }], { steps, version: wf.version + 1, ...displayUpdate });
+        const problemAtWrite = displayProblem(params.display) ?? descriptionProblem(params.description);
+        if (problemAtWrite) return { error: `${problemAtWrite} — nothing was written.` };
+        const resp = await updateRows('PGC_Workflow', [{ column: 'id', op: 'eq', value: wf.id }], workflowFixColumns(wf, steps, params));
         return {
           success:          resp.success,
           newVersion:       wf.version + 1,
@@ -2703,6 +2727,7 @@ export async function executeWriteTool(action, params, traceId) {
           ...(mode === 'steps' ? { steps_written: steps } : {}),
           ...(resolved.sandbox ? { committed_from: resolved.sandbox } : {}),
           ...(params.display !== undefined ? { display: { from: wf.display ?? null, to: params.display } } : {}),
+          ...(params.description !== undefined ? { description: { from: wf.description ?? null, to: params.description.trim() } } : {}),
         };
       }
 
@@ -3179,7 +3204,8 @@ async function writeFactualMemory(action, params, result, sessionId, traceId) {
         ? ` (step count changed: ${result.stepCountBefore} → ${result.stepCountAfter})`
         : '';
       const displayNote = result.display ? ` display: ${JSON.stringify(result.display.from)} → ${JSON.stringify(result.display.to)}.` : '';
-      content = `Session ${sessionId}: fixed ${workflowName} v${(result.newVersion ?? 1) - 1}→v${result.newVersion ?? '?'}. ${diffSummary}${countNote}.${displayNote} Outcome: ${result.success ? 'success' : 'failed'}.`;
+      const descriptionNote = result.description ? ` description: ${JSON.stringify(result.description.from)} → ${JSON.stringify(result.description.to)}.` : '';
+      content = `Session ${sessionId}: fixed ${workflowName} v${(result.newVersion ?? 1) - 1}→v${result.newVersion ?? '?'}. ${diffSummary}${countNote}.${displayNote}${descriptionNote} Outcome: ${result.success ? 'success' : 'failed'}.`;
 
     } else if (action === 'propose_page_change') {
       scope   = { table: 'PGC_Page', page: params.pageKey };
