@@ -819,8 +819,8 @@ draws every column as it starts. It writes no page version. A phone has no handl
 
 **Mock-up:** `docs/web-app-mockup/grid-back-to-row-v0.17.html`, published as an artifact for review.
 
-An entity's row opens as its document in the panel (§6.2). Going back with *All of …* puts the
-grid where it was:
+An entity's row opens as its document in the panel (§6.2), by its `id`, which an entity panel's
+read always carries, whatever columns it names. Going back with *All of …* puts the grid where it was:
 
 - **What was read, and how.** The rows read so far — every page the scroll read on — and the
   viewer's sort and filter are the panel's while the document is open, so going back draws the same
