@@ -1,0 +1,59 @@
+# Deploys: terraform plan/apply for the foundation, build+push images to GHCR,
+# then SSH-deploy the compose stack to the VM. Secrets live in repo settings only.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/deploy.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: infra/terraform } }
+    env:
+      OVH_APPLICATION_KEY: ${{ secrets.OVH_APPLICATION_KEY }}
+      OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
+      OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
+      TF_VAR_ovh_service_name: ${{ secrets.OVH_PROJECT_ID }}
+      TF_VAR_ssh_key_name: ${{ secrets.OVH_SSH_KEY_NAME }}
+      TF_VAR_domain: ${{ secrets.APP_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.9.x }
+      - run: terraform init
+      - run: terraform plan -out=tfplan
+      # apply only on explicit dispatch; the plan output above is the review gate
+      - run: terraform apply -auto-approve tfplan
+        if: github.event_name == 'workflow_dispatch'
+
+  deploy-stack:
+    needs: terraform
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: ${{ github.actor }}, password: ${{ secrets.GITHUB_TOKEN }} }
+      # Phase 2 adds per-layer image builds here; Phase 1 ships the foundation only
+      - name: Sync compose to VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ubuntu
+          key: ${{ secrets.VM_SSH_KEY }}
+          source: "infra/compose/*"
+          target: /opt/evomind
+      - name: Apply compose
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ubuntu
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: cd /opt/evomind/infra/compose && docker compose up -d

@@ -1,0 +1,18 @@
+output "instance_ip" {
+  description = "Public IPv4 of the app VM — the DNS A record target"
+  value       = ovh_cloud_project_instance.app.public_ip
+}
+
+output "site_bucket" {
+  value = ovh_cloud_project_storage.site.name
+}
+
+output "s3_access_key" {
+  value     = ovh_cloud_project_user_s3_credential.s3.access_key_id
+  sensitive = true
+}
+
+output "s3_secret_key" {
+  value     = ovh_cloud_project_user_s3_credential.s3.secret_access_key
+  sensitive = true
+}

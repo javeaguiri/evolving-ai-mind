@@ -1,0 +1,72 @@
+# OVHcloud foundation — evolving-ai-mind migration (Phase 1)
+# Providers: OVH (project, instance, storage). PostgreSQL, RabbitMQ and Keycloak run as
+# containers on the instance (see infra/compose), not as managed services — see
+# docs/ovh-migration-plan.md §7 for the pricing decision.
+
+terraform {
+  required_version = ">= 1.7"
+  required_providers {
+    ovh = {
+      source  = "ovh/ovh"
+      version = "~> 2.0"
+    }
+  }
+}
+
+provider "ovh" {
+  endpoint           = "ovh-eu"
+  application_key    = var.ovh_application_key
+  application_secret = var.ovh_application_secret
+  consumer_key       = var.ovh_consumer_key
+}
+
+locals {
+  service_name = var.ovh_service_name
+  name         = "evomind"
+}
+
+# --- Public Cloud instance (Option A): runs compose with Postgres, RabbitMQ, Keycloak
+# and the five app containers. Sizing: s1-8 (2 vCPU / 8 GB) leaves headroom for the
+# future Qwen3-4B CPU inference service (docs/ovh-migration-plan.md §8.2).
+resource "ovh_cloud_project_instance" "app" {
+  service_name = local.service_name
+  region       = var.region # EU-WEST-PAR
+  name         = "${local.name}-app"
+
+  image_id     = var.image_id # Ubuntu 24.04 in the region catalog
+  flavor_name  = var.flavor_name
+
+  ssh_key_name = var.ssh_key_name
+
+  network {
+    name        = "Ext-Net"
+    type        = "public"
+    floating_ip = null
+  }
+
+  user_data = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", {
+    domain = var.domain
+  }))
+}
+
+# --- Object storage for the built SPA and DB backups (S3-compatible, egress free)
+resource "ovh_cloud_project_storage" "site" {
+  service_name = local.service_name
+  region       = var.region
+  name         = "${local.name}-site"
+  versioning {
+    status = "enabled"
+  }
+}
+
+resource "ovh_cloud_project_user" "s3" {
+  service_name = local.service_name
+  description  = "S3-compatible credentials for the site bucket and backups"
+  role_name    = "objectstore_operator"
+}
+
+# S3 credentials are exposed as outputs once; rotate via the OVH console if lost
+resource "ovh_cloud_project_user_s3_credential" "s3" {
+  service_name = local.service_name
+  user_id      = ovh_cloud_project_user.s3.id
+}

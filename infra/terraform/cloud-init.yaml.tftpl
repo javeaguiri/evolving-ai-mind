@@ -1,0 +1,14 @@
+#cloud-config
+# Bootstrap for the Option A VM: Docker + compose, then the app stack takes over.
+# Kept minimal — deploys are driven by CI (see .github/workflows), not by user-data.
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+  - unattended-upgrades
+runcmd:
+  - systemctl enable --now docker
+  - mkdir -p /opt/evomind
+  # DNS is pointed at this host after apply; TLS is issued by traefik's
+  # Let's Encrypt resolver inside the compose stack — nothing to renew by hand.

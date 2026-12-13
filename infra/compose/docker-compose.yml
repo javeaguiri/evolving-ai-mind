@@ -1,0 +1,64 @@
+# Option A stack: everything on one VM (docs/ovh-migration-plan.md §2).
+# Phase 1 target: Postgres + RabbitMQ + Keycloak + traefik (TLS). App services are
+# filled in during Phase 2, one layer at a time.
+services:
+  traefik:
+    image: traefik:v3.3
+    command:
+      - --providers.docker
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.web.http.redirections.entryPoint.to=websecure
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: evo_mind
+      POSTGRES_USER: lambda_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/certs/fullchain.pem", "-c", "ssl_key_file=/certs/privkey.pem", "-c", "log_connections=on", "-c", "log_disconnections=on"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./certs:/certs:ro
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    restart: unless-stopped
+    # DLQ/redrive: x-dead-letter-exchange set per queue by the app's consumer setup
+    # (replaces SQS redrive maxReceiveCount 3 — docs/ovh-migration-plan.md §4 Phase 2)
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    command: ["start", "--hostname=${KC_HOSTNAME}"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/evo_mind
+      KC_DB_USERNAME: lambda_user
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME_STRICT_HTTPS: "true"
+    depends_on: [postgres]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.keycloak.rule=Host(`${KC_HOSTNAME}`)
+      - traefik.http.routers.keycloak.entrypoints=websecure
+      - traefik.http.routers.keycloak.tls.certresolver=le
+      - traefik.http.services.keycloak.loadbalancer.server.port=8080
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  rabbitdata:
+  letsencrypt:
