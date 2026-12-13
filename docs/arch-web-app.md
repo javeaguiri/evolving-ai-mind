@@ -711,14 +711,20 @@ option's `label`, as the workflow wrote it. A gate with two long fields pages ea
 with its own *‹ Prev* / *Next ›* under its box; the draft holds every field.
 
 **Where Slack keeps the picks between pages.** A page click is not an answer: the run stays at its
-gate. `interactive.mjs` reads the message's state (this page's ticks, and any other field's value),
-puts them together with what is held, and holds the result as the gate's **draft** in PROC:
-`POST /proc/gates/{runId}/draft` `{ gateId, formValues }` writes it on the waiting frame (`409
-gate_moved` when the gate is not the one waiting), and `GET /proc/gates/{runId}` returns it with the
-gate as `draft`. The page is then drawn again from that read, with `chat.update`. A gate's button
-other than a page sends the draft and this page's state put together as the answer, through the
-same resume as an unpaged gate. A draft belongs to its `gate_id`, so it ends with its gate. The web
-needs no draft: it holds the picks in the page until the answer is sent.
+gate. It travels as a Slack answer does, on the workflow queue: `interactive.mjs` enqueues
+`WORKFLOW_STEP` `page_gate` with the gate's `gateId`, the message's state (this page's ticks, and any
+other field's value), each pick-several box's choices on this page (`shown`), each paged field's page
+to draw, and the message's `ts`. `run-workflow.mjs` checks the gate is the one waiting (a click on a
+gate moved past is refused and told, `GATE_MOVED`), puts this page together with what is held —
+each field's picks are those held, less this page's choices, plus this page's ticks — and holds the
+result on the waiting frame as its **draft** (`{ gate_id, formValues }`). It then sends `GATE_PAGE`
+to the run's callback: the gate rebuilt by `buildDialog`, the draft and the pages. The listener posts
+the new page in the run's thread and deletes the message clicked (`chat.update` is unreliable on a
+message holding input blocks). `GATE_PAGE` is never written to the inbox. A gate's button other than
+a page enqueues `resume_gate` as always, with `shown`; `resumeGate` puts the draft and this page
+together the same way before it reads the answer, so the workflow gets every pick, from every page.
+A draft belongs to its `gate_id`, so it ends with its gate. The web needs no draft: it holds the
+picks in the page until the answer is sent.
 
 **Workflows that page today** keep working: their pager is ordinary steps. Novia removes it as she
 next works on each one (`review_inventory`, Sprint 23).
@@ -727,7 +733,7 @@ This is an Execution change in `callback.mjs` and `interactive.mjs` (the Slack p
 pick-one modal), contract text on `human_gate`, and a Validation change in `simulation-engine.mjs`:
 L1's gate-size check stops applying to lists and gridded forms and stays for a form without grid
 hints. For a pick-several field (Sprint 23): the Slack pager and the draft (`interactive.mjs`,
-`callback.mjs`, PROC `gates.mjs`), the web's list with its picks above (`gates/`), and L1's
+`callback.mjs`, `run-workflow.mjs`), the web's list with its picks above (`gates/`), and L1's
 option-count check (`gate_too_many_options`, `gate_option_set_unbounded`) no longer applying to a
 `multi_select` — it stays for a single `select`, a `radio` and a `checkbox`.
 

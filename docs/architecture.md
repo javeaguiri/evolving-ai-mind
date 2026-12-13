@@ -328,6 +328,7 @@ entry messages, which carry no run ID and are consumed once.
 | `REPLAY_RESUME` | — | 1 — fire-and-forget | interactive.mjs (break-resolution button) | proc/replay.mjs — resumes a broken replay with a payload-free resolution (`abort`/`call_live`/`use_recorded`); routes to the same resume core as the HTTP endpoint. `supplied` carries a response body and stays HTTP-only (A11, `docs/arch-replay.md` §5/§9) |
 | `WORKFLOW_STEP` | `execute_top` | 2 — workflow execution | ProcFunction | proc/run-workflow.mjs |
 | `WORKFLOW_STEP` | `resume_gate` | 2 — workflow execution | interactive.mjs | proc/run-workflow.mjs |
+| `WORKFLOW_STEP` | `page_gate` | 2 — workflow execution | interactive.mjs (*‹ Prev* / *Next ›* under a pick-several box Slack pages itself) | proc/run-workflow.mjs `pageGate` — holds the picks as the gate's draft, sends `GATE_PAGE`; never resumes the run (`arch-web-app.md` §5.4) |
 | `WORKFLOW_STEP` | `resume_llm` | 2 — workflow execution | proc/replay.mjs resume (HTTP endpoint A5, or `REPLAY_RESUME` button A11) | proc/run-workflow.mjs — resumes a suspended replay break (`docs/arch-replay.md` §5) |
 | `WORKFLOW_STEP` | `cancel` | 2 — workflow execution | ProcFunction /shutdown | proc/run-workflow.mjs |
 
@@ -371,6 +372,7 @@ Two canonical types handle all live traffic. Ping types are dev/system diagnosti
 | `WORKFLOW_ERROR` | `postWorkflowError()` → `textToBlocks()` — error summary (EXP summarises raw PROC errors) | `run-workflow.mjs` (step failure, stuck-step guard, step-not-found) |
 | `GATE_MOVED` | `postGateMoved()` — `chat.postEphemeral` to the clicker alone, in the run's thread: the click was not applied | `run-workflow.mjs` `resumeGate`, when it refuses a Slack click that named its gate (`gateMovedNotice`) — the run moved past that gate, or is no longer waiting. Never written to the inbox |
 | `GATE_ANSWERED` | `postGateAnswered()` — an answer given outside Slack: finds the gate's message in the run's thread by its `gate_id` and replaces its buttons with the answer (`chat.update`); one answered in Slack is ignored. Needs the history scopes | `run-workflow.mjs` `resumeGate`, once it accepts an answer (`gateAnsweredMessage`) — also the inbox row the web draws under its question (`arch-web-app.md` §8) |
+| `GATE_PAGE` | `postGatePage()` — another page of a gate whose pick-several field Slack pages itself: the gate drawn with its draft, posted in the run's thread, the clicked message deleted | `run-workflow.mjs` `pageGate`. Never written to the inbox |
 | `EXPLAIN_STEP_SELECT` | `postExplainStepSelect()` — one button per llm_call step (button carries only `queryId`, no question), threaded under the `/explain` ACK placeholder | `proc/explain.mjs` (`/explain <run_id>` — always resolves, even for a single `PGC_Session` row) |
 | `PING_SQS_RESULT` | `postPingSqsResult()` — hop timing context block | `proc/handler.mjs` (inline ping handler) |
 | `PING_E2E_RESULT` | `postPingE2eResult()` — round-trip timing context block | `proc/handler.mjs` (inline ping handler) |
@@ -733,7 +735,7 @@ POST /proc/replay/{runId}/resume  replay.mjs       — supply a break resolution
 
 ```
 CLASSIFY_INTENT    → classify-intent.mjs
-WORKFLOW_STEP      → run-workflow.mjs       (actions: execute_top | resume_gate | resume_llm | cancel)
+WORKFLOW_STEP      → run-workflow.mjs       (actions: execute_top | resume_gate | page_gate | resume_llm | cancel)
 CREATE_DOMAIN      → create-domain.mjs
 CREATE_WORKFLOW    → create-workflow.mjs
 REPLAY             → replay.mjs             (start a replay run, or list recent runs)
