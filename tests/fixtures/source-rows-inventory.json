@@ -1,0 +1,845 @@
+{
+ "captured": "GET /proc/sources/Inventory/rows?columns=id,name,quantity,unit,target_quantity,item_type&order_by=name ASC, 2026-12-13 — the Inventory page panel's read (its columns, with the id an entity's row opens by)",
+ "columns": [
+  {
+   "name": "id",
+   "type": "serial",
+   "label": "Id",
+   "labelFallback": true
+  },
+  {
+   "name": "name",
+   "type": "varchar",
+   "label": "Name",
+   "labelFallback": true
+  },
+  {
+   "name": "quantity",
+   "type": "numeric",
+   "label": "Quantity",
+   "labelFallback": true
+  },
+  {
+   "name": "unit",
+   "type": "varchar",
+   "label": "Unit",
+   "labelFallback": true
+  },
+  {
+   "name": "target_quantity",
+   "type": "numeric",
+   "label": "Target quantity",
+   "labelFallback": true
+  },
+  {
+   "name": "item_type",
+   "type": "text",
+   "label": "Item type",
+   "labelFallback": true
+  }
+ ],
+ "rows": [
+  {
+   "id": 7,
+   "name": "100% Peanut Butter",
+   "quantity": "2",
+   "unit": "jar",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 231,
+   "name": "1L Zip Bags",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 236,
+   "name": "3 Vegetables Mix",
+   "quantity": "1.74",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 47,
+   "name": "40 Easy-Close Bags",
+   "quantity": "2",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 55,
+   "name": "Almond Cream Alteza",
+   "quantity": "2",
+   "unit": "jar",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 264,
+   "name": "Alteza Canned Pinto Beans",
+   "quantity": "1",
+   "unit": "can",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 115,
+   "name": "Antich Blueberry Jam 240g",
+   "quantity": "1",
+   "unit": "jar",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 279,
+   "name": "Apple Dessert",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 143,
+   "name": "Apple Thief Cider 33cl",
+   "quantity": "1",
+   "unit": "bottle",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 252,
+   "name": "Aquarius Orange 9x33cl Can",
+   "quantity": "1",
+   "unit": "9x33cl",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 162,
+   "name": "Asevi Cologne Fabric Softener 60 Washes",
+   "quantity": "1",
+   "unit": "bottle",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 170,
+   "name": "Asturiana Skim Milk 1L Brick",
+   "quantity": "2",
+   "unit": "liter",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 21,
+   "name": "Ausonia Discreet (Incontinence Pads)",
+   "quantity": "0.62",
+   "unit": "each",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 92,
+   "name": "Avocado",
+   "quantity": "0.5",
+   "unit": "kg",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 80,
+   "name": "Baby Spinach",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 39,
+   "name": "Baguette",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 139,
+   "name": "Banana",
+   "quantity": "0.59",
+   "unit": "kg",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 223,
+   "name": "Basmati Rice",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 259,
+   "name": "Beans with Tomato",
+   "quantity": "5",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 107,
+   "name": "Beer",
+   "quantity": "13",
+   "unit": "bottle",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 44,
+   "name": "Bell Peppers",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 177,
+   "name": "Biscoff Caramelized Cookie 250",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 50,
+   "name": "Black Tomato Tray",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 6,
+   "name": "Blueberries",
+   "quantity": "0",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 27,
+   "name": "Canned Lemon",
+   "quantity": "7",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 268,
+   "name": "Carmencita Curry",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 75,
+   "name": "Carrot Bag",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 91,
+   "name": "Cauliflower",
+   "quantity": "1.184",
+   "unit": "kg",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 260,
+   "name": "Cereal Pizza Base",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 25,
+   "name": "Cheap Wine (tinto de verano)",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 10,
+   "name": "Cherries",
+   "quantity": "3",
+   "unit": "kg",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 255,
+   "name": "Chia Seeds",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 218,
+   "name": "Cif White Cream Spray Cleaner",
+   "quantity": "1",
+   "unit": "bottle",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 82,
+   "name": "Cilantro",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 189,
+   "name": "Classic Chips",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 221,
+   "name": "Classic Instant Coffee",
+   "quantity": "1",
+   "unit": "jar",
+   "target_quantity": null,
+   "item_type": "emergency"
+  },
+  {
+   "id": 155,
+   "name": "Classic Mini Clothespins",
+   "quantity": "2",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 238,
+   "name": "Cleaning Vinegar",
+   "quantity": "1",
+   "unit": "bottle",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 242,
+   "name": "Coconut Lighter Clip",
+   "quantity": "1",
+   "unit": "each",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 28,
+   "name": "Coconut Water",
+   "quantity": "0.68",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 46,
+   "name": "Compost Bags",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 72,
+   "name": "Cooked Chickpeas",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 266,
+   "name": "Cooked Red Beans",
+   "quantity": "1",
+   "unit": "can",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 29,
+   "name": "Cooked White Beans",
+   "quantity": "1.68",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 67,
+   "name": "Cooking Paper Triple Foxy",
+   "quantity": "1.79",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 205,
+   "name": "Corn Ribs",
+   "quantity": "2",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 66,
+   "name": "Corn Snacks Alteza",
+   "quantity": "1",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 164,
+   "name": "Cornstarch 400G",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 32,
+   "name": "Cut Watermelon",
+   "quantity": "3",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 112,
+   "name": "Damel Licorice Corolinas 100g",
+   "quantity": "3",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 56,
+   "name": "Dark Chocolate Bars",
+   "quantity": "0",
+   "unit": "bar",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 64,
+   "name": "Decaf Tea",
+   "quantity": "0.2",
+   "unit": "box",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 52,
+   "name": "Dental Floss",
+   "quantity": "0.93",
+   "unit": "item",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 186,
+   "name": "Diced or Peeled Tomatoes",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 146,
+   "name": "Dijon Mustard Maille",
+   "quantity": "0.9",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 265,
+   "name": "Don Cooked Kidney Beans",
+   "quantity": "1",
+   "unit": "can",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 180,
+   "name": "Double Household Roll",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 133,
+   "name": "Dry Makeup Remover Wipes",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 49,
+   "name": "Dutch Cucumber",
+   "quantity": "5.485",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 19,
+   "name": "Eggplant Bulk",
+   "quantity": "0",
+   "unit": "kg",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 282,
+   "name": "Electrolytes",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 243,
+   "name": "Energy Coconut Matches P3",
+   "quantity": "1",
+   "unit": "each",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 217,
+   "name": "Escriva Chips 150g",
+   "quantity": "1",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 213,
+   "name": "Extra Long Grain Rice Family 1kg",
+   "quantity": "0",
+   "unit": "kg",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 227,
+   "name": "Extra Trash Bags 30-Pack",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 269,
+   "name": "Fairy Original Concentrated Dishwasher",
+   "quantity": "1",
+   "unit": "bottle",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 1,
+   "name": "Falafel / Veggie Meatballs",
+   "quantity": "3",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 61,
+   "name": "Family Whole Wheat Maria Cookies",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 105,
+   "name": "Fine Asparagus 300g Bunch",
+   "quantity": "1",
+   "unit": "bunch",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 248,
+   "name": "Fine Peas Findus 800g",
+   "quantity": "0",
+   "unit": "800g",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 254,
+   "name": "Finger-licking Olives",
+   "quantity": "0.88",
+   "unit": "jar",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 192,
+   "name": "Flower Honey Dispenser",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 249,
+   "name": "Frankfurters Better Balance 200g",
+   "quantity": "0.65",
+   "unit": "200g",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 11,
+   "name": "Fresh Corn",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 183,
+   "name": "Fresh Orange Juice 1L",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 216,
+   "name": "Granulated Garlic Glass Jar 56g",
+   "quantity": "1",
+   "unit": "jar",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 42,
+   "name": "Grapes",
+   "quantity": "0.62",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 184,
+   "name": "Greek Natural Yogurt 6-Pack",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 135,
+   "name": "Green Onions",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 106,
+   "name": "Green Zucchini",
+   "quantity": "0.25",
+   "unit": "kg",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 262,
+   "name": "Ground Black Pepper",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 163,
+   "name": "Ground Cayenne Pepper Glass Jar 45G",
+   "quantity": "1",
+   "unit": "jar",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 3,
+   "name": "Ground Coffee Natural Decaf",
+   "quantity": "0",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 2,
+   "name": "Ground Coffee Natural Roast",
+   "quantity": "0",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 150,
+   "name": "Ground Onion Alteza",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 104,
+   "name": "Halls Original Candies 4x32g",
+   "quantity": "7",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 138,
+   "name": "Hand Soap Dermatological",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 101,
+   "name": "Heura Mediterranean Bites 160g",
+   "quantity": "0.55",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 86,
+   "name": "Hot Dog Buns",
+   "quantity": "0.85",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 62,
+   "name": "Hot Dogs",
+   "quantity": "0.91",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 280,
+   "name": "Iodized Salt",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 96,
+   "name": "Kitchen Sponges",
+   "quantity": "0.13",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 219,
+   "name": "La Albufera Cocktail Mix 750g",
+   "quantity": "2",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "untracked"
+  },
+  {
+   "id": 5,
+   "name": "Large Plastic Freezer Bags",
+   "quantity": "0",
+   "unit": "package",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 22,
+   "name": "Laurie’s Cereal",
+   "quantity": "0",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 9,
+   "name": "Lemonade Can 0.33L",
+   "quantity": "1",
+   "unit": "can",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 97,
+   "name": "Lemon Bag",
+   "quantity": "0",
+   "unit": "bag",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 253,
+   "name": "Lemon Filled Wafers 0.8kg",
+   "quantity": "0.55",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 147,
+   "name": "Lentils Alteza",
+   "quantity": "1",
+   "unit": "unit",
+   "target_quantity": null,
+   "item_type": "regular"
+  },
+  {
+   "id": 57,
+   "name": "Lettuce Hearts Alteza",
+   "quantity": "1",
+   "unit": "pack",
+   "target_quantity": null,
+   "item_type": "regular"
+  }
+ ],
+ "more": true,
+ "totalMatching": 215
+}

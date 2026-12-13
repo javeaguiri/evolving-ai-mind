@@ -14,7 +14,7 @@ import { SQSClient }               from '@aws-sdk/client-sqs';
 import { displayProblem, resolveRunLabel }                     from '../../src/proc/workflow-display.mjs';
 import { labelUpdate, LOAD_RUN_COLUMNS }                       from '../../src/proc/run-workflow.mjs';
 import { parseRunsQuery, toRunsPage, handle, RUNS_MAX_LIMIT }  from '../../src/proc/runs.mjs';
-import { resolveProposedSteps, displayLine }                   from '../../src/proc/minds-eye.mjs';
+import { resolveProposedSteps, displayLine, descriptionProblem, workflowFixColumns, buildGateText, preGateRefusal } from '../../src/proc/minds-eye.mjs';
 
 const realFetch = globalThis.fetch;
 const realSend  = SQSClient.prototype.send;
@@ -289,5 +289,39 @@ describe('Novia writes a workflow\'s display', () => {
   it('the gate shows a display in one line', () => {
     assert.equal(displayLine(null), '_(none)_');
     assert.equal(displayLine({ label: 'Do it', menu: false, run_label: '{{period}}' }), 'label `Do it` · kept out of menus · runs named `{{period}}`');
+  });
+});
+
+// review_inventory's description after Novia removed its paging (v16, session 1466), and the
+// sentence she proposed for it — her change tool could not send one.
+describe('Novia keeps a workflow\'s description true', () => {
+  afterEach(() => { globalThis.fetch = realFetch; });
+  const LIVE = "Interactive inventory review: browse items with pagination (100/page), edit a single item's fields and aliases, merge 2+ items into one, delete items, and generate a 7-day shopping list based on consumption rates.";
+  const HERS = "browse items by type, edit one item's fields and aliases, merge 2+ items, delete items, and generate a 7-day shopping list.";
+  const row  = { id: 359, name: 'review_inventory', version: 16, steps: [{ step: '1', type: 'end' }], display: null, description: LIVE };
+
+  it('a description can be proposed on its own, against the version she read', async () => {
+    stubServ(() => ({ rows: [row] }));
+    const resolved = await resolveProposedSteps({ workflowName: 'review_inventory', description: HERS, baseVersion: 16 });
+    assert.equal(resolved.error, undefined);
+    assert.deepEqual(resolved.merged, row.steps);
+    assert.match((await resolveProposedSteps({ workflowName: 'review_inventory', description: HERS, baseVersion: 15 })).error, /has changed since you read it/);
+    assert.match((await resolveProposedSteps({ workflowName: 'review_inventory', baseVersion: 16 })).error, /display or description on their own/);
+  });
+
+  it('the gate shows it changed, old to new — and says nothing of one sent unchanged', async () => {
+    stubServ(() => ({ rows: [row] }));
+    const text = await buildGateText('propose_workflow_fix', { workflowName: 'review_inventory', description: HERS, baseVersion: 16 }, 't');
+    assert.ok(text.includes(`Description: _${LIVE}_ → _${HERS}_`), text);
+    const same = await buildGateText('propose_workflow_fix', { workflowName: 'review_inventory', description: LIVE, baseVersion: 16 }, 't');
+    assert.ok(!same.includes('Description:'), same);
+  });
+
+  it('an empty one is refused before the gate, and the write sets only what was sent', async () => {
+    assert.equal(descriptionProblem(undefined), null);
+    for (const d of ['', '   ', 5, null]) assert.equal(descriptionProblem(d), 'description must be non-empty text', JSON.stringify(d));
+    assert.match((await preGateRefusal('propose_workflow_fix', { workflowName: 'review_inventory', description: ' ' }, 't')).error, /description must be non-empty text — nothing was written, and it was not sent for approval/);
+    assert.deepEqual(workflowFixColumns(row, row.steps, { description: ` ${HERS} ` }), { steps: row.steps, version: 17, description: HERS });
+    assert.deepEqual(workflowFixColumns(row, row.steps, {}), { steps: row.steps, version: 17 });
   });
 });

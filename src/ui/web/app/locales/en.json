@@ -249,6 +249,9 @@
     "no": "No",
     "none": "—",
     "optional": "(optional)",
+    "picked": "Picked ({count})",
+    "nothingPicked": "Nothing picked yet — tick items in the list below.",
+    "unpick": "Take off {label}",
     "actions": "Actions",
     "changes": "{count, plural, one {# change} other {# changes}}",
     "youChose": "You chose {label}",
@@ -293,6 +296,7 @@
       "turn_limit": "I’ve reached my turn limit. Continue to keep reasoning, write a follow-up below, or End the session.",
       "action_limit": "I’ve reached my action limit. Continue to keep going (resets the limit), write a follow-up below, or End the session.",
       "round_budget": "I’ve used up this round’s time — nothing has gone wrong, and everything so far is saved. Continue to pick up where I left off, write a follow-up below, or End the session.",
+      "cut_off": "My last reply was too long and was cut off, so it wasn’t kept — everything before it is saved. Continue and I’ll carry on in smaller pieces, write a follow-up below, or End the session.",
       "after_followup": "Continue the earlier task, write another follow-up below, or End the session."
     }
   },

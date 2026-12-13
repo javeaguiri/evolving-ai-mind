@@ -3,11 +3,12 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 0.16
+Version: 0.17
 Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.13 the page editor (Javear, 2026-12-01); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
-Last updated: 2026-12-06 (v0.16, Sprint 22 — a long text two lines in a grid, its column fitted to its text; a column widened by its heading's edge on desktop (§6.2.2))
+Last updated: 2026-12-13 (v0.17, Sprint 23 — a long list is the surfaces' to page: a long pick-several field paged by Slack with its picks kept as the gate's draft and listed whole on the web with its picks above, a long single-pick list paged by Slack, each page click on the workflow queue (§5.4); back from a document to the same place in the grid (§6.2.3))
+Previously: 2026-12-06 (v0.16, Sprint 22 — a long text two lines in a grid, its column fitted to its text; a column widened by its heading's edge on desktop (§6.2.2))
 Previously: 2026-12-05 (v0.15, Sprint 22 design — Novia's `propose_page_change` writes a page whole through the editor's save, and her region draws a page she changed again (§2.3, §4.5))
 Previously: 2026-12-05 (v0.14, Sprint 21 close — a workflow panel's runs read on as scrolled (§4.3); *Copy to a new page* a copy icon beside a domain page's title (§4.4); a long text opened by its length, not its type (§6.1))
 Previously: 2026-12-01 (v0.13, proposed for Sprint 21 — the page editor: a page edited live where it is drawn, saved as one version (§4.2.1); `PUT`/`DELETE /pages/{pageKey}` and a page's place in the menu (§3.2); the database where pages live, `household/pages.json` pulled from it (§2.3); *Copy to a new page* (§4.4))
@@ -42,7 +43,7 @@ This document takes `docs/arch-home-brain.md` §4 (product direction, v0.1) to b
 | **Reaching PROC** | A new Lambda, **`WebApiFunction`** (EXP), behind `/api/v1/ui/web/{proxy+}`. It is to the web what `SlackbotFunction` is to Slack, and HTTP only: every route calls its PROC route with the internal API key and `x-principal-user` set to the token's `sub`. Starting a run and answering a gate enqueue their SQS messages inside PROC (`POST /proc/runs`, `POST /proc/gates/{runId}/responses`), so the function holds no queue. **The browser never holds the internal key** |
 | **Sign-in** | An **Amazon Cognito user pool** with managed login: authorization code flow with PKCE, a public app client (no secret), self-sign-up off, users created by the administrator, on the Essentials tier that managed login needs. TOTP is the second factor in Phase 0; passkeys join with Settings › Security (Phase 1). The web routes carry `ApiKeyRequired: false` and a **Cognito authorizer** on API Gateway that requires the scope `aws.cognito.signin.user.admin` — so only an access token passes, never an ID token — the same scope `GetUser` needs for `/me`'s name and email; the user's identity is the token's `sub`, never a request field. Refresh tokens rotate. The access token is held in memory and the refresh token in `localStorage`, behind the CloudFront Content Security Policy (§11) |
 | **Framework** | **React**, written as `.jsx` and bundled by **esbuild** — the bundler the Lambdas already use. Markdown from `/proc` is rendered by `react-markdown` with `remark-gfm` (tables). Every user-visible string goes through `react-i18next` message catalogs (ICU MessageFormat) from the first component (§13). No component library; the editable grid is built from native inputs |
-| **Result delivery** | **Polling** `GET /inbox?after=<cursor>`: a short interval while a run the user started or answered is in flight, a long one when idle, paused while the tab is hidden. A WebSocket is a Phase 1 option taken only if the delay is felt in use |
+| **Result delivery** | **Polling** `GET /inbox?after=<cursor>`: a short interval while a run the user started or answered is in flight, a long one when idle, paused while the tab is hidden. A question that arrives while its run still reads as working is read from `GET /gates/{runId}` at once, not at the next interval. A WebSocket is a Phase 1 option taken only if the delay is felt in use |
 
 Final decisions hold: ESM `.mjs` for every Lambda, esbuild, the shared `LambdaExecutionRole`,
 Lambdas outside the VPC, SSM `String` parameters. The Cognito pool and client ids reach the app as
@@ -689,7 +690,9 @@ set within its own limits — the rule §1.5 of `architecture.md` states for the
 
 | Gate content | Web | Slack |
 |---|---|---|
-| A long `list`, `list_selection`, `review_object` or markdown | The whole set; a table scrolls, sorts and filters in the browser | **Slack pages the gate itself**: one slice per message with *‹ Prev* / *Next ›*. A page click redraws the slice from the run's waiting gate, rebuilt by `buildDialog` through `GET /proc/gates/{runId}` (§3.1); the answer is the one an unpaged gate sends |
+| A long `list_selection` — a list the user picks ONE record from — Sprint 23 | The whole set; a table scrolls, sorts and filters in the browser | **Slack pages the list itself**, each table of the list by itself, once its table passes 8,000 characters (Slack's 12,000 across a message's markdown, less room for the gate's message): rows packed into pages of at most 8,000 characters, every page with the whole list's columns, *Rows 51–112 of 215* and *‹ Prev* / *Next ›* under the table, above its ID box. A page click travels as a pick-several page does (below), with nothing to hold. The id typed is matched against every row of the gate, so the answer is the one an unpaged gate sends |
+| A long `review_object` or markdown | The whole set | Not yet paged: a table past 12,000 characters is cut and says how many rows it withheld |
+| A `form` whose pick-several (`multi_select`) field has more choices than Slack's box holds (100) — Sprint 23 | Every choice, as tick boxes in a list that scrolls in its own window; **what is picked shown above that window**, each pick with × to take it off, so the picks are in sight before Edit / Merge is pressed | **Slack pages the field**: 50 choices a page, *‹ Prev* / *Next ›* beside the gate's buttons, *Items 51–100 of 182* above the box. **The picks are kept across pages**: above the box, *Picked (n):* names every pick, on every page; a page's own picks open ticked in its box, so unticking there takes one off. The answer is the one an unpaged gate sends — every pick, from every page |
 | A `form` with grid hints (§5.2) past Slack's ceiling | The whole grid, one Save | **Pick one row**: the row headers as a list; picking opens a modal with that row's fields (a modal holds 100 blocks and takes `number` inputs); its Save answers the gate with that row's fields only |
 | A `form` without grid hints past Slack's ceiling | The whole form | Not drawable — L1 refuses it, as today, because nothing in the form says where to split it |
 
@@ -698,13 +701,49 @@ absent from `formValues` is unchanged, and so is a row whose values equal the fi
 workflow writes only the rows that changed — what Sprint 14's grid needs anyway — and the rule is
 contract text on the `human_gate` `PGC_StepType`, where Novia reads it.
 
+**Any long pick-several field, in any gate.** The renderers read only what the `human_gate` contract
+gives every field: its `type` (`multi_select`), `name`, `label`, `optional` and `options` (`label`,
+`value`), and the gate's buttons. Nothing about a workflow, a domain, a table or an item — no step
+name, no column, no option's meaning — is read, named or kept in `callback.mjs`, `interactive.mjs` or
+the web's `gates/`, and `review_inventory` is only the first workflow to use it. The rules are the
+renderers' own constants, not set by a workflow: Slack pages a `multi_select` with more than 100
+options (its box's ceiling), 50 a page; the web draws a `multi_select` with more than 10 options as
+the scrolling list with its picks above (10 and fewer stay plain tick boxes). A pick is shown by its
+option's `label`, as the workflow wrote it. A gate with two long fields pages each by itself, each
+with its own *‹ Prev* / *Next ›* under its box; the draft holds every field. A long single-pick list is
+the same: the renderers read only a list's rows (`id`, `fields`, `secondaryAction`, the table a row
+comes from) and the gate's buttons, and Slack's 8,000 characters a page is its own constant.
+
+**Where Slack keeps the picks between pages.** A page click is not an answer: the run stays at its
+gate. It travels as a Slack answer does, on the workflow queue: `interactive.mjs` enqueues
+`WORKFLOW_STEP` `page_gate` with the gate's `gateId`, the message's state (this page's ticks, and any
+other field's value), each pick-several box's choices on this page (`shown`), each paged field's page
+to draw, and the message's `ts`. `run-workflow.mjs` checks the gate is the one waiting (a click on a
+gate moved past is refused and told, `GATE_MOVED`), puts this page together with what is held —
+each field's picks are those held, less this page's choices, plus this page's ticks — and holds the
+result on the waiting frame as its **draft** (`{ gate_id, formValues }`). It then sends `GATE_PAGE`
+to the run's callback: the gate rebuilt by `buildDialog`, the draft and the pages. The listener posts
+the new page in the run's thread and deletes the message clicked (`chat.update` is unreliable on a
+message holding input blocks). A list's page click holds nothing — a list gate has no draft — and
+is sent the gate again for the page asked. `GATE_PAGE` is never written to the inbox. A gate's button other than
+a page enqueues `resume_gate` as always, with `shown`; `resumeGate` puts the draft and this page
+together the same way before it reads the answer, so the workflow gets every pick, from every page.
+A draft belongs to its `gate_id`, so it ends with its gate. The web needs no draft: it holds the
+picks in the page until the answer is sent.
+
 **Workflows that page today** keep working: their pager is ordinary steps. Novia removes it as she
-next works on each one.
+next works on each one (`review_inventory`, Sprint 23).
 
 This is an Execution change in `callback.mjs` and `interactive.mjs` (the Slack pager and the
 pick-one modal), contract text on `human_gate`, and a Validation change in `simulation-engine.mjs`:
 L1's gate-size check stops applying to lists and gridded forms and stays for a form without grid
-hints.
+hints. For a pick-several field (Sprint 23): the Slack pager and the draft (`interactive.mjs`,
+`callback.mjs`, `run-workflow.mjs`), the web's list with its picks above (`gates/`), and L1's
+option-count check (`gate_too_many_options`, `gate_option_set_unbounded`) no longer applying to a
+`multi_select` — it stays for a single `select`, a `radio` and a `checkbox`. For a single-pick list
+(Sprint 23): the Slack pager (`callback.mjs`, the same `page_gate` / `GATE_PAGE`), and the
+`human_gate` contract saying a workflow never pages a list either; L1 never bounded a list's rows.
+The gridded form's pick-one modal is not built.
 
 ---
 
@@ -814,6 +853,23 @@ width and the drag takes over from there: wider, its text shows more on each lin
 text in the column — short or long — wraps to two lines and ends in …, read whole as above. The
 width lasts while the panel is on screen, across its Grid and Edit; reloading or leaving the page
 draws every column as it starts. It writes no page version. A phone has no handle.
+
+#### 6.2.3 Back from a document to the same place in the grid (Sprint 23)
+
+**Mock-up:** `docs/web-app-mockup/grid-back-to-row-v0.17.html`, published as an artifact for review.
+
+An entity's row opens as its document in the panel (§6.2), by its `id`, which an entity panel's
+read always carries, whatever columns it names. Going back with *All of …* puts the grid where it was:
+
+- **What was read, and how.** The rows read so far — every page the scroll read on — and the
+  viewer's sort and filter are the panel's while the document is open, so going back draws the same
+  rows in the same order without reading them again.
+- **Where it stood.** The grid's scroll is kept when the row opens and restored when the grid is
+  drawn again, and the row opened is brought into view if it is not already.
+- **Marked.** That row is marked as the record drawer marks its row (`aria-selected`, the accent's
+  soft ground) until another row is opened, the sort or filter changes, or the panel leaves the screen.
+
+A table's record drawer is unaffected: the grid stays on screen beside it.
 
 ### 6.3 Display metadata — in the registry
 

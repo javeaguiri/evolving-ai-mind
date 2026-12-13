@@ -133,8 +133,6 @@ Items are unresolved unless otherwise noted. ✅ items were resolved mid-session
 | **Web app — a person's view presets (Javear, 2026-11-29)** | When Settings stores a person's preferences (`arch-web-app.md` §4.7, Settings › Views), a person presets a records panel's sort, filters, hidden columns and column formats for themselves, on every device — layered key by key over the column's description (`PGC_Schema.display`) and the panel's config, under the choice of the moment (§6.2.1). Today the sort and filters are remembered per device (Sprint 20 item 10) and hiding and formats are the household's (`household/display.json`); a per-person store replaces the device's memory. Needs a profile table first |
 | ✅ **RESOLVED (Sprint 22, 2026-12-06)** **Web app — widening a grid's column (Javear, 2026-12-05)** | **Built as items 6 (AC8).** A heading's end edge dragged, or moved by the arrow keys, on desktop, in the grid and the edit grid; the first drag holds every column at its drawn width, a column at least 4rem. Not kept (Javear, 2026-12-06): a width lasts while the panel is on screen (`arch-web-app.md` §6.2.2; `ColumnGrip.jsx`, `widths.mjs`) |
 | ✅ **RESOLVED (Sprint 22, 2026-12-06)** **Web app — a long text in a read-only grid (Javear, 2026-12-05)** | **Built as items 5 and 9 (AC7).** Every long text by the edit grid's rule two lines in a grid, its column fitted to its longest line up to 40 characters; any text in a narrowed column two lines too; the whole text where the row opens, and on desktop, when cut, a hover box of the grid's own, 40 characters and wrapping (`arch-web-app.md` §6.2.2; `ShownLongText`, `hoverTipPlace`) |
-| **Web app — Novia's page change drawn in her gate (Javear, 2026-12-05, Sprint 22 decision AP)** | Her `propose_page_change` gate is text today, the same on the web and in Slack: the page, its version step and one line per panel changed (`pageChangeLines`). On the web the gate could draw the proposed page itself — its panels laid out as they would be, the changed ones marked — beside or in place of the lines; Slack keeps the text |
-| **Web app — back from a document to the same place in the grid (Javear, 2026-12-06)** | An entity's row opens its document in the same panel (`openRow` sets the view to Document); going back draws the grid afresh, so it reads its rows again from the first page and stands at the top, however far the person had scrolled or read on. Going back should return to the row that was opened, where it was: the grid's read so far (its pages and the viewer's sort and filter) and its scroll kept while the document is open — held by the panel rather than dropped with the grid — and the opened row brought into view and marked. A table's row is unaffected: its record drawer opens beside the grid, which stays drawn |
 | ✅ **RESOLVED (Sprint 22, 2026-12-06)** **Web app — Novia's `propose_page_change` (Javear, 2026-12-01, decision AI)** | **Built as items 1–3 (AC2–AC4).** The whole page, `{ pageKey, baseVersion?, title, after?, panels }`, checked before her gate and at the write by the editor's own check (`preparePage`), one approval, `created_by 'novia'`; her gate's text the same on web and Slack (decisions AN–AQ). The web draws her change at once from a conversation open on the web; a page written from Slack shows at the next reload (Javear: not worth more). Her data tools refuse `PGC_Page` and `PGC_EntitySchema` (AS) |
 | **Web app — managing a Novia session's topic (Javear, 2026-10-31)** | In `arch-web-app.md` v0.5 a session's topic is set only from the Novia panel that starts it (§2.5), and the user keeps the conversation on topic. Later: delete a session, move it to another topic, or add a session begun elsewhere (her region, Slack) to a topic — a write to `PGC_Session.topic` from the web app, after Phase 1 |
 | **`special_buttons` take no `condition`; `options` do (2026-10-18)** | `resolveGateOptions` (`step-executor.mjs`) drops an option whose `condition` is false, and `run-workflow.mjs` matches a click against that same list — but `special_buttons` are appended unconditioned (`step-executor.mjs:749`, `run-workflow.mjs:588/619`). Specimen: `manage_expenses` v9's *Delete this expense* is a special button on the shared Add/Edit form, so it shows on Add, where it fails at 9b without writing. An option with a condition already serves the case, so this is a candidate harness extension, not a defect — **decide at Sprint 14 scoping (its item 6)** whether a condition on any button is the standard form worth accepting. |
@@ -387,6 +385,86 @@ Auth credentials are stored in SSM, never in the database.
 ### 2.2 js_transform Safety Analysis — Synchronous Constraint
 
 `vm.runInNewContext({ timeout: N })` in Node.js reliably kills synchronous infinite loops. It does NOT apply to async operations. The chosen approach — prohibit async in `js_transform`, use `capability_call` for I/O — is correct for this system. External data enrichment is a `capability_call` concern. The distinction between "transform data I already have" and "fetch data I don't have" is architecturally meaningful and enforced.
+
+### 2.3 Files and OCR — read a receipt or recipe from a picture without an LLM call (Javear, 2026-12-13)
+
+**Investigate first, then build if feasible.** Today `process_receipt` takes the receipt as text typed or pasted into its gate's box; nothing in the system accepts a file.
+
+**Feasibility questions, answered before any design:**
+- **OCR gives text, not records.** An open-source engine (Tesseract, PaddleOCR) reads a photo into lines and their positions; turning those lines into a receipt's merchant, date, items and total is a separate step. The question is whether that step can be done without AI: a parser Novia writes once per receipt layout (a store's till prints the same layout every time), kept as a workflow's `js_transform` and reused, is the system's own pattern, so AI is used once per layout and never per receipt. Measure it on a sample of the household's real receipts: how many layouts, and how often a layout's parser holds.
+- **Recipes are harder.** A recipe is free prose, and its layout differs from book to book. Expect OCR plus a small LLM call there; the saving is a cheap text call in place of a vision call.
+- **Where OCR runs.** Tesseract fits in a Lambda (a layer or a container image); PaddleOCR is heavier. Choose an open-source engine, not a cloud OCR service (AWS Textract's `AnalyzeExpense`), so the step moves with the system (§2.4).
+- **Photo quality.** Skew, creases and thermal paper that has faded. Pre-processing (deskew, threshold) is part of the measurement.
+
+**If feasible, what gets built:**
+- **Upload and storage, for any file:** images, documents (PDF) and videos alike. A private S3 bucket, encrypted; the web uploads straight to it by a presigned `PUT` (the file never passes through API Gateway's 10 MB limit); Slack's shared files fetched by the bot (`files:read`). One PGC table for the files (key, MIME type, size, `sha256`, who uploaded it, when, which run or record uses it), so a run's step names a file by id, never by a URL. A size limit per type, the type checked from the file's content and not from its name, and a retention rule. Video is stored only: nothing processes it yet.
+- **A form field for a file**, drawn by each experience layer (the web's file picker and the phone's camera; Slack's file share).
+- **A step type,** e.g. `ocr_extract`: a file id in; text, lines and their positions out. Registered in `PGC_StepType` with its contract, so Novia sees it (`CLAUDE.md`, *New PGC_StepType entries*).
+- **Novia's instructions** (system context): when to use the step, how to write and test a layout's parser from a sample, and when to fall back to an LLM call (a layout never seen, a parser that fails its checks).
+- **A record keeps its source picture:** a receipt's row links to the file it was read from, so a reading can be checked against the photo.
+
+### 2.4 Move to OVHcloud and open-weight LLMs — European regulatory requirements (Javear, 2026-12-13)
+
+**Why:** European regulation (GDPR, and exposure to the US CLOUD Act) is the concern. An AWS EU region alone does not answer it, because AWS is a US company; an EU-owned host does. **Reopens final decisions:** *Lambda outside the VPC*, *the shared `LambdaExecutionRole`* and *SSM `String` parameters* are AWS decisions. A move replaces them, and Javear decides that explicitly before any design. ESM and esbuild carry over unchanged.
+
+**Investigate first:**
+- **What the regulation actually requires,** for a household instance and for a multi-tenant one (the construction-company case): data residency, the processor's jurisdiction, what must be written down. This sets how far the move has to go.
+- **Everything that leaves the EU today, not only AWS:** the LLM calls (all through the Perplexity gateway, US), the embeddings, **Slack** (US; its messages hold household data), and Cognito. If Slack has to go, the web becomes the only experience layer.
+- **A map from each AWS service to an OVHcloud one:** Lambda and SQS (Managed Kubernetes, or a VM running the handlers as services, plus a queue); RDS PostgreSQL (OVHcloud's managed PostgreSQL; check that pgvector is offered); S3 and CloudFront (Object Storage is S3-compatible, plus a CDN); Cognito (Keycloak, or another EU identity provider, keeping TOTP); SSM (a secrets store); API Gateway (an ingress). Find out which code is AWS-bound (SDK calls, the SQS event shape, the Cognito authorizer) and which is not.
+- **Open-weight models, measured, not assumed:** the replay corpus already holds real requests, so a candidate model (Llama, Mistral, Qwen, DeepSeek) can be scored against recorded answers on the system's own workload. Novia's tool use and long rounds are the hardest test; workflow `llm_call` steps are easier. OVHcloud AI Endpoints serves open-weight models from the EU per token; check which models it offers and its tool-calling support.
+- **Hosting the LLM ourselves:** a GPU server costs far more per month than today's total ($22–$50) at household load, which is idle most of the day. Pay-per-token EU endpoints first; self-hosting only once several tenants share the GPU's cost, or where a regulation demands it.
+- **Cost against the stated goal** (under $15 a month for one household, $10 per tenant): an always-on VM and managed database replace Lambda's pay-per-use.
+
+**Then:** a migration plan in its own design doc, written after the investigation, with a rollback for each phase. Do §2.3 with this in mind: the OCR engine and the file storage are chosen so they move unchanged.
+
+### 2.5 Continue in a new session — the harness offers it, and writes the handoff (Javear, 2026-12-13)
+
+**Why.** A long build slows Novia and costs more each turn. In session 1467 her input reached 55–61K
+tokens a turn (about $0.03–0.05 each, against $0.015–0.03 at the 28K a fresh session starts with),
+and she spent turns reading her own earlier work back. Javear ended it and opened session 1468 with
+a handoff he wrote by hand; 1468 finished the work in about six minutes. She cannot judge a
+session's size from inside it, and the harness already knows it: every call's `usage.input_tokens`.
+The harness offers the new session, and writes the handoff from what she has already said. No extra
+model call.
+
+**When it is offered.** The round's last call read at least `handoff_input_tokens` (a new key in
+`minds_eye_preferences`, so it is tuned without a deploy; `DEFAULT_PREFERENCES` holds 60000). The
+message that ends the round carries `longSession: { inputTokens }`: her continue gate, whatever its
+reason, or her reply (`respond`). Only the session's latest message offers it.
+
+**What the person sees.** Under that message, beside Continue (or under her reply), one more
+choice: **Continue in a new session**, with one line: *"This conversation has grown long, so each
+step is slower and costs more. A new session picks up from here."* On the web, a button in her
+region; in Slack, a button in the actions block (a reply gets a one-button actions block). End and
+Continue are unchanged.
+
+**What a click does.**
+- **The old session ends,** as End does, and says where it went: *"⏹ Continued in session 1468."*
+- **A new session starts** with the same `topic` (a minds-eye panel keeps it), labelled from the
+  old one's label with *(continued)*. On the web, `POST /proc/minds-eye/sessions/{id}/handoff`
+  returns the new `sessionId` and the region opens it. In Slack, `interactive.mjs` posts the new
+  thread's first message in the channel, as `/novia` does, and enqueues `MINDS_EYE` with
+  `handoffFrom` and the new thread's callback.
+- **Its first message is the handoff,** built by `minds-eye.mjs` `handoffPrompt` from stored data:
+  the old session's id and label; her last reply there, word for word; the progress lines (each
+  turn's `reasoning`) of the calls after that reply, if the round ended mid-work; the open sandbox,
+  if any; and the instruction to pick up from what that reply says remains, reading her memory and
+  any sandbox copy rather than rebuilding. The text is generic: it names no domain, table or
+  workflow of its own.
+
+**Her side, one instruction line** (the minds-eye system context): a reply that ends a stretch of
+work says what is done, what remains, and where things are (versions, the sandbox, the memory
+written). She already does this most of the time; the handoff depends on it.
+
+**Built in:** `minds-eye.mjs` (the measure, the flag, `handoffPrompt`, the new session), PROC's
+`minds-eye-sessions.mjs` (the handoff route), `openapi.yaml`, Slack `callback.mjs` and
+`interactive.mjs`, the web's minds-eye region, the preference key, and `arch-minds-eye.md`. Tests
+on session 1467's entries, gates and token counts. A mock-up of both surfaces with the review when
+it is scheduled.
+
+**Not in it:** trimming the transcript partway through a request. Her cached prefix is reused only
+while it stays the same; a moving window would rewrite it every turn and cost more. The stub of an
+earlier request's results at each typed message (`renderToolOutput`) stays the trim.
 
 ---
 

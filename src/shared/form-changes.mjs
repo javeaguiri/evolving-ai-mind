@@ -34,3 +34,26 @@ export function countChanges(inputs, values) {
   const initial = initialValues(inputs);
   return inputs.filter(f => isChanged(f, values ?? {}, initial)).length;
 }
+
+/**
+ * A form answered a page at a time (docs/arch-web-app.md §5.4): what was held, with this page put
+ * in. A field whose choices on this page are `shown` keeps its held picks from other pages and
+ * takes this page's ticks in place of the rest; any other field takes this page's value. Whichever
+ * surface paged the field, the result is what one unpaged form would have sent. Pure.
+ *
+ * @param {Record<string, any>} held        What was held — the gate's draft, else what it opened on
+ * @param {Record<string, any>} formValues  This page's values
+ * @param {Record<string, string[]>} shown  Each pick-several field's choices on this page, by value
+ * @returns {Record<string, any>}
+ */
+export function withPage(held = {}, formValues = {}, shown = {}) {
+  const out = { ...held, ...formValues };
+  for (const [name, here] of Object.entries(shown ?? {})) {
+    if (!Array.isArray(here)) continue;
+    const onPage = new Set(here.map(String));
+    const kept   = (Array.isArray(held[name]) ? held[name] : []).map(String).filter(v => !onPage.has(v));
+    const ticked = (Array.isArray(formValues[name]) ? formValues[name] : []).map(String).filter(v => onPage.has(v));
+    out[name] = [...kept, ...ticked.filter(v => !kept.includes(v))];
+  }
+  return out;
+}

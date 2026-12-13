@@ -13,7 +13,8 @@
 // new question is brought into view. The run's id is shown, for talking about it. Read from
 // GET /runs/{runId} and GET /inbox?run= while the run is going
 // and the tab visible: often while it works, less while it waits on a person, less still after
-// failures; at once after an answer. *Working…* while the run works; a finished run read once.
+// failures; at once after an answer, and at once when a question arrives while the run still
+// reads as working (readThread). *Working…* while the run works; a finished run read once.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation }      from 'react-i18next';
@@ -21,7 +22,7 @@ import { SignInRequired }      from '../auth/session.mjs';
 import { Markdown }            from '../Markdown.jsx';
 import { Gate, Reveal, AnsweredRecord } from '../gates/Gate.jsx';
 import { resolveLanguageMap }  from '../../../../shared/language-map.mjs';
-import { addMessages, isActive, isWorking, threadDelay, latestGateId, foldPoint } from './runs.mjs';
+import { readThread, isActive, isWorking, threadDelay, latestGateId, foldPoint } from './runs.mjs';
 
 /** The run, its messages and the question it waits at, read again while it is going. */
 export function useRunThread(api, runId, onSignInRequired) {
@@ -33,18 +34,9 @@ export function useRunThread(api, runId, onSignInRequired) {
     let answeredAt = null;     // the gate just answered here: keep the quick pace until the run moves past it
     async function read() {
       clearTimeout(timer);
+      let again = false;
       try {
-        run = await api.get(`runs/${runId}`);
-        for (let more = true; more;) {
-          const page = await api.get('inbox', { run: runId, after: cursor ?? undefined });
-          messages = addMessages(messages, page.messages);
-          cursor   = page.cursor ?? cursor;
-          more     = page.more === true && page.messages.length > 0;
-        }
-        if (run.status !== 'awaiting_human_gate') gate = null;
-        else if (!gate || gate.gateId !== latestGateId(messages)) {
-          gate = await api.get(`gates/${runId}`).catch(e => { if (e.code === 'gate_not_waiting') return null; throw e; });
-        }
+        ({ run, messages, cursor, gate, again } = await readThread(api, runId, { messages, cursor, gate }));
         if (!alive) return;
         failures = 0;
         setState({ run, messages, gate, problem: null });
@@ -57,7 +49,7 @@ export function useRunThread(api, runId, onSignInRequired) {
       }
       if (answeredAt && (run?.status !== 'awaiting_human_gate' || latestGateId(messages) !== answeredAt)) answeredAt = null;
       if (alive && (!run || isActive(run.status)) && document.visibilityState === 'visible') {
-        timer = setTimeout(read, threadDelay(failures, answeredAt ? 'running' : run?.status));
+        timer = setTimeout(read, again ? 0 : threadDelay(failures, answeredAt ? 'running' : run?.status));
       }
     }
     readNow.current = () => { answeredAt = gate?.gateId ?? null; gate = null; read(); };

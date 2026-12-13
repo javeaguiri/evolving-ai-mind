@@ -1,0 +1,962 @@
+{
+ "captured": "PGC_UiMessage 1168 (run 1151, review_inventory step 3, 2026-12-10) as PROC sent it, its 50-item page; and wholeSet: the same field's options as every Regular item would give them once the workflow pages nothing — PGD_Inventory read 2026-12-13 in step 1d's order, labelled as step 2 labels them",
+ "gate": {
+  "step": "3",
+  "type": "HUMAN_GATE",
+  "dialog": {
+   "title": "",
+   "fields": [
+    {
+     "type": "typography",
+     "value": "**Inventory Review** — **Showing:** Regular — Page 1 of 4 (170 items)\n\n🛟 = emergency stock, 👁 = untracked\n\nSelect items on this page to add to your working selection, then navigate pages or proceed with an action.\n\n**Working selection (0 item(s)):** None"
+    },
+    {
+     "name": "selected_ids",
+     "type": "input",
+     "label": "Add to selection (this page)",
+     "options": [
+      {
+       "label": "3 Vegetables Mix [qty: 1.74 pack]",
+       "value": "236"
+      },
+      {
+       "label": "Falafel / Veggie Meatballs [qty: 3 package]",
+       "value": "1"
+      },
+      {
+       "label": "Fine Peas Findus 800g [qty: 0 800g]",
+       "value": "248"
+      },
+      {
+       "label": "Frankfurters Better Balance 200g [qty: 0.65 200g]",
+       "value": "249"
+      },
+      {
+       "label": "Heura Mediterranean Bites 160g [qty: 0.55 pack]",
+       "value": "101"
+      },
+      {
+       "label": "Hot Dogs [qty: 0.91 pack]",
+       "value": "62"
+      },
+      {
+       "label": "Olives [qty: 1 pack]",
+       "value": "119"
+      },
+      {
+       "label": "Round Green Beans 500g [qty: 1 pack]",
+       "value": "235"
+      },
+      {
+       "label": "Veggie Fries Finger [qty: 1.76 box]",
+       "value": "4"
+      },
+      {
+       "label": "Veggie Nuggets-Escalopes [qty: 2 pack]",
+       "value": "204"
+      },
+      {
+       "label": "Wonder Burger/Chunks [qty: 3 pack]",
+       "value": "203"
+      },
+      {
+       "label": "Aquarius Orange 9x33cl Can [qty: 1 9x33cl]",
+       "value": "252"
+      },
+      {
+       "label": "Coconut Water [qty: 0.68 unit]",
+       "value": "28"
+      },
+      {
+       "label": "Decaf Tea [qty: 0.2 box]",
+       "value": "64"
+      },
+      {
+       "label": "Electrolytes [qty: 3 unit]",
+       "value": "282"
+      },
+      {
+       "label": "Lemonade Can 0.33L [qty: 1 can]",
+       "value": "9"
+      },
+      {
+       "label": "Light Coconut Milk Yang-Tse [qty: 1 400ml]",
+       "value": "275"
+      },
+      {
+       "label": "Mineral Water [qty: 0 bottle]",
+       "value": "109"
+      },
+      {
+       "label": "Oat Milk [qty: 0 unit]",
+       "value": "30"
+      },
+      {
+       "label": "Popsicle Juice [qty: 0 pack]",
+       "value": "59"
+      },
+      {
+       "label": "Red Wine Ramon Bilbao Magnum [qty: 1 150cl]",
+       "value": "273"
+      },
+      {
+       "label": "Red Wine Table [qty: 1.27 bottle]",
+       "value": "53"
+      },
+      {
+       "label": "Schweppes Grapefruit Soda 33cl [qty: 0.49 bottle]",
+       "value": "108"
+      },
+      {
+       "label": "Scotch Whisky [qty: 1 each]",
+       "value": "258"
+      },
+      {
+       "label": "Sparkling Water [qty: 1.32 unit]",
+       "value": "23"
+      },
+      {
+       "label": "Sports Drink [qty: 1.06 bottle]",
+       "value": "110"
+      },
+      {
+       "label": "Tanqueray / Gin [qty: 0 each]",
+       "value": "18"
+      },
+      {
+       "label": "Tinto de Verano [qty: 0 bottle]",
+       "value": "120"
+      },
+      {
+       "label": "1L Zip Bags [qty: 1 pack]",
+       "value": "231"
+      },
+      {
+       "label": "40 Easy-Close Bags [qty: 2 unit]",
+       "value": "47"
+      },
+      {
+       "label": "Asevi Cologne Fabric Softener 60 Washes [qty: 1 bottle]",
+       "value": "162"
+      },
+      {
+       "label": "Ausonia Discreet (Incontinence Pads) [qty: 0.62 each]",
+       "value": "21"
+      },
+      {
+       "label": "Cheap Wine (tinto de verano) [qty: 0 unit]",
+       "value": "25"
+      },
+      {
+       "label": "Cif White Cream Spray Cleaner [qty: 1 bottle]",
+       "value": "218"
+      },
+      {
+       "label": "Cleaning Vinegar [qty: 1 bottle]",
+       "value": "238"
+      },
+      {
+       "label": "Coconut Lighter Clip [qty: 1 each]",
+       "value": "242"
+      },
+      {
+       "label": "Compost Bags [qty: 0 unit]",
+       "value": "46"
+      },
+      {
+       "label": "Cooking Paper Triple Foxy [qty: 1.79 package]",
+       "value": "67"
+      },
+      {
+       "label": "Dental Floss [qty: 0.93 item]",
+       "value": "52"
+      },
+      {
+       "label": "Double Household Roll [qty: 1 unit]",
+       "value": "180"
+      },
+      {
+       "label": "Dry Makeup Remover Wipes [qty: 1 pack]",
+       "value": "133"
+      },
+      {
+       "label": "Energy Coconut Matches P3 [qty: 1 each]",
+       "value": "243"
+      },
+      {
+       "label": "Extra Trash Bags 30-Pack [qty: 1 pack]",
+       "value": "227"
+      },
+      {
+       "label": "Fairy Original Concentrated Dishwasher [qty: 1 bottle]",
+       "value": "269"
+      },
+      {
+       "label": "Green Onions [qty: 0 unit]",
+       "value": "135"
+      },
+      {
+       "label": "Hand Soap Dermatological [qty: 1 unit]",
+       "value": "138"
+      },
+      {
+       "label": "Kitchen Sponges [qty: 0.13 pack]",
+       "value": "96"
+      },
+      {
+       "label": "Large Plastic Freezer Bags [qty: 0 package]",
+       "value": "5"
+      },
+      {
+       "label": "Magic Eraser 3 Pack [qty: 1 pack]",
+       "value": "283"
+      },
+      {
+       "label": "Napkins [qty: 0.86 unit]",
+       "value": "43"
+      }
+     ],
+     "optional": true,
+     "input_type": "multi_select"
+    },
+    {
+     "name": "remove_ids",
+     "type": "input",
+     "label": "Remove from working selection",
+     "options": [],
+     "optional": true,
+     "input_type": "multi_select"
+    },
+    {
+     "type": "actions",
+     "buttons": [
+      {
+       "label": "Edit / Merge Selected",
+       "style": "default",
+       "action": "edit_merge"
+      },
+      {
+       "label": "Next Page",
+       "style": "default",
+       "action": "next_page"
+      },
+      {
+       "label": "Change Filter",
+       "style": "default",
+       "action": "change_filter"
+      },
+      {
+       "label": "Exit to Shopping List",
+       "style": "default",
+       "action": "shopping_list"
+      },
+      {
+       "label": "Cancel",
+       "style": "default",
+       "action": "cancel"
+      }
+     ]
+    }
+   ],
+   "gate_id": "d4b773d3-7202-4bcc-ac6f-42a7e6044175",
+   "option_source": "static"
+  },
+  "traceId": "e07c4b50-9b77-4b55-ae0b-72dc8b3ea5a8",
+  "gate_type": "form",
+  "workflowRunId": 1151
+ },
+ "wholeSet": [
+  {
+   "label": "3 Vegetables Mix [qty: 1.74 pack]",
+   "value": "236"
+  },
+  {
+   "label": "Falafel / Veggie Meatballs [qty: 3 package]",
+   "value": "1"
+  },
+  {
+   "label": "Fine Peas Findus 800g [qty: 0 800g]",
+   "value": "248"
+  },
+  {
+   "label": "Frankfurters Better Balance 200g [qty: 0.65 200g]",
+   "value": "249"
+  },
+  {
+   "label": "Heura Mediterranean Bites 160g [qty: 0.55 pack]",
+   "value": "101"
+  },
+  {
+   "label": "Hot Dogs [qty: 0.91 pack]",
+   "value": "62"
+  },
+  {
+   "label": "Olives [qty: 1 pack]",
+   "value": "119"
+  },
+  {
+   "label": "Round Green Beans 500g [qty: 1 pack]",
+   "value": "235"
+  },
+  {
+   "label": "Veggie Fries Finger [qty: 1.76 box]",
+   "value": "4"
+  },
+  {
+   "label": "Veggie Nuggets-Escalopes [qty: 2 pack]",
+   "value": "204"
+  },
+  {
+   "label": "Wonder Burger/Chunks [qty: 3 pack]",
+   "value": "203"
+  },
+  {
+   "label": "Aquarius Orange 9x33cl Can [qty: 1 9x33cl]",
+   "value": "252"
+  },
+  {
+   "label": "Coconut Water [qty: 0.68 unit]",
+   "value": "28"
+  },
+  {
+   "label": "Decaf Tea [qty: 0.2 box]",
+   "value": "64"
+  },
+  {
+   "label": "Electrolytes [qty: 1 unit]",
+   "value": "282"
+  },
+  {
+   "label": "Lemonade Can 0.33L [qty: 1 can]",
+   "value": "9"
+  },
+  {
+   "label": "Light Coconut Milk Yang-Tse [qty: 1 400ml]",
+   "value": "275"
+  },
+  {
+   "label": "Mineral Water [qty: 0 bottle]",
+   "value": "109"
+  },
+  {
+   "label": "Oat Milk [qty: 0 unit]",
+   "value": "30"
+  },
+  {
+   "label": "Popsicle Juice [qty: 0 pack]",
+   "value": "59"
+  },
+  {
+   "label": "Red Wine Ramon Bilbao Magnum [qty: 1 150cl]",
+   "value": "273"
+  },
+  {
+   "label": "Red Wine Table [qty: 1.27 bottle]",
+   "value": "53"
+  },
+  {
+   "label": "Schweppes Grapefruit Soda 33cl [qty: 0.49 bottle]",
+   "value": "108"
+  },
+  {
+   "label": "Scotch Whisky [qty: 1 each]",
+   "value": "258"
+  },
+  {
+   "label": "Sparkling Water [qty: 1.32 unit]",
+   "value": "23"
+  },
+  {
+   "label": "Sports Drink [qty: 1.06 bottle]",
+   "value": "110"
+  },
+  {
+   "label": "Tanqueray / Gin [qty: 0 each]",
+   "value": "18"
+  },
+  {
+   "label": "Tinto de Verano [qty: 0 bottle]",
+   "value": "120"
+  },
+  {
+   "label": "1L Zip Bags [qty: 1 pack]",
+   "value": "231"
+  },
+  {
+   "label": "40 Easy-Close Bags [qty: 2 unit]",
+   "value": "47"
+  },
+  {
+   "label": "Asevi Cologne Fabric Softener 60 Washes [qty: 1 bottle]",
+   "value": "162"
+  },
+  {
+   "label": "Ausonia Discreet (Incontinence Pads) [qty: 0.62 each]",
+   "value": "21"
+  },
+  {
+   "label": "Cheap Wine (tinto de verano) [qty: 0 unit]",
+   "value": "25"
+  },
+  {
+   "label": "Cif White Cream Spray Cleaner [qty: 1 bottle]",
+   "value": "218"
+  },
+  {
+   "label": "Cleaning Vinegar [qty: 1 bottle]",
+   "value": "238"
+  },
+  {
+   "label": "Coconut Lighter Clip [qty: 1 each]",
+   "value": "242"
+  },
+  {
+   "label": "Compost Bags [qty: 0 unit]",
+   "value": "46"
+  },
+  {
+   "label": "Cooking Paper Triple Foxy [qty: 1.79 package]",
+   "value": "67"
+  },
+  {
+   "label": "Dental Floss [qty: 0.93 item]",
+   "value": "52"
+  },
+  {
+   "label": "Double Household Roll [qty: 1 unit]",
+   "value": "180"
+  },
+  {
+   "label": "Dry Makeup Remover Wipes [qty: 1 pack]",
+   "value": "133"
+  },
+  {
+   "label": "Energy Coconut Matches P3 [qty: 1 each]",
+   "value": "243"
+  },
+  {
+   "label": "Extra Trash Bags 30-Pack [qty: 1 pack]",
+   "value": "227"
+  },
+  {
+   "label": "Fairy Original Concentrated Dishwasher [qty: 1 bottle]",
+   "value": "269"
+  },
+  {
+   "label": "Green Onions [qty: 0 unit]",
+   "value": "135"
+  },
+  {
+   "label": "Hand Soap Dermatological [qty: 1 unit]",
+   "value": "138"
+  },
+  {
+   "label": "Kitchen Sponges [qty: 0.13 pack]",
+   "value": "96"
+  },
+  {
+   "label": "Large Plastic Freezer Bags [qty: 0 package]",
+   "value": "5"
+  },
+  {
+   "label": "Magic Eraser 3 Pack [qty: 1 pack]",
+   "value": "283"
+  },
+  {
+   "label": "Napkins [qty: 0.86 unit]",
+   "value": "43"
+  },
+  {
+   "label": "Parchment Paper 36 Sheets [qty: 2 unit]",
+   "value": "24"
+  },
+  {
+   "label": "Pro-Expert Professional Toothpaste 2 [qty: 1 pack]",
+   "value": "175"
+  },
+  {
+   "label": "Salustar Micellar Water Wipes 3 [qty: 2 pack]",
+   "value": "166"
+  },
+  {
+   "label": "Sensitive Gloves M-P [qty: 0.7 pack]",
+   "value": "233"
+  },
+  {
+   "label": "Sensitive Shaving Foam [qty: 1 unit]",
+   "value": "185"
+  },
+  {
+   "label": "Tissues 4 Layer 10x10 [qty: 1 pack]",
+   "value": "128"
+  },
+  {
+   "label": "Toilet Bowl Cleaner Power Active Duo [qty: 3 each]",
+   "value": "15"
+  },
+  {
+   "label": "Toilet Paper 4-Pack [qty: 0.67 unit]",
+   "value": "70"
+  },
+  {
+   "label": "Ultra Green Dishwasher Detergent Asevi [qty: 0.44 bottle]",
+   "value": "95"
+  },
+  {
+   "label": "WC Active Power Pine Bref Pack 2 [qty: 1 pack]",
+   "value": "247"
+  },
+  {
+   "label": "Wet Toilet Paper 15-Pack [qty: 1 pack]",
+   "value": "232"
+  },
+  {
+   "label": "Avocado [qty: 0.5 kg]",
+   "value": "92"
+  },
+  {
+   "label": "Baby Spinach [qty: 0 unit]",
+   "value": "80"
+  },
+  {
+   "label": "Banana [qty: 0.59 kg]",
+   "value": "139"
+  },
+  {
+   "label": "Bell Peppers [qty: 0 unit]",
+   "value": "44"
+  },
+  {
+   "label": "Black Tomato Tray [qty: 1 unit]",
+   "value": "50"
+  },
+  {
+   "label": "Blueberries [qty: 0 package]",
+   "value": "6"
+  },
+  {
+   "label": "Canned Lemon [qty: 7 unit]",
+   "value": "27"
+  },
+  {
+   "label": "Carrot Bag [qty: 1 unit]",
+   "value": "75"
+  },
+  {
+   "label": "Cilantro [qty: 1 unit]",
+   "value": "82"
+  },
+  {
+   "label": "Cooked Chickpeas [qty: 0 unit]",
+   "value": "72"
+  },
+  {
+   "label": "Cooked White Beans [qty: 1.68 unit]",
+   "value": "29"
+  },
+  {
+   "label": "Dutch Cucumber [qty: 5.485 unit]",
+   "value": "49"
+  },
+  {
+   "label": "Fresh Corn [qty: 1 unit]",
+   "value": "11"
+  },
+  {
+   "label": "Grapes [qty: 0.62 unit]",
+   "value": "42"
+  },
+  {
+   "label": "Green Zucchini [qty: 0.25 kg]",
+   "value": "106"
+  },
+  {
+   "label": "Ground Onion Alteza [qty: 1 unit]",
+   "value": "150"
+  },
+  {
+   "label": "Lemon Bag [qty: 0 bag]",
+   "value": "97"
+  },
+  {
+   "label": "Lettuce Hearts Alteza [qty: 1 pack]",
+   "value": "57"
+  },
+  {
+   "label": "Limes [qty: 0.21 unit]",
+   "value": "14"
+  },
+  {
+   "label": "Mandarin 2 KG [qty: 1 each]",
+   "value": "257"
+  },
+  {
+   "label": "Mango [qty: 1.156 kg]",
+   "value": "90"
+  },
+  {
+   "label": "Mixed Salad Cocktail [qty: 1 unit]",
+   "value": "195"
+  },
+  {
+   "label": "Orange [qty: 0.338 kg]",
+   "value": "93"
+  },
+  {
+   "label": "Parsley [qty: 1 bunch]",
+   "value": "54"
+  },
+  {
+   "label": "Peaches [qty: 0 unit]",
+   "value": "41"
+  },
+  {
+   "label": "Pickles/Relish [qty: 0.88 unit]",
+   "value": "31"
+  },
+  {
+   "label": "Pitted Dates Monagu [qty: 1 250g]",
+   "value": "274"
+  },
+  {
+   "label": "Portobello Mushroom [qty: 1 unit]",
+   "value": "263"
+  },
+  {
+   "label": "Potatoes [qty: 0.73 bag]",
+   "value": "34"
+  },
+  {
+   "label": "Quinoa [qty: 1 unit]",
+   "value": "71"
+  },
+  {
+   "label": "Red Apples 1.5kg [qty: 0.78 kg]",
+   "value": "12"
+  },
+  {
+   "label": "Red Onion [qty: 0.76 unit]",
+   "value": "83"
+  },
+  {
+   "label": "Romaine Hearts [qty: 2 unit]",
+   "value": "85"
+  },
+  {
+   "label": "Salad Cocktail [qty: 1 unit]",
+   "value": "198"
+  },
+  {
+   "label": "Smooth Cabbage Half [qty: 1 unit]",
+   "value": "199"
+  },
+  {
+   "label": "Spaghetti, Rigatoni, ... Pasta [qty: 1.45 unit]",
+   "value": "38"
+  },
+  {
+   "label": "Spicy Jalapeños [qty: 0.85 unit]",
+   "value": "212"
+  },
+  {
+   "label": "Stuffed Manzanilla Olives Pack [qty: 1 pack]",
+   "value": "111"
+  },
+  {
+   "label": "Sweet Potato [qty: 0 kg]",
+   "value": "51"
+  },
+  {
+   "label": "Sweet Red Pepper Bag [qty: 0.44 bag]",
+   "value": "224"
+  },
+  {
+   "label": "White Onions [qty: 0.21 unit]",
+   "value": "35"
+  },
+  {
+   "label": "Classic Chips [qty: 1 unit]",
+   "value": "189"
+  },
+  {
+   "label": "Corn Snacks Alteza [qty: 1 package]",
+   "value": "66"
+  },
+  {
+   "label": "Escriva Chips 150g [qty: 1 package]",
+   "value": "217"
+  },
+  {
+   "label": "Family Whole Wheat Maria Cookies [qty: 1 pack]",
+   "value": "61"
+  },
+  {
+   "label": "Laurie’s Cereal [qty: 0 unit]",
+   "value": "22"
+  },
+  {
+   "label": "Lemon Filled Wafers 0.8kg [qty: 0.55 pack]",
+   "value": "253"
+  },
+  {
+   "label": "Mark’s Cereal [qty: 0.53 unit]",
+   "value": "76"
+  },
+  {
+   "label": "Mini Crackers 250G [qty: 1 250g]",
+   "value": "285"
+  },
+  {
+   "label": "M&Ms Chocolate Bar [qty: 1 200g]",
+   "value": "277"
+  },
+  {
+   "label": "Nachos [qty: 1 each]",
+   "value": "271"
+  },
+  {
+   "label": "Natural Pumpkin Seeds [qty: 1 unit]",
+   "value": "84"
+  },
+  {
+   "label": "Nature Valley Assorted Bars [qty: 0 pack]",
+   "value": "114"
+  },
+  {
+   "label": "Normal Breadsticks [qty: 2 pack]",
+   "value": "286"
+  },
+  {
+   "label": "Olive Oil Fried Chips Arte [qty: 1 pack]",
+   "value": "169"
+  },
+  {
+   "label": "Orbit Mint Gum 22 Units [qty: 1 pack]",
+   "value": "124"
+  },
+  {
+   "label": "Popcorn [qty: 0.33 package]",
+   "value": "13"
+  },
+  {
+   "label": "Potato Cartridge Snacks&Go 250g [qty: 0.55 250g]",
+   "value": "251"
+  },
+  {
+   "label": "Pretzels [qty: 0 pack]",
+   "value": "118"
+  },
+  {
+   "label": "Roasted Unsalted Pistachios [qty: 0.52 unit]",
+   "value": "45"
+  },
+  {
+   "label": "Salted Crackers [qty: 0 pack]",
+   "value": "209"
+  },
+  {
+   "label": "Salted Roasted Pistachios [qty: 1.06 each]",
+   "value": "16"
+  },
+  {
+   "label": "Spice Cookies [qty: 1 pack]",
+   "value": "207"
+  },
+  {
+   "label": "Strawberry Yogurt Bars Alteza 150g [qty: 0.55 150g]",
+   "value": "250"
+  },
+  {
+   "label": "Vegetable Sticks [qty: 0 pack]",
+   "value": "126"
+  },
+  {
+   "label": "Walnuts or Mixed Nuts [qty: 0 bag]",
+   "value": "20"
+  },
+  {
+   "label": "Baguette [qty: 0 unit]",
+   "value": "39"
+  },
+  {
+   "label": "Cereal Pizza Base [qty: 1 unit]",
+   "value": "260"
+  },
+  {
+   "label": "Hot Dog Buns [qty: 0.85 unit]",
+   "value": "86"
+  },
+  {
+   "label": "Muffins 10 Units [qty: 1 360g]",
+   "value": "278"
+  },
+  {
+   "label": "Naan Bread [qty: 1 pack]",
+   "value": "287"
+  },
+  {
+   "label": "Pizza Base [qty: 0 pack]",
+   "value": "222"
+  },
+  {
+   "label": "Sandwich Rolls Bag [qty: 0 pack]",
+   "value": "98"
+  },
+  {
+   "label": "Scali  Bread [qty: 0 bag]",
+   "value": "17"
+  },
+  {
+   "label": "Sugar-Free Oil Cakes [qty: 0 unit]",
+   "value": "87"
+  },
+  {
+   "label": "Thin Pizza Dough Fam Casa Tarrade [qty: 2 pack]",
+   "value": "276"
+  },
+  {
+   "label": "Toasted Croutons [qty: 2 unit]",
+   "value": "261"
+  },
+  {
+   "label": "Traditional [qty: 1 each]",
+   "value": "272"
+  },
+  {
+   "label": "Whole Wheat Sandwich Bread [qty: 3 unit]",
+   "value": "36"
+  },
+  {
+   "label": "Whole Wheat Tortillas [qty: 1.41 unit]",
+   "value": "37"
+  },
+  {
+   "label": "100% Peanut Butter [qty: 2 jar]",
+   "value": "7"
+  },
+  {
+   "label": "Antich Blueberry Jam 240g [qty: 1 jar]",
+   "value": "115"
+  },
+  {
+   "label": "Flower Honey Dispenser [qty: 1 unit]",
+   "value": "192"
+  },
+  {
+   "label": "Raspberry Jam [qty: 2 jar]",
+   "value": "132"
+  },
+  {
+   "label": "Dijon Mustard Maille [qty: 0.9 unit]",
+   "value": "146"
+  },
+  {
+   "label": "Light Cooking Juice [qty: 2 bottle]",
+   "value": "267"
+  },
+  {
+   "label": "Olive Oil [qty: 0 bottle]",
+   "value": "58"
+  },
+  {
+   "label": "Pasta Sauce [qty: 1.42 jar]",
+   "value": "8"
+  },
+  {
+   "label": "Salty Soy Sauce [qty: 0.05 unit]",
+   "value": "33"
+  },
+  {
+   "label": "Teriyaki Sauce Tiger Khan [qty: 1 unit]",
+   "value": "149"
+  },
+  {
+   "label": "Tomato Concentrate [qty: 5 unit]",
+   "value": "77"
+  },
+  {
+   "label": "Vegetable Sauce Hellmann's [qty: 4 unit]",
+   "value": "148"
+  },
+  {
+   "label": "White Wine Vinegar [qty: 1 unit]",
+   "value": "190"
+  },
+  {
+   "label": "Basmati Rice [qty: 1 pack]",
+   "value": "223"
+  },
+  {
+   "label": "Carmencita Curry [qty: 1 pack]",
+   "value": "268"
+  },
+  {
+   "label": "Extra Long Grain Rice Family 1kg [qty: 0 kg]",
+   "value": "213"
+  },
+  {
+   "label": "Ground Black Pepper [qty: 1 unit]",
+   "value": "262"
+  },
+  {
+   "label": "Iodized Salt [qty: 1 unit]",
+   "value": "280"
+  },
+  {
+   "label": "Lentils Alteza [qty: 1 unit]",
+   "value": "147"
+  },
+  {
+   "label": "Morrison's Vegetable Stock [qty: 4 item]",
+   "value": "241"
+  },
+  {
+   "label": "Pure Cocoa 0% [qty: 1 pack]",
+   "value": "226"
+  },
+  {
+   "label": "Schwartz Chilli Powder [qty: 1 item]",
+   "value": "240"
+  },
+  {
+   "label": "Sugar 1KG [qty: 1 kg]",
+   "value": "165"
+  },
+  {
+   "label": "Wheat Flour Family 1 KG [qty: 1 kg]",
+   "value": "161"
+  },
+  {
+   "label": "Alteza Canned Pinto Beans [qty: 1 can]",
+   "value": "264"
+  },
+  {
+   "label": "Beans with Tomato [qty: 5 unit]",
+   "value": "259"
+  },
+  {
+   "label": "Cooked Red Beans [qty: 1 can]",
+   "value": "266"
+  },
+  {
+   "label": "Diced or Peeled Tomatoes [qty: 0 unit]",
+   "value": "186"
+  },
+  {
+   "label": "Don Cooked Kidney Beans [qty: 1 can]",
+   "value": "265"
+  },
+  {
+   "label": "Finger-licking Olives [qty: 0.88 jar]",
+   "value": "254"
+  },
+  {
+   "label": "Pitted Black Olives Family [qty: 1 jar]",
+   "value": "246"
+  },
+  {
+   "label": "Apple Dessert [qty: 1 unit]",
+   "value": "279"
+  }
+ ]
+}

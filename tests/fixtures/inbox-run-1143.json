@@ -1,0 +1,1023 @@
+{
+ "captured": "PGC_UiMessage rows for run 1143 (process_receipt, web), SERV getRows 2026-12-13",
+ "rows": [
+  {
+   "id": "1073",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "HUMAN_GATE",
+   "payload": {
+    "step": "1",
+    "type": "HUMAN_GATE",
+    "dialog": {
+     "title": "Collect raw receipt text and payment method from user",
+     "fields": [
+      {
+       "type": "typography",
+       "value": "Paste your receipt below. This can be raw OCR text from a photo — messy columns, Spanish, weights, barcodes and all.\n\nThe workflow will reconstruct the items, translate if needed, classify the expense, and update your inventory if it's a grocery run."
+      },
+      {
+       "name": "receipt_text",
+       "type": "input",
+       "label": "Receipt text",
+       "optional": false,
+       "input_type": "textarea"
+      },
+      {
+       "name": "payment_method",
+       "type": "input",
+       "label": "Payment method",
+       "options": [
+        {
+         "label": "Credit card",
+         "value": "credit"
+        },
+        {
+         "label": "Debit card",
+         "value": "debit"
+        },
+        {
+         "label": "Cash",
+         "value": "cash"
+        },
+        {
+         "label": "Other",
+         "value": "other"
+        }
+       ],
+       "optional": false,
+       "input_type": "select"
+      },
+      {
+       "type": "actions",
+       "buttons": [
+        {
+         "label": "Parse Receipt",
+         "style": "primary",
+         "action": "confirm"
+        },
+        {
+         "label": "Cancel",
+         "style": "default",
+         "action": "cancel"
+        }
+       ]
+      }
+     ],
+     "gate_id": "e614efb3-8365-4a23-a214-bdadfd4d24a9",
+     "option_source": "static"
+    },
+    "traceId": "8044badb-5c25-4e3a-a6e1-7bca1a27075c",
+    "gate_type": "form",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:26:43.297Z",
+   "session_id": null
+  },
+  {
+   "id": "1074",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "GATE_ANSWERED",
+   "payload": {
+    "type": "GATE_ANSWERED",
+    "label": "Parse Receipt",
+    "gateId": "e614efb3-8365-4a23-a214-bdadfd4d24a9",
+    "changes": 2,
+    "traceId": "c71e4100-0012-4df3-a677-fd145596aa1e",
+    "answeredIn": "web",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:26:52.345Z",
+   "session_id": null
+  },
+  {
+   "id": "1075",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "HUMAN_GATE",
+   "payload": {
+    "step": "4a",
+    "type": "HUMAN_GATE",
+    "dialog": {
+     "title": "Show the reconstructed receipt for review before any writes; the user can change the expense category and the grocery flag",
+     "fields": [
+      {
+       "type": "typography",
+       "value": "**Receipt parsed.** Please review before anything is saved.\n\n**Store:** Mercadona\n**Date:** 2026-12-07\n**Total:** EUR 69.82\n**Items:** 27 (0 repeated line(s) merged)\n\nThe category and grocery flag below are the AI's suggestion. Change them if they are wrong, then Approve to record the expense and (if grocery) update your inventory."
+      },
+      {
+       "name": "category_id",
+       "type": "input",
+       "label": "Expense category",
+       "initial": "8",
+       "options": [
+        {
+         "label": "Medical",
+         "value": "1"
+        },
+        {
+         "label": "Health Insurance",
+         "value": "4"
+        },
+        {
+         "label": "Electric / Utilities",
+         "value": "7"
+        },
+        {
+         "label": "Internet",
+         "value": "9"
+        },
+        {
+         "label": "Gas / Transportation",
+         "value": "10"
+        },
+        {
+         "label": "Loan Payments",
+         "value": "11"
+        },
+        {
+         "label": "Dining Out / Entertainment",
+         "value": "13"
+        },
+        {
+         "label": "Subscriptions",
+         "value": "14"
+        },
+        {
+         "label": "Clothing",
+         "value": "16"
+        },
+        {
+         "label": "Gross Income",
+         "value": "18"
+        },
+        {
+         "label": "Income Tax",
+         "value": "19"
+        },
+        {
+         "label": "Social Security",
+         "value": "20"
+        },
+        {
+         "label": "401k Contributions",
+         "value": "21"
+        },
+        {
+         "label": "Gifts",
+         "value": "22"
+        },
+        {
+         "label": "Beauty",
+         "value": "23"
+        },
+        {
+         "label": "Miscellaneous",
+         "value": "17"
+        },
+        {
+         "label": "Vacations (monthly reserve)",
+         "value": "15"
+        },
+        {
+         "label": "Household",
+         "value": "25"
+        },
+        {
+         "label": "Amazon",
+         "value": "26"
+        },
+        {
+         "label": "Contact Lens",
+         "value": "27"
+        },
+        {
+         "label": "Dental",
+         "value": "28"
+        },
+        {
+         "label": "IBI",
+         "value": "29"
+        },
+        {
+         "label": "Groceries / Food",
+         "value": "8"
+        },
+        {
+         "label": "Phone",
+         "value": "6"
+        },
+        {
+         "label": "HOA",
+         "value": "30"
+        },
+        {
+         "label": "Home Insurance",
+         "value": "5"
+        },
+        {
+         "label": "School",
+         "value": "31"
+        },
+        {
+         "label": "Mortgage",
+         "value": "3"
+        }
+       ],
+       "optional": false,
+       "input_type": "select"
+      },
+      {
+       "name": "is_grocery",
+       "type": "input",
+       "label": "Grocery receipt (add items to inventory)?",
+       "initial": "yes",
+       "options": [
+        {
+         "label": "Yes - update inventory",
+         "value": "yes"
+        },
+        {
+         "label": "No - expense only",
+         "value": "no"
+        }
+       ],
+       "optional": false,
+       "input_type": "radio"
+      },
+      {
+       "type": "reveal",
+       "content": [
+        {
+         "unit": "pack",
+         "name_en": "Toilet Paper 4 Pack",
+         "quantity": 1,
+         "line_total": 3.75,
+         "unit_price": 3.75,
+         "merged_lines": 1,
+         "name_original": "PAPEL HIGIENICO 4 CA"
+        },
+        {
+         "unit": "tray",
+         "name_en": "Avocado Tray",
+         "quantity": 1,
+         "line_total": 3.25,
+         "unit_price": 3.25,
+         "merged_lines": 1,
+         "name_original": "AGUACATE BANDEJA"
+        },
+        {
+         "unit": "unit",
+         "name_en": "Finger-Licking Olives",
+         "quantity": 1,
+         "line_total": 3.3,
+         "unit_price": 3.3,
+         "merged_lines": 1,
+         "name_original": "ACEITUNA CHUPADEDOS"
+        },
+        {
+         "unit": "pack",
+         "name_en": "Napkins 33x32 2 Pack",
+         "quantity": 1,
+         "line_total": 2.2,
+         "unit_price": 2.2,
+         "merged_lines": 1,
+         "name_original": "SERVILLETA 33X32 2CA"
+        },
+        {
+         "unit": "bag",
+         "name_en": "Sweet Red Peppers Bag",
+         "quantity": 1,
+         "line_total": 2.82,
+         "unit_price": 2.82,
+         "merged_lines": 1,
+         "name_original": "ROJA DULCE BOLSA"
+        },
+        {
+         "unit": "bottle",
+         "name_en": "Isotonic Orange Drink",
+         "quantity": 2,
+         "line_total": 2,
+         "unit_price": 1,
+         "merged_lines": 1,
+         "name_original": "ISOTÓNICO NARANJA"
+        },
+        {
+         "unit": "pack",
+         "name_en": "Whole Wheat Penne",
+         "quantity": 2,
+         "line_total": 2.4,
+         "unit_price": 1.2,
+         "merged_lines": 1,
+         "name_original": "PENNE INTEGRAL"
+        },
+        {
+         "unit": "unit",
+         "name_en": "Coconut Water",
+         "quantity": 1,
+         "line_total": 2.3,
+         "unit_price": 2.3,
+         "merged_lines": 1,
+         "name_original": "AGUA DE COCO"
+        },
+        {
+         "unit": "pack",
+         "name_en": "Salted Popcorn 3 Pack",
+         "quantity": 1,
+         "line_total": 1.1,
+         "unit_price": 1.1,
+         "merged_lines": 1,
+         "name_original": "PALOMITAS SAL PACK 3"
+        },
+        {
+         "unit": "pack",
+         "name_en": "Sensitive Gloves M-L",
+         "quantity": 1,
+         "line_total": 0.7,
+         "unit_price": 0.7,
+         "merged_lines": 1,
+         "name_original": "GUANTES SENSIBLE M-G"
+        },
+        {
+         "unit": "pack",
+         "name_en": "Magic Eraser 3 Pack",
+         "quantity": 1,
+         "line_total": 1.45,
+         "unit_price": 1.45,
+         "merged_lines": 1,
+         "name_original": "BORRADOR MAGICO P-3"
+        },
+        {
+         "unit": "unit",
+         "name_en": "Washing Machine Cleaner",
+         "quantity": 1,
+         "line_total": 1.95,
+         "unit_price": 1.95,
+         "merged_lines": 1,
+         "name_original": "LIMPIA LAVADORAS"
+        },
+        {
+         "unit": "jar",
+         "name_en": "Relish",
+         "quantity": 1,
+         "line_total": 1.7,
+         "unit_price": 1.7,
+         "merged_lines": 1,
+         "name_original": "RELISH"
+        },
+        {
+         "unit": "unit",
+         "name_en": "Black Pear Cherry Tomatoes",
+         "quantity": 1,
+         "line_total": 1,
+         "unit_price": 1,
+         "merged_lines": 1,
+         "name_original": "T. CHERRY PERA NEGRO"
+        },
+        {
+         "unit": "unit",
+         "name_en": "Lettuce Hearts",
+         "quantity": 1,
+         "line_total": 1.05,
+         "unit_price": 1.05,
+         "merged_lines": 1,
+         "name_original": "COGOLLOS"
+        },
+        {
+         "unit": "unit",
+         "name_en": "Seedless White Grapes",
+         "quantity": 1,
+         "line_total": 3.39,
+         "unit_price": 3.39,
+         "merged_lines": 1,
+         "name_original": "UVA BLANCA S/SEM"
+        },
+        {
+         "unit": "jar",
+         "name_en": "Spicy Jalapeños",
+         "quantity": 1,
+         "line_total": 1.65,
+         "unit_price": 1.65,
+         "merged_lines": 1,
+         "name_original": "JALAPEÑOS PICANTES"
+        },
+        {
+         "unit": "unit",
+         "name_en": "Tri-Color Peppers",
+         "quantity": 1,
+         "line_total": 2.3,
+         "unit_price": 2.3,
+         "merged_lines": 1,
+         "name_original": "PIMIENTO TRICO"
+        },
+        {
+         "unit": "bottle",
+         "name_en": "Ribera Crianza Wine",
+         "quantity": 2,
+         "line_total": 8.5,
+         "unit_price": 4.25,
+         "merged_lines": 1,
+         "name_original": "RIBERA CRIANZA"
+        },
+        {
+         "unit": "pack",
+         "name_en": "3 Vegetable Mix",
+         "quantity": 2,
+         "line_total": 3.9,
+         "unit_price": 1.95,
+         "merged_lines": 1,
+         "name_original": "3 VEGETALES"
+        },
+        {
+         "unit": "1kg",
+         "name_en": "Garnish Potatoes 1 KG",
+         "quantity": 1,
+         "line_total": 2.55,
+         "unit_price": 2.55,
+         "merged_lines": 1,
+         "name_original": "PATATA GUARN. 1 KG."
+        },
+        {
+         "unit": "jar",
+         "name_en": "Basil Sauce",
+         "quantity": 2,
+         "line_total": 3,
+         "unit_price": 1.5,
+         "merged_lines": 1,
+         "name_original": "SALSA ALBAHACA"
+        },
+        {
+         "unit": "jar",
+         "name_en": "Dijon Mustard",
+         "quantity": 1,
+         "line_total": 1.25,
+         "unit_price": 1.25,
+         "merged_lines": 1,
+         "name_original": "MOSTAZA DIJON"
+        },
+        {
+         "unit": "pack",
+         "name_en": "Salted Roasted Pistachios",
+         "quantity": 2,
+         "line_total": 6.8,
+         "unit_price": 3.4,
+         "merged_lines": 1,
+         "name_original": "PISTACHO TOSTADO SAL"
+        },
+        {
+         "unit": "loaf",
+         "name_en": "100% Whole Wheat Bread",
+         "quantity": 2,
+         "line_total": 3.1,
+         "unit_price": 1.55,
+         "merged_lines": 1,
+         "name_original": "T. 100%INTEGRALES"
+        },
+        {
+         "unit": "kg",
+         "name_en": "Bananas",
+         "quantity": 0.976,
+         "line_total": 1.51,
+         "unit_price": 1.55,
+         "merged_lines": 1,
+         "name_original": "BANANA"
+        },
+        {
+         "unit": "kg",
+         "name_en": "Green Zucchini",
+         "quantity": 0.474,
+         "line_total": 0.9,
+         "unit_price": 1.9,
+         "merged_lines": 1,
+         "name_original": "CALABACIN VERDE"
+        }
+       ],
+       "button_label": "View items (27)"
+      },
+      {
+       "type": "actions",
+       "buttons": [
+        {
+         "label": "Approve",
+         "style": "primary",
+         "action": "confirm"
+        },
+        {
+         "label": "Cancel",
+         "style": "default",
+         "action": "cancel"
+        }
+       ]
+      }
+     ],
+     "gate_id": "d4057196-27b7-4bc4-821d-84c97881dc60",
+     "option_source": "static"
+    },
+    "traceId": "c71e4100-0012-4df3-a677-fd145596aa1e",
+    "gate_type": "form",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:27:10.203Z",
+   "session_id": null
+  },
+  {
+   "id": "1076",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "GATE_ANSWERED",
+   "payload": {
+    "type": "GATE_ANSWERED",
+    "label": "Approve",
+    "gateId": "d4057196-27b7-4bc4-821d-84c97881dc60",
+    "traceId": "9ce2b3a2-8ca3-4153-9eb6-3f56902315e7",
+    "answeredIn": "web",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:27:16.796Z",
+   "session_id": null
+  },
+  {
+   "id": "1077",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "HUMAN_GATE",
+   "payload": {
+    "step": "10i",
+    "type": "HUMAN_GATE",
+    "dialog": {
+     "title": "Unit check: confirm the weight of one unit for items bought in a different unit than inventory tracks",
+     "fields": [
+      {
+       "type": "typography",
+       "value": "⚖️ **Unit check** — 1 line(s) were bought by weight but the item is counted (or the reverse), and no weight per unit is set.\n\nConfirm the weight of **one unit** so these lines convert correctly. The values are **AI estimates**; correct them if you know better. It's saved on the item, so you're only asked once.\n\nClear a field (or choose *Hold these lines back*) to leave that line out: its stock won't change."
+      },
+      {
+       "max": 50,
+       "min": 0.001,
+       "name": "w_92",
+       "type": "input",
+       "label": "kg per 1 tray of Avocado (receipt: AGUACATE BANDEJA 1 tray)",
+       "decimal": true,
+       "initial": 0.5,
+       "optional": true,
+       "input_type": "number"
+      },
+      {
+       "type": "actions",
+       "buttons": [
+        {
+         "label": "Save weights",
+         "style": "primary",
+         "action": "confirm"
+        },
+        {
+         "label": "Hold these lines back",
+         "style": "default",
+         "action": "cancel"
+        }
+       ]
+      }
+     ],
+     "gate_id": "4e282a34-3b77-4c38-8011-c17fb505ffb5",
+     "option_source": "static"
+    },
+    "traceId": "9ce2b3a2-8ca3-4153-9eb6-3f56902315e7",
+    "gate_type": "form",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:27:53.013Z",
+   "session_id": null
+  },
+  {
+   "id": "1078",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "GATE_ANSWERED",
+   "payload": {
+    "type": "GATE_ANSWERED",
+    "label": "Save weights",
+    "gateId": "4e282a34-3b77-4c38-8011-c17fb505ffb5",
+    "traceId": "b453ef1d-ce82-4561-8af7-c2e6829f6a25",
+    "answeredIn": "web",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:28:38.404Z",
+   "session_id": null
+  },
+  {
+   "id": "1079",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "HUMAN_GATE",
+   "payload": {
+    "step": "11",
+    "type": "HUMAN_GATE",
+    "dialog": {
+     "title": "Show the three-tier inventory match plan before writing anything, with a checklist of the LLM-decided matches the user may choose to save as aliases",
+     "fields": [
+      {
+       "type": "typography",
+       "value": "**Inventory update plan** — review before applying.\n\n✅ **Auto-matched** (22 items — 20 by exact alias, the rest by the LLM)\n🔍 **LLM-resolved** (3 items — review reasons in panel)\n🆕 **New items** (2 items will be created)\n\n**Aliases:** the list below holds the 5 matches the LLM decided. Tick only the ones that are right; each ticked match is saved as an alias and will auto-match on future receipts without the LLM. Leave it empty to save none.\n\nApply to update inventory."
+      },
+      {
+       "name": "save_aliases",
+       "type": "input",
+       "label": "Save as aliases (tick only correct matches)",
+       "options": [
+        {
+         "label": "AGUACATE BANDEJA → Avocado",
+         "value": "0"
+        },
+        {
+         "label": "COGOLLOS → Lettuce Hearts Alteza",
+         "value": "1"
+        },
+        {
+         "label": "PATATA GUARN. 1 KG. → Potatoes",
+         "value": "2"
+        },
+        {
+         "label": "T. CHERRY PERA NEGRO → Black Tomato Tray",
+         "value": "3"
+        },
+        {
+         "label": "ACEITUNA CHUPADEDOS → Finger-licking Olives",
+         "value": "4"
+        }
+       ],
+       "optional": true,
+       "input_type": "multi_select"
+      },
+      {
+       "type": "reveal",
+       "content": [
+        {
+         "unit": "pack",
+         "name_en": "Toilet Paper 4 Pack",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 70,
+         "name_original": "PAPEL HIGIENICO 4 CA",
+         "inventory_name": "Toilet Paper 4-Pack",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "pack",
+         "name_en": "Napkins 33x32 2 Pack",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 43,
+         "name_original": "SERVILLETA 33X32 2CA",
+         "inventory_name": "Napkins",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "bag",
+         "name_en": "Sweet Red Peppers Bag",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 224,
+         "name_original": "ROJA DULCE BOLSA",
+         "inventory_name": "Sweet Red Pepper Bag",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "bottle",
+         "name_en": "Isotonic Orange Drink",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 110,
+         "name_original": "ISOTÓNICO NARANJA",
+         "inventory_name": "Sports Drink",
+         "quantity_delta": 2
+        },
+        {
+         "unit": "pack",
+         "name_en": "Whole Wheat Penne",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 38,
+         "name_original": "PENNE INTEGRAL",
+         "inventory_name": "Spaghetti, Rigatoni, ... Pasta",
+         "quantity_delta": 2
+        },
+        {
+         "unit": "unit",
+         "name_en": "Coconut Water",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 28,
+         "name_original": "AGUA DE COCO",
+         "inventory_name": "Coconut Water",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "pack",
+         "name_en": "Salted Popcorn 3 Pack",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 13,
+         "name_original": "PALOMITAS SAL PACK 3",
+         "inventory_name": "Popcorn",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "pack",
+         "name_en": "Sensitive Gloves M-L",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 233,
+         "name_original": "GUANTES SENSIBLE M-G",
+         "inventory_name": "Sensitive Gloves M-P",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "unit",
+         "name_en": "Washing Machine Cleaner",
+         "item_type": "untracked",
+         "confidence": "HIGH",
+         "inventory_id": 234,
+         "name_original": "LIMPIA LAVADORAS",
+         "inventory_name": "Washing Machine Cleaner",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "unit",
+         "name_en": "Seedless White Grapes",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 42,
+         "name_original": "UVA BLANCA S/SEM",
+         "inventory_name": "Grapes",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "jar",
+         "name_en": "Spicy Jalapeños",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 212,
+         "name_original": "JALAPEÑOS PICANTES",
+         "inventory_name": "Spicy Jalapeños",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "unit",
+         "name_en": "Tri-Color Peppers",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 44,
+         "name_original": "PIMIENTO TRICO",
+         "inventory_name": "Bell Peppers",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "bottle",
+         "name_en": "Ribera Crianza Wine",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 53,
+         "name_original": "RIBERA CRIANZA",
+         "inventory_name": "Red Wine Table",
+         "quantity_delta": 2
+        },
+        {
+         "unit": "pack",
+         "name_en": "3 Vegetable Mix",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 236,
+         "name_original": "3 VEGETALES",
+         "inventory_name": "3 Vegetables Mix",
+         "quantity_delta": 2
+        },
+        {
+         "unit": "jar",
+         "name_en": "Basil Sauce",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 8,
+         "name_original": "SALSA ALBAHACA",
+         "inventory_name": "Pasta Sauce",
+         "quantity_delta": 2
+        },
+        {
+         "unit": "jar",
+         "name_en": "Dijon Mustard",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 146,
+         "name_original": "MOSTAZA DIJON",
+         "inventory_name": "Dijon Mustard Maille",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "pack",
+         "name_en": "Salted Roasted Pistachios",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 16,
+         "name_original": "PISTACHO TOSTADO SAL",
+         "inventory_name": "Salted Roasted Pistachios",
+         "quantity_delta": 2
+        },
+        {
+         "unit": "loaf",
+         "name_en": "100% Whole Wheat Bread",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 37,
+         "name_original": "T. 100%INTEGRALES",
+         "inventory_name": "Whole Wheat Tortillas",
+         "quantity_delta": 2
+        },
+        {
+         "unit": "kg",
+         "name_en": "Bananas",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 139,
+         "name_original": "BANANA",
+         "inventory_name": "Banana",
+         "quantity_delta": 0.976
+        },
+        {
+         "unit": "kg",
+         "name_en": "Green Zucchini",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "inventory_id": 106,
+         "name_original": "CALABACIN VERDE",
+         "inventory_name": "Green Zucchini",
+         "quantity_delta": 0.474
+        },
+        {
+         "unit": "unit",
+         "name_en": "Black Pear Cherry Tomatoes",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "line_total": 1,
+         "inventory_id": 50,
+         "name_original": "T. CHERRY PERA NEGRO",
+         "inventory_name": "Black Tomato Tray",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "unit",
+         "name_en": "Finger-Licking Olives",
+         "item_type": "regular",
+         "confidence": "HIGH",
+         "line_total": 3.3,
+         "inventory_id": 254,
+         "name_original": "ACEITUNA CHUPADEDOS",
+         "inventory_name": "Finger-licking Olives",
+         "quantity_delta": 1
+        }
+       ],
+       "button_label": "✅ Auto-matched"
+      },
+      {
+       "type": "reveal",
+       "content": [
+        {
+         "unit": "tray",
+         "name_en": "Avocado Tray",
+         "item_type": "regular",
+         "confidence": "MEDIUM",
+         "line_total": 3.25,
+         "inventory_id": 92,
+         "match_reason": "Alias 'AGUACATE' has similarity 0.71, indicating strong semantic match for avocado items",
+         "name_original": "AGUACATE BANDEJA",
+         "inventory_name": "Avocado",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "unit",
+         "name_en": "Lettuce Hearts",
+         "item_type": "regular",
+         "confidence": "MEDIUM",
+         "line_total": 1.05,
+         "inventory_id": 57,
+         "match_reason": "Direct name similarity 0.82 indicates very close match; 'Cogollos' commonly refers to lettuce hearts",
+         "name_original": "COGOLLOS",
+         "inventory_name": "Lettuce Hearts Alteza",
+         "quantity_delta": 1
+        },
+        {
+         "unit": "1kg",
+         "name_en": "Garnish Potatoes 1 KG",
+         "item_type": "regular",
+         "confidence": "MEDIUM",
+         "line_total": 2.55,
+         "inventory_id": 34,
+         "match_reason": "Multiple potato aliases present with similarities 0.55-0.64; 'garnish potatoes' is a variety of potatoes",
+         "name_original": "PATATA GUARN. 1 KG.",
+         "inventory_name": "Potatoes",
+         "quantity_delta": 1
+        }
+       ],
+       "button_label": "🔍 LLM-resolved"
+      },
+      {
+       "type": "reveal",
+       "content": [
+        {
+         "unit": "pack",
+         "name_en": "Magic Eraser 3 Pack",
+         "quantity": 1,
+         "item_type": "regular",
+         "line_total": 1.45,
+         "name_original": "BORRADOR MAGICO P-3",
+         "inferred_category": "household"
+        },
+        {
+         "unit": "jar",
+         "name_en": "Relish",
+         "quantity": 1,
+         "item_type": "regular",
+         "line_total": 1.7,
+         "name_original": "RELISH",
+         "inferred_category": "sauces"
+        }
+       ],
+       "button_label": "🆕 New items"
+      },
+      {
+       "type": "actions",
+       "buttons": [
+        {
+         "label": "Apply",
+         "style": "primary",
+         "action": "confirm"
+        },
+        {
+         "label": "Skip inventory",
+         "style": "default",
+         "action": "cancel"
+        }
+       ]
+      }
+     ],
+     "gate_id": "6a5db8e9-83eb-4907-a2fa-f3268513af72",
+     "option_source": "static"
+    },
+    "traceId": "b453ef1d-ce82-4561-8af7-c2e6829f6a25",
+    "gate_type": "form",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:28:41.897Z",
+   "session_id": null
+  },
+  {
+   "id": "1080",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "GATE_ANSWERED",
+   "payload": {
+    "type": "GATE_ANSWERED",
+    "label": "Apply",
+    "gateId": "6a5db8e9-83eb-4907-a2fa-f3268513af72",
+    "changes": 1,
+    "traceId": "da0c2443-3a8a-4aea-b017-206786ea0e4c",
+    "answeredIn": "web",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:29:48.849Z",
+   "session_id": null
+  },
+  {
+   "id": "1081",
+   "provider": "web",
+   "channel": "711b35a0-e0b1-7058-0a58-17343596bba9",
+   "thread_id": null,
+   "workflow_run_id": 1143,
+   "message_type": "HUMAN_NOTIFICATION",
+   "payload": {
+    "type": "HUMAN_NOTIFICATION",
+    "format": "markdown",
+    "message": "✅ **Receipt processed.**\n\n**Store:** Mercadona · **Date:** 2026-12-07\n**Category:** Groceries / Food · **Payment:** debit\n**Total:** EUR 69.82\n\n**Inventory:** 22 auto-matched · 3 LLM-resolved · 2 new items created · 7 new aliases learned\n**Consumption:** 24 restocked items adjusted for usage since last purchase · 19 consumption rate(s) learned · 1 emergency/untracked item(s) restocked without usage tracking\n**Units:** 2 line(s) converted to the item's unit · 0 line(s) held back (unit mismatch, no weight per unit set)",
+    "traceId": "da0c2443-3a8a-4aea-b017-206786ea0e4c",
+    "workflowRunId": 1143
+   },
+   "created_at": "2026-12-07T15:30:05.339Z",
+   "session_id": null
+  }
+ ]
+}

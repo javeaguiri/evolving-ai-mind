@@ -20,10 +20,11 @@ import { createSession, safeReturnPath, SignInRequired, AuthUnavailable, REFRESH
 import { createApiClient, ApiError } from '../../src/ui/web/app/api/client.mjs';
 import { matchPath, matchLocation }  from '../../src/ui/web/app/router.mjs';
 import { formatValue, isNumericColumn }   from '../../src/ui/web/app/records/format.mjs';
-import { rowsRequest, appendPage, mergeColumns, titleColumn, initialView, viewKey } from '../../src/ui/web/app/records/query.mjs';
+import { rowsRequest, appendPage, mergeColumns, titleColumn, initialView, viewKey, scrollToShow } from '../../src/ui/web/app/records/query.mjs';
 import { inputsOf, initialValues, isChanged, fieldProblems, formValues, answerFor, gridOf, gridSections, moveCell, listColumns, revealContent } from '../../src/ui/web/app/gates/gate.mjs';
 import { liveScript, isNewBuild } from '../../src/ui/web/app/shell/version.mjs';
-import { runName, panelWorkflows, foldPoint, addMessages, addRunsPage, threadDelay, isActive, isWorking, THREAD_POLL_MS, THREAD_POLL_MAX_MS } from '../../src/ui/web/app/runs/runs.mjs';
+import { runName, panelWorkflows, foldPoint, addMessages, addRunsPage, threadDelay, isActive, isWorking, readThread, THREAD_POLL_MS, THREAD_POLL_MAX_MS } from '../../src/ui/web/app/runs/runs.mjs';
+import { toInboxPage }       from '../../src/proc/inbox.mjs';
 import { pageItems, domainItems, sectionOf, currentItem, gateHeadline, relativeAge, pollDelay, POLL_MS, POLL_MAX_MS } from '../../src/ui/web/app/shell/nav.mjs';
 import { mergeConversation } from '../../src/proc/minds-eye-sessions.mjs';
 import { toRunsPage }        from '../../src/proc/runs.mjs';
@@ -462,6 +463,80 @@ describe('runs — names, workflows, the thread\'s messages and pace (§2.4, §4
     assert.deepEqual([0, 1, 2].map(threadDelay), [THREAD_POLL_MS, THREAD_POLL_MS * 2, THREAD_POLL_MS * 4]);
     assert.equal(threadDelay(40), THREAD_POLL_MAX_MS);
   });
+
+  describe('readThread: a question that arrives while the run still reads as working is read at once (run 1143)', () => {
+    const ROWS  = JSON.parse(readFileSync(new URL('../fixtures/inbox-run-1143.json', import.meta.url), 'utf8')).rows;
+    const LIMIT = 50;
+    // The API as the thread meets it: the run's status as each read finds it, the inbox paged by the
+    // real toInboxPage over the rows written so far. GET /gates is PROC's rebuild of the question the
+    // message carries: its gateId and dialog.
+    function replay() {
+      const state = { status: 'running', written: 0 }, calls = [];
+      const api = {
+        async get(path, query = {}) {
+          calls.push(path);
+          if (path === 'runs/1143') return { runId: 1143, status: state.status };
+          if (path === 'inbox') {
+            const after = query.after ?? 0;
+            return toInboxPage(ROWS.slice(0, state.written).filter(r => Number(r.id) > after).slice(0, LIMIT + 1), query.after ?? null, LIMIT);
+          }
+          if (path === 'gates/1143') {
+            const dialog = ROWS.slice(0, state.written).findLast(r => r.message_type === 'HUMAN_GATE').payload.dialog;
+            return { runId: 1143, gateId: dialog.gate_id, dialog };
+          }
+          throw new Error(`unexpected read ${path}`);
+        },
+      };
+      return { state, calls, api };
+    }
+    const EMPTY = { messages: [], cursor: null, gate: null };
+
+    it('the run read as running, then the question written: read again at once, and that read gets the question', async () => {
+      const { state, calls, api } = replay();
+      // 15:26:43.213 the run read as running; 43.297 PROC writes the gate message; 43.716 the inbox read
+      const read = { ...api, async get(path, q) { const r = await api.get(path, q); if (path === 'runs/1143') state.written = 1; return r; } };
+      const first = await readThread(read, 1143, EMPTY);
+      assert.equal(first.again, true);
+      assert.equal(first.gate, null);
+      assert.deepEqual(first.messages.map(m => m.id), [1073]);
+      assert.ok(!calls.includes('gates/1143'));
+
+      state.status = 'awaiting_human_gate';
+      const second = await readThread(api, 1143, first);
+      assert.equal(second.again, false);
+      assert.equal(second.gate.gateId, 'e614efb3-8365-4a23-a214-bdadfd4d24a9');
+      assert.equal(calls.filter(c => c === 'gates/1143').length, 1);
+    });
+
+    it('the run read as waiting with its question: the question read in the same read, nothing more at once', async () => {
+      const { state, api } = replay();
+      Object.assign(state, { status: 'awaiting_human_gate', written: 1 });
+      const read = await readThread(api, 1143, EMPTY);
+      assert.equal(read.again, false);
+      assert.equal(read.gate.gateId, 'e614efb3-8365-4a23-a214-bdadfd4d24a9');
+    });
+
+    it('a question answered, the run working again: its GATE_ANSWERED, or no new message at all, reads at the steady pace', async () => {
+      const { state, api } = replay();
+      Object.assign(state, { status: 'awaiting_human_gate', written: 1 });
+      const waiting = await readThread(api, 1143, EMPTY);
+      Object.assign(state, { status: 'running' });
+      const quiet = await readThread(api, 1143, { ...waiting, gate: null });
+      assert.equal(quiet.again, false, 'the held question is not new');
+      state.written = 2;
+      const answered = await readThread(api, 1143, quiet);
+      assert.equal(answered.messages.at(-1).messageType, 'GATE_ANSWERED');
+      assert.equal(answered.again, false);
+    });
+
+    it('a finished run read with its last message: nothing more', async () => {
+      const { state, api } = replay();
+      Object.assign(state, { status: 'completed', written: ROWS.length });
+      const read = await readThread(api, 1143, EMPTY);
+      assert.equal(read.again, false);
+      assert.equal(read.messages.length, ROWS.length);
+    });
+  });
 });
 
 describe('gates — the answer Slack sends, checked before it is sent (§5)', () => {
@@ -857,6 +932,37 @@ describe('components and catalog', () => {
     assert.equal((body('grid', {}, BODY.rows[1]).match(/aria-selected/g) ?? []).length, 1);
   });
 
+  describe('back from a document to the same place in the grid (§6.2.3), on the Inventory page panel\'s live read', () => {
+    const LIVE   = JSON.parse(readFileSync(new URL('../fixtures/source-rows-inventory.json', import.meta.url), 'utf8'));
+    const PANEL  = { entity: 'Inventory', columns: ['name', 'quantity', 'unit', { name: 'target_quantity', label: 'Target' }, 'item_type'], order_by: 'name ASC', title_column: 'name' };
+    const grid   = marked => ui.renderToString(ui.createElement(ui.RecordsBody, {
+      config: PANEL, body: LIVE, where: { locale: 'en', timeZone: 'Europe/Madrid' }, onOpen() {}, marked,
+    }));
+
+    it('an entity panel that names its columns reads each row\'s id, which its row opens by; a table\'s does not', () => {
+      assert.equal(rowsRequest(PANEL).query.columns, 'id,name,quantity,unit,target_quantity,item_type');
+      assert.equal(rowsRequest({ source: 'PGD_Things', columns: ['title'] }).query.columns, 'title');
+      assert.ok(LIVE.rows.every(r => Number.isInteger(r.id)), 'the live read carries the id asked for');
+    });
+
+    it('the row whose document was open is marked, and only it; the id is not drawn as a column', () => {
+      const row  = LIVE.rows[57];
+      const html = grid(row.id);
+      assert.equal((html.match(/aria-selected="true"/g) ?? []).length, 1);
+      assert.match(html, new RegExp(`<tr tabindex="0" aria-selected="true"><td>${row.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/&/g, '&amp;')}</td>`));
+      assert.doesNotMatch(html, /data-col="id"/);
+      assert.doesNotMatch(grid(null), /aria-selected/);
+    });
+
+    it('scrollToShow: a row in view below the heading stays put; one above or below is centred', () => {
+      const list = { scrollTop: 1200, height: 448, head: 36 };
+      assert.equal(scrollToShow({ ...list, rowTop: 200, rowHeight: 33 }), 1200, 'in view');
+      assert.equal(scrollToShow({ ...list, rowTop: 20, rowHeight: 33 }), 1200 + 20 - 36 - (448 - 36 - 33) / 2, 'under the heading');
+      assert.equal(scrollToShow({ ...list, rowTop: 900, rowHeight: 33 }), 1200 + 900 - 36 - (448 - 36 - 33) / 2, 'below');
+      assert.equal(scrollToShow({ ...list, scrollTop: 0, rowTop: 10, rowHeight: 33 }), 0, 'never above the top');
+    });
+  });
+
   it('a read with more ends on Show more inside its scroll, which reads on (item 9); none without onMore or more', () => {
     const paged = (view, extra = {}, paging) => ui.renderToString(ui.createElement(ui.RecordsBody, {
       config: CONFIG, body: { ...BODY, ...extra }, where: { locale: 'en', timeZone: 'Europe/Madrid' }, onOpen() {}, onMore() {}, paging,
@@ -926,6 +1032,26 @@ describe('components and catalog', () => {
     const gateOf  = (gate_type, fields) => ({ runId: 5, gateId: 'g-1', gate_type, dialog: { fields: [{ type: 'typography', value: '**Pick** one' }, ...fields] } });
     const actions = (...buttons) => ({ type: 'actions', buttons });
     const draw    = gate => ui.renderToString(ui.createElement(ui.Gate, { gate, context: CONTEXT, onAnswered() {}, onMoved() {} })).replace(/<!-- -->/g, '');
+
+    it('a long pick-several field (§5.4): every choice in the list, the picks above it with × each — review_inventory\'s live gate given every item', () => {
+      const live  = JSON.parse(readFileSync(new URL('../fixtures/gate-review-inventory-pick.json', import.meta.url), 'utf8'));
+      const picks = [live.wholeSet[0].value, live.wholeSet[120].value];
+      const gate  = { ...live.gate, dialog: { ...live.gate.dialog, fields: live.gate.dialog.fields.map(f => (f.name === 'selected_ids' ? { ...f, options: live.wholeSet, initial: picks } : f)) } };
+      const html  = draw(gate);
+      assert.equal((html.match(/<input type="checkbox" name="selected_ids"/g) ?? []).length, live.wholeSet.length, 'every choice, no page');
+      const above = html.slice(html.indexOf('<div class="picked"'), html.indexOf('<span role="group" id="f-selected_ids"'));
+      assert.match(above, /^<div class="picked" aria-label="Picked \(2\)">/);
+      for (const v of picks) {
+        const label = live.wholeSet.find(o => o.value === v).label.replace(/&/g, '&amp;');
+        assert.ok(above.includes(`<span class="chip">${label}<button type="button" aria-label="Take off ${label}">×</button></span>`), label);
+      }
+      const pagers = h => (h.match(/Next|Prev/g) ?? []).length;
+      assert.equal(pagers(html), pagers(draw(live.gate)), 'no page buttons of the renderer\'s own — only those the workflow still sends');
+      // The live page of 50 — still past 10 — shows the picked row empty; a short list has none.
+      assert.match(draw(live.gate), /<div class="picked" aria-label="Picked \(0\)"><span class="none">Nothing picked yet — tick items in the list below\.<\/span><\/div>/);
+      const short = JSON.parse(readFileSync(new URL('../fixtures/gate-process-receipt-aliases.json', import.meta.url), 'utf8'));
+      assert.doesNotMatch(draw(short), /class="picked"/);
+    });
 
     it('a pick-several field: a tick box per choice, each label whole — process_receipt\'s alias gate as it reached the inbox', () => {
       // PGC_UiMessage 681 (run 1103, 2026-11): its alias picker, a native multiple select until Sprint 20 item 8.
@@ -1168,6 +1294,13 @@ describe('components and catalog', () => {
       assert.match(html, /<div class="msg gate waiting"><p class="plain">I’ve used up this round’s time/);
       assert.match(html, /Waiting for your answer\./);
       assert.match(convo({ messages: [{ ...gate, payload: { gate_type: 'minds_eye_continue_gate', atSeq: 6 } }] }), /I’ve reached my turn limit/);
+    });
+
+    it('a continue gate after a cut-off response says it was not kept — session 1467\'s gate (PGC_UiMessage 1344) as it now comes', () => {
+      const gate = her(56, { type: 'HUMAN_GATE', atSeq: 56, reason: 'cut_off', gate_type: 'minds_eye_continue_gate', sessionId: 1467, afterTruncation: true, resetActionCount: false }, '2026-12-13T13:22:25.568Z', 'HUMAN_GATE');
+      const html = convo({ session: { ...S, gate: { kind: 'continue', atSeq: 56 } }, messages: [gate] });
+      assert.match(html, /<p class="plain">My last reply was too long and was cut off, so it wasn’t kept — everything before it is saved\./);
+      assert.doesNotMatch(html, /nothing has gone wrong/);
     });
 
     it('Working… while she works; the lost-replies notice only on a session older than the inbox', () => {

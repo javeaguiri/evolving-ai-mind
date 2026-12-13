@@ -26,8 +26,9 @@ function columnSpecs(config) {
  * The query for GET /sources/{source}/rows. With `columns` named, only those are read — and any a
  * currency or a record's title needs besides, the currency column from the panel's own format or
  * the column's description (§6.3.1), hidden or not: the view formats with it, so the view asks for
- * it. With none, the read's own default (every readable column). Read for editing, each row also
- * carries its `id` and version: an edit addresses a row by both.
+ * it. With none, the read's own default (every readable column). An entity's row carries its `id`:
+ * it opens as its document by it, and is marked by it on coming back (§6.2.3). Read for editing,
+ * each row also carries its `id` and version: an edit addresses a row by both.
  *
  * @param {object} config  A records panel's config
  * @param {number} [offset] Rows already read — the next page starts after them
@@ -43,7 +44,7 @@ export function rowsRequest(config, offset = 0, withVersion = false, described =
   const specs  = columnSpecs(config);
   const byName = new Map(described.map(c => [c.name, c]));
   const names  = specs && [...new Set([
-    ...(withVersion ? ['id'] : []),
+    ...(withVersion || config.entity ? ['id'] : []),
     ...specs.map(s => s.name),
     ...specs.map(s => s.currency_column ?? (s.currency === undefined ? byName.get(s.name)?.currency_column : undefined)).filter(Boolean),
     ...[config.title_column].filter(Boolean),
@@ -147,6 +148,19 @@ export function initialView(config, remembered) {
  */
 export function domainPanels(sources) {
   return sources.map(s => ({ id: s.source, kind: 'records', width: 'full', title: s.label, config: { source: s.source } }));
+}
+
+/**
+ * Where a scrolled list stands so that a row in it is in view (§6.2.3): unchanged when the row is
+ * already in view below the list's sticky heading, else the row centred. Pure: every measure is in
+ * pixels, `rowTop` from the list's own top edge as drawn now.
+ *
+ * @param {{ scrollTop: number, height: number, head: number, rowTop: number, rowHeight: number }} at
+ * @returns {number} The list's scrollTop
+ */
+export function scrollToShow({ scrollTop, height, head, rowTop, rowHeight }) {
+  if (rowTop >= head && rowTop + rowHeight <= height) return scrollTop;
+  return Math.max(0, scrollTop + rowTop - head - (height - head - rowHeight) / 2);
 }
 
 /** Where the viewer's choice is kept, per panel, in this browser (§4.2). */
