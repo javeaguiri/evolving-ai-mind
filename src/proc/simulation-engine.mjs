@@ -55,10 +55,11 @@ export function countGroupHeadings(fields) {
 // budget: past them Slack rejects the whole message, so the gate never posts and the run
 // wedges waiting for a click on something that was never rendered. The authority is
 // callback.mjs's constant of the same name; this copy exists because simulation-engine is
-// a pure PROC module and may not import the experience tier to ask.
+// a pure PROC module and may not import the experience tier to ask. A multi_select has no
+// cap: every surface draws a long one within its own limits (Slack pages it, the web lists
+// it whole — docs/arch-web-app.md §5.4), so its whole set is what a workflow should give.
 const WIDGET_OPTION_LIMIT = {
   select:       100,
-  multi_select: 100,
   radio:        10,
   checkbox:     10,
 };

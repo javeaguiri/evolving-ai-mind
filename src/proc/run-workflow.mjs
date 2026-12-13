@@ -42,7 +42,7 @@ import { resolveOutputWrites }  from './state-utils.mjs';
 import { extractTemplateRefs }  from './simulation-engine.mjs';
 import { shouldWriteEpisodicMemory } from './memory-writer.mjs';
 import { resolveRunLabel }      from './workflow-display.mjs';
-import { inputsOf, countChanges } from '../shared/form-changes.mjs';
+import { inputsOf, countChanges, initialValues, withPage } from '../shared/form-changes.mjs';
 
 // ---------------------------------------------------------------------------
 // HTTP entry point
@@ -82,19 +82,20 @@ export async function handle(req) {
 // ---------------------------------------------------------------------------
 
 export async function dispatchSqs(message) {
-  const { action, workflowRunId, gateId, slackUserId, userResponse, responseData, message_ts, answeredIn, traceId, stepExecutionId } = message;
+  const { action, workflowRunId, gateId, slackUserId, userResponse, responseData, message_ts, answeredIn, pages, traceId, stepExecutionId } = message;
   // A scope per message, so one run's sandbox can never reach the next message in the batch.
-  return sandboxScope(() => dispatch({ action, workflowRunId, gateId, slackUserId, userResponse, responseData, message_ts, answeredIn, traceId, source: 'sqs', stepExecutionId }));
+  return sandboxScope(() => dispatch({ action, workflowRunId, gateId, slackUserId, userResponse, responseData, message_ts, answeredIn, pages, traceId, source: 'sqs', stepExecutionId }));
 }
 
 // ---------------------------------------------------------------------------
 // Core dispatch
 // ---------------------------------------------------------------------------
 
-async function dispatch({ action, workflowRunId, gateId, slackUserId, userResponse, responseData, message_ts, answeredIn, traceId, source, stepExecutionId }) {
+async function dispatch({ action, workflowRunId, gateId, slackUserId, userResponse, responseData, message_ts, answeredIn, pages, traceId, source, stepExecutionId }) {
   switch (action) {
     case 'execute_top': return executeTop({ workflowRunId, traceId, source, stepExecutionId });
     case 'resume_gate': return resumeGate({ workflowRunId, gateId, slackUserId, userResponse, responseData, message_ts, answeredIn, traceId, source });
+    case 'page_gate':   return pageGate({ workflowRunId, gateId, slackUserId, responseData, pages, message_ts, traceId });
     case 'resume_llm':  return resumeLlm({ workflowRunId, traceId });
     case 'cancel':      return cancelRun({ workflowRunId, traceId });
     default:
@@ -595,6 +596,13 @@ async function resumeGate({ workflowRunId, gateId, slackUserId, userResponse, re
   }
 
   const { gate_type: gateType, step_ref: stepRef, local_state: localState } = frame;
+
+  // A form a surface answered a page at a time (arch-web-app.md §5.4): the picks held from its other
+  // pages put together with this one, so the workflow reads every pick, as from one unpaged form.
+  if (gateType === 'form' && responseData?.shown) {
+    const { shown, ...rest } = responseData;
+    responseData = { ...rest, formValues: withPage(heldValues(frame), rest.formValues ?? {}, shown) };
+  }
 
   console.info('run-workflow: resume_gate', {
     workflowRunId: run.id, gateType, userResponse, traceId,
@@ -1793,6 +1801,48 @@ export function gateAnsweredMessage(run, frame, { option, userResponse, response
 async function sendGateAnswered(run, frame, answer) {
   const message = gateAnsweredMessage(run, frame, answer);
   if (message) await enqueueCallback(run.callback, message);
+}
+
+/**
+ * What a gate holds for a surface that pages it (arch-web-app.md §5.4): its draft, when the draft is
+ * this gate's, else the values its form opened on.
+ */
+export function heldValues(frame) {
+  if (frame?.draft && frame.draft.gate_id === frame.gate_id) return frame.draft.formValues ?? {};
+  return initialValues(inputsOf(buildDialog(frame.step_ref ?? {}, frame.local_state ?? {})));
+}
+
+/**
+ * Another page of a gate whose pick-several field a surface pages itself (arch-web-app.md §5.4).
+ * Not an answer: the run stays at its gate. This page is put together with what is held, held as
+ * the gate's draft, and the gate is sent again for the page asked (GATE_PAGE). A click on a gate the
+ * run has moved past is refused and told, as an answer is.
+ */
+async function pageGate({ workflowRunId, gateId, slackUserId, responseData, pages, message_ts, traceId }) {
+  const run   = await loadRun(workflowRunId, traceId);
+  const frame = topFrame(run);
+  if (!frame || frame.type !== 'human_gate' || run.status !== 'awaiting_human_gate' || (gateId && gateId !== frame.gate_id)) {
+    console.warn('run-workflow: page_gate — not the waiting gate', { workflowRunId, gateId, waitingGateId: frame?.gate_id ?? null, traceId });
+    await noticeRefusedClick(run, { gateId, slackUserId, traceId });
+    return { skipped: true, reason: 'gate_moved' };
+  }
+  frame.draft = {
+    gate_id:    frame.gate_id,
+    formValues: withPage(heldValues(frame), responseData?.formValues ?? {}, responseData?.shown ?? {}),
+  };
+  await updateRows('PGC_WorkflowRun', [{ column: 'id', op: 'eq', value: run.id }], { stack: run.stack });
+  await enqueueCallback(run.callback, {
+    type:          'GATE_PAGE',
+    workflowRunId: run.id,
+    gate_type:     frame.gate_type,
+    dialog:        { ...buildDialog(frame.step_ref ?? {}, frame.local_state ?? {}), gate_id: frame.gate_id },
+    draft:         frame.draft.formValues,
+    pages:         pages ?? {},
+    replaces_ts:   message_ts ?? null,
+    traceId,
+  });
+  console.info('run-workflow: page_gate — draft held, page sent', { workflowRunId, pages, traceId });
+  return { action: 'paged' };
 }
 
 async function noticeRefusedClick(run, click) {

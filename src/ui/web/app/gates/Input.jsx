@@ -7,13 +7,18 @@
 // option valued '' the standard "none". A number is a text box with the numeric keyboard — the
 // shared rule reads a decimal comma, which a number input would refuse. A pick-several field is a
 // list of tick boxes, each choice's label whole however long, the list scrolling only downwards —
-// never a native multiple select, which cuts a long label on a phone. `bare` draws the control
-// alone, for a grid cell, with its label kept for a screen reader.
+// never a native multiple select, which cuts a long label on a phone. Past PICKED_ABOVE choices its
+// picks are also shown above the list, each with × to take it off, so they stay in sight however
+// far the list scrolls (§5.4) — any pick-several field, whatever its workflow does with the picks.
+// `bare` draws the control alone, for a grid cell, with its label kept for a screen reader.
 
 import { useTranslation } from 'react-i18next';
 import { numberRule, readNumber } from '../../../../shared/number-rule.mjs';
 
 const NATIVE = { date: 'date', time: 'time', datetime: 'datetime-local', text: 'text' };
+
+/** Past this many choices, a pick-several field shows its picks above its list (§5.4). */
+export const PICKED_ABOVE = 10;
 
 /**
  * @param {object} props
@@ -53,8 +58,23 @@ export function Input({ field, value, problem, onChange, disabled, bare = false,
         </select>
       );
       break;
-    case 'multi_select':
+    case 'multi_select': {
+      const labelOf = v => options.find(o => o.value === v)?.label ?? v;
+      const picked  = !bare && options.length > PICKED_ABOVE && (
+        <div className="picked" aria-label={t('gate.picked', { count: value.length })}>
+          {value.length === 0
+            ? <span className="none">{t('gate.nothingPicked')}</span>
+            : value.map(v => (
+              <span key={v} className="chip">{labelOf(v)}
+                <button type="button" disabled={disabled} aria-label={t('gate.unpick', { label: labelOf(v) })}
+                  onClick={() => onChange(value.filter(x => x !== v))}>×</button>
+              </span>
+            ))}
+        </div>
+      );
       control = (
+        <>
+        {picked}
         <span role="group" id={id} className="picks" aria-labelledby={bare ? undefined : `${id}-l`} aria-label={bare ? field.label : undefined}
           aria-invalid={problem ? true : undefined}>
           {options.map(o => (
@@ -65,8 +85,10 @@ export function Input({ field, value, problem, onChange, disabled, bare = false,
             </label>
           ))}
         </span>
+        </>
       );
       break;
+    }
     case 'radio':
       control = (
         <span role="radiogroup" aria-labelledby={`${id}-l`} className="opts">

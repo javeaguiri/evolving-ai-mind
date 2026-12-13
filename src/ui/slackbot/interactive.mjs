@@ -29,7 +29,7 @@ import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
 import { WebClient }                     from '@slack/web-api';
 import { ok, err }                       from '../../shared/lambda-utils.mjs';
 import { randomUUID }                    from 'crypto';
-import { FORM_BLOCK_PREFIX, LIST_ID_BLOCK_PREFIX, collectFormValues, collectListIdValue, invalidNumberFields, collectNoviaAnswers, preservedContentBlocks } from './form-fields.mjs';
+import { FORM_BLOCK_PREFIX, LIST_ID_BLOCK_PREFIX, collectShownChoices, collectFormValues, collectListIdValue, invalidNumberFields, collectNoviaAnswers, preservedContentBlocks } from './form-fields.mjs';
 
 const sqs   = new SQSClient({});
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
@@ -146,6 +146,12 @@ export async function handle(req) {
   // only (abort / call_live / use_recorded[+sessionId]); routes to REPLAY_RESUME, not resume_gate.
   if (buttonValue.action === 'llm_break_resolution') {
     return handleLlmBreakResolution(buttonValue, payload, req.correlationId);
+  }
+
+  // ‹ Prev / Next › under a pick-several box this tier pages (docs/arch-web-app.md §5.4) — a page
+  // click, never an answer: /proc holds this page with the rest and sends the page asked.
+  if (buttonValue.page) {
+    return handleGatePage(buttonValue, payload, req.correlationId);
   }
 
   // gateId names the gate the button was drawn for; resumeGate refuses it once the run has moved on.
@@ -272,12 +278,17 @@ export async function handle(req) {
     }
   }
 
+  // Each pick-several box's choices as drawn: on a paged box, this page's, so /proc puts the picks
+  // held from the other pages together with these (§5.4).
+  const shown = formValues ? collectShownChoices(payload.message?.blocks) : {};
+
   // Merged into responseData so run-workflow can write them to local_state as needed.
   const mergedResponseData = {
     ...(responseData ?? {}),
     ...(inputValue    ? { inputValue }    : {}),
     ...(selectedValue ? { selectedValue } : {}),
     ...(formValues    ? { formValues }    : {}),
+    ...(Object.keys(shown).length ? { shown } : {}),
   };
 
   const slackUserId   = payload.user?.id;
@@ -388,6 +399,46 @@ export async function handle(req) {
     }
   }
 
+  return { statusCode: 200, body: '' };
+}
+
+/**
+ * A page click on a pick-several box this tier pages (§5.4): this page's state and the choices it
+ * drew go to /proc as WORKFLOW_STEP page_gate, on the queue an answer takes; /proc holds them as the
+ * gate's draft and sends GATE_PAGE, which posts the page asked and deletes this message. Nothing
+ * here knows what the choices are.
+ */
+export function pageGateMessage(buttonValue, payload, traceId) {
+  const channel  = payload.channel?.id;
+  const threadId = payload.container?.message_ts ?? payload.message?.ts;
+  return {
+    type:          'WORKFLOW_STEP',
+    action:        'page_gate',
+    workflowRunId: buttonValue.workflowRunId,
+    ...(buttonValue.gateId && { gateId: buttonValue.gateId }),
+    responseData:  {
+      formValues: collectFormValues(payload.state?.values ?? {}) ?? {},
+      shown:      collectShownChoices(payload.message?.blocks),
+    },
+    pages:         buttonValue.pages ?? {},
+    message_ts:    threadId,
+    slackUserId:   payload.user?.id,
+    callback:      { provider: 'slack', channel, threadId },
+    traceId,
+    enqueuedAt:    new Date().toISOString(),
+  };
+}
+
+async function handleGatePage(buttonValue, payload, correlationId) {
+  const traceId = correlationId || randomUUID();
+  if (!buttonValue.workflowRunId) return err(400, 'Page button must carry workflowRunId', correlationId);
+  try {
+    await sqs.send(new SendMessageCommand({ QueueUrl: process.env.SQS_WORKFLOW_URL, MessageBody: JSON.stringify(pageGateMessage(buttonValue, payload, traceId)) }));
+  } catch (error) {
+    console.error('interactive: page_gate enqueue failed', { error: error.message, traceId });
+    return err(500, `SQS enqueue failed: ${error.message}`, correlationId);
+  }
+  console.info('interactive: page_gate enqueued', { workflowRunId: buttonValue.workflowRunId, page: buttonValue.page, traceId });
   return { statusCode: 200, body: '' };
 }
 

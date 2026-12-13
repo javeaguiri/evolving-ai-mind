@@ -21,7 +21,7 @@
 
 import { randomUUID }        from 'node:crypto';
 import { WebClient }         from '@slack/web-api';
-import { FORM_BLOCK_PREFIX, EMPTY_OPTION_VALUE, listIdBlockId, numberActionId, NOVIA_ANSWER_PREFIX, NOVIA_COMMENT_PREFIX, NOVIA_NOTE_BLOCK, preservedContentBlocks } from './form-fields.mjs';
+import { FORM_BLOCK_PREFIX, FORM_PAGER_PREFIX, EMPTY_OPTION_VALUE, listIdBlockId, numberActionId, NOVIA_ANSWER_PREFIX, NOVIA_COMMENT_PREFIX, NOVIA_NOTE_BLOCK, preservedContentBlocks } from './form-fields.mjs';
 import { summariseWorkflowError } from '../shared/workflow-error.mjs';
 import { formatColumnHeader }    from '../shared/column-header.mjs';
 
@@ -161,6 +161,10 @@ async function processRecord(record) {
 
       case 'GATE_ANSWERED':
         await postGateAnswered(message);
+        break;
+
+      case 'GATE_PAGE':
+        await postGatePage(message);
         break;
 
       default:
@@ -714,6 +718,35 @@ async function postGateAnswered(message) {
     await slack.chat.update({ channel: callback.channel, ts: m.ts, text: m.text ?? '', blocks: [...preservedContentBlocks(m.blocks), answered] });
   }
   console.info('callback: GATE_ANSWERED — buttons replaced', { workflowRunId, gateId, messages: found.length, traceId });
+}
+
+/**
+ * GATE_PAGE — another page of a gate whose pick-several field this tier pages (§5.4): the gate
+ * drawn on the page asked, each field opening on the draft /proc holds, posted in the run's thread;
+ * the message clicked is then deleted (chat.update is unreliable on a message holding input blocks).
+ */
+export function gatePageDialog(dialog, draft = {}) {
+  return {
+    ...dialog,
+    fields: (dialog?.fields ?? []).map(f => (f.type === 'input' && Object.prototype.hasOwnProperty.call(draft ?? {}, f.name) ? { ...f, initial: draft[f.name] } : f)),
+  };
+}
+
+async function postGatePage(message) {
+  const { callback, gate_type: gateType, dialog, draft, pages, replaces_ts: replacesTs, workflowRunId, traceId } = message;
+  const blocks = dialogToBlocks(gatePageDialog(dialog, draft), workflowRunId, gateType, pages);
+  blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `runId: ${workflowRunId} | traceId: ${traceId}` }] });
+  const fallbackText = dialog?.fields?.find(f => f.type === 'typography')?.value ?? 'Workflow gate — please review and respond.';
+  if (await refuseOversizedGate({ callback, blocks, gateType, workflowRunId, traceId })) return;
+  await routeCallback(callback, fallbackText, blocks);
+  if (replacesTs && callback?.channel) {
+    try {
+      await slack.chat.delete({ channel: callback.channel, ts: replacesTs });
+    } catch (error) {
+      console.warn('callback: GATE_PAGE — the page clicked could not be deleted', { error: error.message, workflowRunId, traceId });
+    }
+  }
+  console.info('callback: GATE_PAGE posted', { workflowRunId, pages, traceId });
 }
 
 async function postWorkflowError(message) {
@@ -1448,13 +1481,22 @@ export function buildListSections(items, parentHeading) {
 // with invalid_blocks, so the gate never posts and the run wedges waiting for a click
 // on something that was never rendered. simulation-engine refuses a design that can
 // exceed them (check `gate_too_many_options`); this is the runtime net for a set whose
-// size is only known once the data is read.
+// size is only known once the data is read. A multi_select has no cap here: past its box's
+// ceiling this tier pages it (PICK_BOX_LIMIT, dialogToBlocks), so the workflow gives the whole set.
 export const WIDGET_OPTION_LIMIT = {
   select:       100,
-  multi_select: 100,
   radio:        10,
   checkbox:     10,
 };
+
+// A pick-several box holds at most PICK_BOX_LIMIT choices (Slack's multi_static_select). Past it
+// this tier pages the field itself (docs/arch-web-app.md §5.4): PICK_PAGE_SIZE choices a page,
+// ‹ Prev / Next › under the box, the picks from every page named above it and kept by /proc as the
+// gate's draft between page clicks. Both are this layer's constants; no workflow sets them.
+export const PICK_BOX_LIMIT = 100;
+export const PICK_PAGE_SIZE = 50;
+// The *Picked* line is one context element (3000 characters); past this it names how many more.
+const PICKED_TEXT_LIMIT = 2800;
 
 // buildInputElement — the one place a UI-agnostic form field type becomes a Slack
 // element. /proc never names a Slack widget; it says 'date' and this decides that
@@ -1690,7 +1732,55 @@ function buildObjectArrayTable(items) {
   return [header, sep, ...rows].join('\n');
 }
 
-export function dialogToBlocks(dialog, workflowRunId, gateType) {
+/** One page of a paged pick-several field's choices. */
+function pageOf(options, page) {
+  return options.slice(page * PICK_PAGE_SIZE, (page + 1) * PICK_PAGE_SIZE);
+}
+
+/**
+ * Above a paged pick-several box (§5.4): every pick, from every page, by its option's label, and
+ * which choices this page holds. Labels are the workflow's own; this tier names nothing of them.
+ */
+export function pickPageHead(field, page) {
+  const options = field.options ?? [];
+  const picked  = (Array.isArray(field.initial) ? field.initial : field.initial == null || field.initial === '' ? [] : [field.initial]).map(String);
+  const labels  = options.filter(o => picked.includes(String(o.value))).map(o => String(o.label));
+  let text = labels.join(', ');
+  if (text.length > PICKED_TEXT_LIMIT) {
+    let shown = 0, used = 0;
+    while (shown < labels.length && used + labels[shown].length + 2 <= PICKED_TEXT_LIMIT - 24) used += labels[shown++].length + 2;
+    text = `${labels.slice(0, shown).join(', ')} … and ${labels.length - shown} more`;
+  }
+  const from = page * PICK_PAGE_SIZE;
+  const to   = Math.min(from + PICK_PAGE_SIZE, options.length);
+  return [
+    { type: 'context', elements: [{ type: 'mrkdwn', text: `*Picked (${labels.length}):* ${labels.length ? escapeMrkdwn(text) : 'none yet'}` }] },
+    { type: 'context', elements: [{ type: 'mrkdwn', text: `Items ${from + 1}–${to} of ${options.length}` }] },
+  ];
+}
+
+/** ‹ Prev / Next › under a paged pick-several box: a page click, never an answer (interactive.mjs). */
+export function pickPager(field, page, paged, workflowRunId, gateRef = {}) {
+  const last = Math.ceil((field.options ?? []).length / PICK_PAGE_SIZE) - 1;
+  const button = (label, to) => ({
+    type:      'button',
+    text:      { type: 'plain_text', text: label },
+    action_id: `form_page_${to}_${field.name}`.slice(0, 255),
+    value:     JSON.stringify({ workflowRunId, ...gateRef, page: { field: field.name, to }, pages: { ...paged, [field.name]: to } }),
+  });
+  return {
+    type:     'actions',
+    block_id: `${FORM_PAGER_PREFIX}${workflowRunId}::${field.name}`,
+    elements: [...(page > 0 ? [button('‹ Prev', page - 1)] : []), ...(page < last ? [button('Next ›', page + 1)] : [])],
+  };
+}
+
+/** Text from a workflow, safe inside Slack mrkdwn: & < > escaped as Slack asks. */
+function escapeMrkdwn(text) {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+export function dialogToBlocks(dialog, workflowRunId, gateType, pages = {}) {
   // Every button names the gate it answers (docs/arch-web-app.md §2.2), so a click on a gate the
   // run has moved past is refused by resumeGate instead of being applied to the gate after it.
   const gateRef = dialog?.gate_id ? { gateId: dialog.gate_id } : {};
@@ -1716,6 +1806,15 @@ export function dialogToBlocks(dialog, workflowRunId, gateType) {
     : ACTIONS_ELEMENT_LIMIT;
   const choiceAsDropdown =
     choiceButtons.length > collapseAbove && choiceButtons.length <= SELECT_OPTION_LIMIT;
+
+  // Pick-several fields past the box's ceiling, each on the page asked for (§5.4). Every pager
+  // button carries every paged field's page, so a click on one keeps the others where they are.
+  const paged = Object.fromEntries((dialog?.fields ?? [])
+    .filter(f => f.type === 'input' && f.input_type === 'multi_select' && (f.options ?? []).length > PICK_BOX_LIMIT)
+    .map(f => {
+      const last = Math.ceil(f.options.length / PICK_PAGE_SIZE) - 1;
+      return [f.name, Math.min(Math.max(Number(pages?.[f.name]) || 0, 0), last)];
+    }));
 
   let lastGroup;
   for (const field of (dialog?.fields ?? [])) {
@@ -1808,7 +1907,9 @@ export function dialogToBlocks(dialog, workflowRunId, gateType) {
         // block_id encodes the field name so interactive.mjs can rebuild the answers
         // as a map. '::' separates the run id from the name — names may contain
         // underscores, so an underscore-delimited id could not be split back reliably.
-        const built = buildInputElement(field);
+        const page  = paged[field.name];
+        if (page !== undefined) blocks.push(...pickPageHead(field, page));
+        const built = buildInputElement(page === undefined ? field : { ...field, options: pageOf(field.options, page) });
         if (!built) break;   // unknown field type — nothing to render
         blocks.push({
           type:     'input',
@@ -1823,6 +1924,7 @@ export function dialogToBlocks(dialog, workflowRunId, gateType) {
           // resume and re-renders the gate rather than advancing with a gap.
           optional: field.optional === true,
         });
+        if (page !== undefined) blocks.push(pickPager(field, page, paged, workflowRunId, gateRef));
         break;
       }
 

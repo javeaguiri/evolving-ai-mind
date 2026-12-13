@@ -1428,7 +1428,7 @@ describe('runSimulation — error_summary severity', () => {
     const steps = [
       { step: '1', type: 'js_transform', expression: '(function(){ return []; })()', output_key: 'rows', on_success: '2' },
       { step: '2', type: 'human_gate', gate_type: 'form', message_template: 'pick',
-        fields: [{ name: 'picked', type: 'multi_select', options_key: 'rows' }], on_success: '3' },
+        fields: [{ name: 'picked', type: 'select', options_key: 'rows' }], on_success: '3' },
       { step: '3', type: 'notify', message_template: 'total {{missing_key.count}}', on_success: 'end' },
       { step: 'end', type: 'end' },
     ];

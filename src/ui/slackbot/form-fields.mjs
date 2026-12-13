@@ -31,6 +31,29 @@ export function preservedContentBlocks(blocks) {
 // an underscore-delimited id could not be split back reliably.
 export const FORM_BLOCK_PREFIX = 'form_field_';
 
+// A pick-several box Slack pages itself (docs/arch-web-app.md §5.4) has its ‹ Prev / Next › under it,
+// in an actions block identified the same way: form_pager_<workflowRunId>::<fieldName>.
+export const FORM_PAGER_PREFIX = 'form_pager_';
+
+/**
+ * Each pick-several box's choices as the message drew them — on a paged box, this page's — read
+ * from the message's own blocks. Sent with a page click and with an answer, so /proc can put this
+ * page together with the picks it holds from the others (form-changes.mjs withPage).
+ *
+ * @param {object[]} blocks  payload.message.blocks
+ * @returns {Record<string, string[]>}  { fieldName: [value, …] }
+ */
+export function collectShownChoices(blocks = []) {
+  const shown = {};
+  for (const b of blocks ?? []) {
+    if (b?.type !== 'input' || !String(b.block_id ?? '').startsWith(FORM_BLOCK_PREFIX)) continue;
+    if (b.element?.type !== 'multi_static_select') continue;
+    const name = b.block_id.slice(b.block_id.indexOf('::') + 2);
+    if (name) shown[name] = (b.element.options ?? []).map(o => o.value).filter(v => v !== EMPTY_OPTION_VALUE);
+  }
+  return shown;
+}
+
 // An option whose value is the empty string is the standard way to offer "none" in a
 // form (HTML's <option value="">), but Slack rejects an empty option value and with it
 // the whole message (run 870). callback.mjs renders '' as this token; extractFieldValue

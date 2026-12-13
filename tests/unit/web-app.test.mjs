@@ -1033,6 +1033,26 @@ describe('components and catalog', () => {
     const actions = (...buttons) => ({ type: 'actions', buttons });
     const draw    = gate => ui.renderToString(ui.createElement(ui.Gate, { gate, context: CONTEXT, onAnswered() {}, onMoved() {} })).replace(/<!-- -->/g, '');
 
+    it('a long pick-several field (§5.4): every choice in the list, the picks above it with × each — review_inventory\'s live gate given every item', () => {
+      const live  = JSON.parse(readFileSync(new URL('../fixtures/gate-review-inventory-pick.json', import.meta.url), 'utf8'));
+      const picks = [live.wholeSet[0].value, live.wholeSet[120].value];
+      const gate  = { ...live.gate, dialog: { ...live.gate.dialog, fields: live.gate.dialog.fields.map(f => (f.name === 'selected_ids' ? { ...f, options: live.wholeSet, initial: picks } : f)) } };
+      const html  = draw(gate);
+      assert.equal((html.match(/<input type="checkbox" name="selected_ids"/g) ?? []).length, live.wholeSet.length, 'every choice, no page');
+      const above = html.slice(html.indexOf('<div class="picked"'), html.indexOf('<span role="group" id="f-selected_ids"'));
+      assert.match(above, /^<div class="picked" aria-label="Picked \(2\)">/);
+      for (const v of picks) {
+        const label = live.wholeSet.find(o => o.value === v).label.replace(/&/g, '&amp;');
+        assert.ok(above.includes(`<span class="chip">${label}<button type="button" aria-label="Take off ${label}">×</button></span>`), label);
+      }
+      const pagers = h => (h.match(/Next|Prev/g) ?? []).length;
+      assert.equal(pagers(html), pagers(draw(live.gate)), 'no page buttons of the renderer\'s own — only those the workflow still sends');
+      // The live page of 50 — still past 10 — shows the picked row empty; a short list has none.
+      assert.match(draw(live.gate), /<div class="picked" aria-label="Picked \(0\)"><span class="none">Nothing picked yet — tick items in the list below\.<\/span><\/div>/);
+      const short = JSON.parse(readFileSync(new URL('../fixtures/gate-process-receipt-aliases.json', import.meta.url), 'utf8'));
+      assert.doesNotMatch(draw(short), /class="picked"/);
+    });
+
     it('a pick-several field: a tick box per choice, each label whole — process_receipt\'s alias gate as it reached the inbox', () => {
       // PGC_UiMessage 681 (run 1103, 2026-11): its alias picker, a native multiple select until Sprint 20 item 8.
       const gate  = JSON.parse(readFileSync(new URL('../fixtures/gate-process-receipt-aliases.json', import.meta.url), 'utf8'));
