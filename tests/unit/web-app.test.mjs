@@ -20,7 +20,7 @@ import { createSession, safeReturnPath, SignInRequired, AuthUnavailable, REFRESH
 import { createApiClient, ApiError } from '../../src/ui/web/app/api/client.mjs';
 import { matchPath, matchLocation }  from '../../src/ui/web/app/router.mjs';
 import { formatValue, isNumericColumn }   from '../../src/ui/web/app/records/format.mjs';
-import { rowsRequest, appendPage, mergeColumns, titleColumn, initialView, viewKey } from '../../src/ui/web/app/records/query.mjs';
+import { rowsRequest, appendPage, mergeColumns, titleColumn, initialView, viewKey, scrollToShow } from '../../src/ui/web/app/records/query.mjs';
 import { inputsOf, initialValues, isChanged, fieldProblems, formValues, answerFor, gridOf, gridSections, moveCell, listColumns, revealContent } from '../../src/ui/web/app/gates/gate.mjs';
 import { liveScript, isNewBuild } from '../../src/ui/web/app/shell/version.mjs';
 import { runName, panelWorkflows, foldPoint, addMessages, addRunsPage, threadDelay, isActive, isWorking, readThread, THREAD_POLL_MS, THREAD_POLL_MAX_MS } from '../../src/ui/web/app/runs/runs.mjs';
@@ -930,6 +930,37 @@ describe('components and catalog', () => {
     assert.match(body('grid'), /<div class="tablewrap pbody"><table class="grid">/);
     assert.match(body('grid', {}, BODY.rows[1]), /<tr tabindex="0" aria-selected="true"><td>Shop B<\/td>/);
     assert.equal((body('grid', {}, BODY.rows[1]).match(/aria-selected/g) ?? []).length, 1);
+  });
+
+  describe('back from a document to the same place in the grid (§6.2.3), on the Inventory page panel\'s live read', () => {
+    const LIVE   = JSON.parse(readFileSync(new URL('../fixtures/source-rows-inventory.json', import.meta.url), 'utf8'));
+    const PANEL  = { entity: 'Inventory', columns: ['name', 'quantity', 'unit', { name: 'target_quantity', label: 'Target' }, 'item_type'], order_by: 'name ASC', title_column: 'name' };
+    const grid   = marked => ui.renderToString(ui.createElement(ui.RecordsBody, {
+      config: PANEL, body: LIVE, where: { locale: 'en', timeZone: 'Europe/Madrid' }, onOpen() {}, marked,
+    }));
+
+    it('an entity panel that names its columns reads each row\'s id, which its row opens by; a table\'s does not', () => {
+      assert.equal(rowsRequest(PANEL).query.columns, 'id,name,quantity,unit,target_quantity,item_type');
+      assert.equal(rowsRequest({ source: 'PGD_Things', columns: ['title'] }).query.columns, 'title');
+      assert.ok(LIVE.rows.every(r => Number.isInteger(r.id)), 'the live read carries the id asked for');
+    });
+
+    it('the row whose document was open is marked, and only it; the id is not drawn as a column', () => {
+      const row  = LIVE.rows[57];
+      const html = grid(row.id);
+      assert.equal((html.match(/aria-selected="true"/g) ?? []).length, 1);
+      assert.match(html, new RegExp(`<tr tabindex="0" aria-selected="true"><td>${row.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/&/g, '&amp;')}</td>`));
+      assert.doesNotMatch(html, /data-col="id"/);
+      assert.doesNotMatch(grid(null), /aria-selected/);
+    });
+
+    it('scrollToShow: a row in view below the heading stays put; one above or below is centred', () => {
+      const list = { scrollTop: 1200, height: 448, head: 36 };
+      assert.equal(scrollToShow({ ...list, rowTop: 200, rowHeight: 33 }), 1200, 'in view');
+      assert.equal(scrollToShow({ ...list, rowTop: 20, rowHeight: 33 }), 1200 + 20 - 36 - (448 - 36 - 33) / 2, 'under the heading');
+      assert.equal(scrollToShow({ ...list, rowTop: 900, rowHeight: 33 }), 1200 + 900 - 36 - (448 - 36 - 33) / 2, 'below');
+      assert.equal(scrollToShow({ ...list, scrollTop: 0, rowTop: 10, rowHeight: 33 }), 0, 'never above the top');
+    });
   });
 
   it('a read with more ends on Show more inside its scroll, which reads on (item 9); none without onMore or more', () => {

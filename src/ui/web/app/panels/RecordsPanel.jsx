@@ -31,12 +31,12 @@
 // fitted to its text; on desktop a heading's edge widens or narrows its column, in the grid and
 // the edit grid alike, for as long as the panel is on screen.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation }      from 'react-i18next';
 import { SignInRequired }      from '../auth/session.mjs';
 import { Drawer }              from '../shell/Drawer.jsx';
 import { formatValue, isNumericColumn } from '../records/format.mjs';
-import { rowsRequest, addPageTo, mergeColumns, shownReferences, titleColumn, initialView, viewKey, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
+import { rowsRequest, addPageTo, mergeColumns, shownReferences, titleColumn, initialView, viewKey, scrollToShow, RECORD_VIEWS, DOCUMENT_VIEW } from '../records/query.mjs';
 import { withSchema, canEdit, gridTable, noEdits, hasEdits, setCell, addRow, setAddedCell, dropAdded, toggleRemoved, editProblems,
          writesOf, applySaved, afterConflict, movedRows, cycleNames, readReferences, isLongText, longTextFit } from '../records/edits.mjs';
 import { EditGrid }            from '../records/EditGrid.jsx';
@@ -161,6 +161,8 @@ function useSchema(api, config, locale, onSignInRequired, round) {
  * @param {{ locale: string, timeZone: string }} props.where
  * @param {(row: object) => void} props.onOpen
  * @param {object|null} [props.selected]  The row the record drawer shows
+ * @param {number|string|null} [props.marked]  The id of the row whose document was last open here (§6.2.3)
+ * @param {object} [props.scrollRef]  Set to the grid's scrolling element
  * @param {() => void} [props.onMore]       Reads the next page, when the read has more
  * @param {{ busy: boolean, failed: boolean }} [props.paging]
  * @param {Record<string, {value: string, label: string}[]>} [props.options]  A foreign key's rows, by column: shown by label
@@ -170,7 +172,7 @@ function useSchema(api, config, locale, onSignInRequired, round) {
  * @param {Record<string, number>} [props.widths]  The columns' widths the viewer set (§6.2.2)
  * @param {(column: string, width: number, drawn: Record<string, number>) => void} [props.onResize]  A heading's edge dragged
  */
-export function RecordsBody({ config, body, where, onOpen, selected = null, onMore = null, paging = { busy: false, failed: false }, options = {}, headings = null,
+export function RecordsBody({ config, body, where, onOpen, selected = null, marked = null, scrollRef = null, onMore = null, paging = { busy: false, failed: false }, options = {}, headings = null,
   table = null, widths = {}, onResize = null }) {
   const { t, i18n } = useTranslation();
   const columns = withSchema(mergeColumns(config, body.columns, i18n.language), table);
@@ -197,7 +199,7 @@ export function RecordsBody({ config, body, where, onOpen, selected = null, onMo
 
   return (
     <>
-      <div className="tablewrap pbody">
+      <div className="tablewrap pbody" ref={scrollRef}>
         <table className={sized ? 'grid sized' : 'grid'} style={sized ? { inlineSize: `${tableWidth(widths, shown.map(c => c.name))}px` } : undefined}>
           {sized && <colgroup>{shown.map(c => <col key={c.name} style={{ inlineSize: `${columnWidth(widths, c.name)}px` }} />)}</colgroup>}
           <thead>
@@ -210,7 +212,7 @@ export function RecordsBody({ config, body, where, onOpen, selected = null, onMo
           </thead>
           <tbody>
             {body.rows.map((row, i) => (
-              <tr key={row.id ?? i} tabIndex={0} onClick={() => onOpen(row)} onKeyDown={onKey(row)} aria-selected={row === selected ? 'true' : undefined}>
+              <tr key={row.id ?? i} tabIndex={0} onClick={() => onOpen(row)} onKeyDown={onKey(row)} aria-selected={row === selected || (marked !== null && row.id === marked) ? 'true' : undefined}>
                 {shown.map(c => <td key={c.name} className={numeric(c) ? 'num' : undefined}>{shownCell(row, c)}</td>)}
               </tr>
             ))}
@@ -287,6 +289,9 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   const [saving, setSaving]   = useState(false);
   const [notice, setNotice]   = useState(null);
   const [opened, setOpened]   = useState(null);   // the record a row click opened as a document
+  const [marked, setMarked]   = useState(null);   // the row whose document was open: marked on coming back (§6.2.3)
+  const gridScroll        = useRef(null);         // the grid's scrolling element
+  const returnTo          = useRef(null);         // where the grid stood when a row opened: { scrollTop }
   const added             = useRef(0);
   const gridKey           = choiceKey(pageKey, panel.id);
   const [stored, setStored] = useState(() => readChoice(deviceStore(), gridKey));   // the viewer's sort and filters
@@ -305,7 +310,7 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   const where             = { locale, timeZone };
   const menuColumns       = withSchema(mergeColumns(panel.config, described, i18n.language), schema?.table)
     .filter(c => c.shown).map(c => ({ ...c, kind: columnKind(c) }));
-  const setChoice = next => { setStored(next); writeChoice(deviceStore(), gridKey, next); setMenu(null); };
+  const setChoice = next => { setStored(next); writeChoice(deviceStore(), gridKey, next); setMenu(null); setMarked(null); };
   const menuColumn = menu && menuColumns.find(c => c.name === menu.column);
 
   const columns = state.status === 'ready' ? withSchema(mergeColumns(panel.config, state.body.columns, i18n.language), schema?.table) : [];
@@ -320,9 +325,24 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
   const choose = v => { setView(v); remember(key, v); };
   // An entity's row opens as a document — the record with its child tables; a table's in the drawer.
   const openRow = row => {
-    if (isEntity && row.id !== undefined) { setOpened(row.id); setView(DOCUMENT_VIEW); }
+    if (isEntity && row.id !== undefined) {
+      returnTo.current = { scrollTop: gridScroll.current?.scrollTop ?? 0 };
+      setOpened(row.id); setMarked(row.id); setView(DOCUMENT_VIEW);
+    }
     else setOpen(row);
   };
+  // Back from a document (§6.2.3): the grid's scroll as it was, the row opened brought into view.
+  useLayoutEffect(() => {
+    const list = gridScroll.current;
+    if (shownView === DOCUMENT_VIEW || !returnTo.current || !list) return;
+    list.scrollTop = returnTo.current.scrollTop;
+    returnTo.current = null;
+    const row = list.querySelector('tbody tr[aria-selected="true"]');
+    if (!row) return;
+    const box = list.getBoundingClientRect(), at = row.getBoundingClientRect();
+    list.scrollTop = scrollToShow({ scrollTop: list.scrollTop, height: list.clientHeight, head: list.querySelector('thead')?.offsetHeight ?? 0,
+      rowTop: at.top - box.top, rowHeight: at.height });
+  });
   const startEditing = () => { setEditing(true); setOpen(null); setNotice(null); setTried(false); setRound(r => r + 1); };
   const stopEditing  = () => {
     if (hasEdits(edits) && !window.confirm(t('records.discard'))) return;
@@ -414,7 +434,7 @@ export function RecordsPanel({ pageKey, panel, title, context }) {
       choice, menuFor: menu?.column ?? null, onMenu: (column, at) => setMenu({ column, at }),
       kinds: Object.fromEntries(menuColumns.filter(c => c.kind).map(c => [c.name, c.kind])),
     };
-    body = <RecordsBody config={panel.config} body={state.body} where={where} onOpen={openRow} selected={open}
+    body = <RecordsBody config={panel.config} body={state.body} where={where} onOpen={openRow} selected={open} marked={marked} scrollRef={gridScroll}
       onMore={state.more} paging={state.paging} options={options} headings={headings}
       table={schema?.table ?? null} widths={widths} onResize={onResize} />;
   }
