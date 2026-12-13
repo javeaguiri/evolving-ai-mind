@@ -247,7 +247,9 @@ Full data/SERV API + curl cookbook: `docs/arch-data.md` — PGC schema, SERV end
 
 ## Current State
 
-Sprints 7–22: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-22.md` (outcome, validation, retro).
+Sprints 7–23: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-23.md` (outcome, validation, retro).
+
+**Sprint 23 closed 2026-12-13 → 5 days, branch `sprint/23-web-flow`. 2432 → 2460 unit tests. All ACs met or withdrawn — AC2, AC5, AC7 live, AC8 on read-back and the live Slack run, AC3 by tests, AC1/AC6 by review; AC4 withdrawn (item 2 dropped).** **A long list is the surfaces' to page, never the workflow's.** A question a run waits at drawn whole when it arrives (`readThread`, `questionBeforeWait`). Back from a document, the grid where it was, the opened row marked (`scrollToShow`). Slack pages a pick-several field past 100 choices (50 a page, the picks named above the box) and a single-pick list past 8,000 characters, each page click on the workflow queue (`WORKFLOW_STEP` `page_gate` → `GATE_PAGE`, never in the inbox), the picks held as the gate's draft and put together by `withPage`; the web lists a long pick-several field whole, its picks above it. L1 and the `human_gate` contract drop the pick-several cap; a workflow pages neither. `review_inventory` v16 one field of every item (Novia). `propose_workflow_fix` takes a `description`. A continue gate after a cut-off says so (`cut_off`); `sop_schema_change` probes a constraint in the sandbox. Backlog: files and OCR (§2.3), OVHcloud and open-weight models (§2.4), *Continue in a new session* (§2.5). Spec `arch-web-app.md` v0.17.
 
 **Sprint 22 closed 2026-12-06 → 2 days, branch `sprint/22-novia-pages`. 2398 → 2432 unit tests. All 11 ACs met, seven live, AC4/AC6 by tests, AC1/AC9 by review.** **Novia changes the household's pages, and troubleshoots what a panel shows.** `read_pages` and gated `propose_page_change` — the whole page, checked before her gate and at the write by the editor's own check (`preparePage`), one *Apply*, `created_by 'novia'`, her gate's text the same on web and Slack (`pageChangeLines`); the web draws her change at once from a conversation open there (`pageChanged`), a page made from Slack at the next reload. `check_entity` and gated `propose_entity_fix`, checked by `entityJoinProblems` against the registry's foreign keys; `sop_page_config`, `sop_panel_data`; her data tools refuse `PGC_Page` and `PGC_EntitySchema` (decision AS). She found and fixed the Inventory and `Spendingcategorie` entities herself. A long text two lines in a grid, its column fitted to its text, a cut text's hover a box of the grid's own; a column widened by its heading's edge on desktop, for as long as the panel is on screen. An entity's dates read as dates (`stripVectors`). Her prompts name the project `evolving-ai-mind`. Spec `arch-web-app.md` v0.16.
 
@@ -261,11 +263,11 @@ Sprints 7–22: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-22.
 
 **Sprint 17 closed 2026-11-17 → 3 days, branch `sprint/17-web-front`. 1571 → 1774 unit tests.** The household uses the brain from a web page — Phase 0's front end: the SPA on S3 + CloudFront (`dxghnv4qmxz62.cloudfront.net`), Cognito sign-in with TOTP, `WebApiFunction` an allow-list calling PROC as the token's `sub`; shipped by `dev_scripts/deploy-web.mjs`, not `sam deploy`. Pages of panels from `PGC_Page`; every gate type answered in the browser.
 
-Read `docs/sprints/sprint-22.md` (outcome, retro) before scoping Sprint 23.
+Read `docs/sprints/sprint-23.md` (outcome, retro) before scoping Sprint 24.
 
 ### Open Work
 
-None — Sprint 23 not yet scoped. Candidates: back from a document to the same place in the grid (Javear, backlog); Novia's page change drawn in her gate (decision AP, backlog); *Ask Novia about this*; `chart`/`metric` panels; Novia's domain procedure setting the edit policy, display and stamps (backlog); a person's view presets (backlog); the backlog's web items (custom domain, managing a session's topic).
+None — Sprint 24 not yet scoped. Candidates: *Continue in a new session* (backlog §2.5); files and OCR (§2.3); *Ask Novia about this*; `chart`/`metric` panels; Novia's domain procedure setting the edit policy, display and stamps (backlog); a person's view presets (backlog); the backlog's web items (custom domain, managing a session's topic); paging a long `review_object` or markdown in Slack, and the gridded form's pick-one modal (`arch-web-app.md` §5.4).
 
 ### Deferred
 
@@ -300,7 +302,7 @@ None — Sprint 23 not yet scoped. Candidates: back from a document to the same 
 | `docs/arch-minds-eye.md` | Minds-eye agent — tool catalog, use cases, agentic loop, implementation sequence (Sprint 5) |
 | `docs/arch-home-brain.md` | Home Brain — proposed single-page app: navigation and domain drill-down over REST, workflow execution pushed by the backend as for Slack (console layout, panels, `provider: 'web'` flows, REST resources, phasing) and the multi-tenant flexible-records direction. buildable detail in `arch-web-app.md`; tenancy deferred |
 | `docs/arch-sandbox.md` | The test sandbox — policy, what a sandbox holds, `x-sandbox` routing, Novia's test tools, the uncommitted test copy |
-| `docs/arch-web-app.md` | Web app design, **approved, v0.10; Phase 0 built (Sprint 17)** — platform, `PGC_UiMessage` inbox, `gate_id`, `PGC_Page`, API surface, the shell (top-bar menus, Novia left, pages of panels and widgets), gate rendering incl. the editable grid, renderer-owned ceilings, domain views, phases, security, languages |
+| `docs/arch-web-app.md` | Web app design, **approved, v0.17; Phase 0 built (Sprint 17)** — platform, `PGC_UiMessage` inbox, `gate_id`, `PGC_Page`, API surface, the shell (top-bar menus, Novia left, pages of panels and widgets), gate rendering incl. the editable grid, renderer-owned ceilings, domain views, phases, security, languages |
 
 ### Process and reference
 

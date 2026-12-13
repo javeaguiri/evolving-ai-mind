@@ -1,6 +1,6 @@
-# Sprint 23 — The web keeps up with you: a gate drawn at once, a grid where you left it, a page change you can see
+# Sprint 23 — The web keeps up with you: a gate drawn at once, a grid where you left it, a long list paged by the surfaces
 
-**Status: ACTIVE — opened 2026-12-08.** Scope chosen by Javear at "start sprint": the gate-delay fix
+**Status: CLOSED — 2026-12-08 to 2026-12-13, four sessions.** Scope chosen by Javear at "start sprint": the gate-delay fix
 found at session open (2026-12-08), Novia's page change drawn in her gate (Sprint 22 decision AP),
 and back from a document to the same place in the grid. The prior sprint's retro is
 `docs/sprints/sprint-22.md`.
@@ -93,4 +93,67 @@ CloudFront serves and every row in `evo_mind` searched: clean. The request came 
 `easypoller.com/s/…/base.min.js`, which the site never loads. The cause was the browser extension
 Foxified, which Javear removed; the site runs clean.
 
-**Next session starts here:** Javear may add more UI usability items. Then the designs and mock-ups for items 2, 3 and 4 (AC1); item 4's design must settle a `multi_select` past Slack's 100 choices. Item 1 can be built at once (Execution, no design needed).
+**Session 4 — 2026-12-13.** Backlog §2.3 (files and OCR) and §2.4 (OVHcloud, open-weight models)
+added from Javear's AI interest group presentation. Item 1 built and shown live (AC2). Item 2
+dropped. Item 3 built at Javear's minimum and confirmed live (AC5). Item 4 designed, approved with
+Javear's notes (any long pick-several list; no workflow attribute in the experience layer), and
+built for pick-several fields and, at his request, single-pick lists, on the workflow queue
+(option A: `page_gate`, `GATE_PAGE`); confirmed live in Slack (AC7). Novia removed
+`review_inventory`'s pager (session 1466, v16) and reviewed the contract; her three corrections and a
+fourth applied. `propose_workflow_fix` takes a `description` (her change tool could not keep one
+true); she used it the same day on `process_receipt`. Session 1467 (Electrolytes at 0): her
+diagnosis, the stock fixed, and a restock/price redesign of `process_receipt` built in her sandbox
+over two sessions and live as v28 after a replay test (session 1468). From 1467: a continue gate
+after a cut-off says so (`cut_off`); a constraint is probed in the sandbox (`sop_schema_change`).
+*Continue in a new session* designed from 1467/1468's token counts and backlogged (§2.5).
+
+## Outcome
+
+**All ACs met or withdrawn** — AC2, AC5 and AC7 shown live by Javear; AC8 accepted on the read-back
+of `review_inventory` v16 and the live Slack run; AC3 by tests through the real read logic; AC1 and
+AC6 by review; AC4 withdrawn with item 2. Items 1, 3 and 4 done and deployed (`sam deploy`,
+`deploy-web.mjs`, `PGC_StepType` and `PGC_SystemContext` upserted and read back). 2432 → 2460 unit
+tests.
+
+A question a run waits at is drawn whole when it arrives. Back from a document, the grid stands
+where it was with the opened row marked. A long list is the surfaces' to page, never the
+workflow's: Slack pages a pick-several field past 100 choices (50 a page, the picks named above the
+box and held by `/proc` as the gate's draft) and a single-pick list past 8,000 characters; the web
+lists a long pick-several field whole with its picks above it. `review_inventory` gives one field
+every item. Out of the goal but in the sessions: Novia's description on a workflow fix, the
+cut-off continue gate, the sandbox probe, and `process_receipt` v28 (hers).
+
+## Retro
+
+**What worked**
+- **Javear's notes reshaped item 4 before code.** "Any long multi-select list", "no evolving
+  artifact attribute in the experience layer" and "what to do with the picks is the workflow's" set
+  the renderers' constants and kept every workflow word out of `callback.mjs`, `interactive.mjs`
+  and the web's `gates/`; single-pick lists came later on the same path at no design cost.
+- **Tests on live captures through the real functions** — `review_inventory`'s gate given every
+  item, a live list gate and every inventory row — exercised paging back and forth, unticking and
+  answering before any deploy; AC7 passed live first time.
+- **Novia's review of the contract** found three passages that still taught workflow paging; the
+  harness was extended so she could keep a description true, and she used it the same day.
+- **A fresh session with a written handoff** finished in six minutes what the long one had slowed on.
+
+**What didn't**
+- **A failing test committed** — 9502da6 chained `grep | head &&` between the tests and the commit,
+  so the pipe's exit status, not the tests', gated it; and the contract change landed apart from the
+  renderer its conformance test reads. Restored in d0994db; the rule is in memory.
+- **A diagnosis stated before the live data was read** — session 1467's "loop" was two recovered
+  cut-offs; the carry-over already worked, and the follow-up suggested to Javear rested on the wrong
+  reading. Corrected openly once the gates and entries were read; the fix narrowed to what the data
+  showed.
+- **An SOP that probed a household table** — `sop_schema_change` told Novia to insert an invalid row
+  into the real table to prove a CHECK; the case the probe exists to catch is the case that writes
+  the row. Found only by reading her session.
+
+**Retro lessons to apply (sprint-24)**
+- **Gate a commit on the test command itself** — `node --test … > log && grep -q "^# fail 0" log &&
+  git commit`; never a pipe between the tests and `&&`. A contract read by a conformance test lands
+  in the same commit as its code.
+- **Read the session's entries, gates and logs before naming a cause** in Novia's behaviour — and
+  before suggesting what the person should tell her.
+- **Any instruction that tests by writing names where it writes** — the sandbox, never a household
+  table.

@@ -3,11 +3,12 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 0.16
+Version: 0.17
 Status: **Approved — Sprint 14 AC0 (Javear, 2026-10-31); v0.13 the page editor (Javear, 2026-12-01); v0.6 on Javear's direction, 2026-11-15; v0.7 token storage decided at Sprint 17 scoping, v0.8 `GET /me` and domain labels in Phase 0, v0.9 the infrastructure plan — `WebApiFunction` HTTP only, access token by scope, TOTP first (Javear, 2026-11-15).**
 The four platform choices in §1 were accepted tentatively (Javear, 2026-10-22: "go tentatively with
 the suggestions").
-Last updated: 2026-12-06 (v0.16, Sprint 22 — a long text two lines in a grid, its column fitted to its text; a column widened by its heading's edge on desktop (§6.2.2))
+Last updated: 2026-12-13 (v0.17, Sprint 23 — a long list is the surfaces' to page: a long pick-several field paged by Slack with its picks kept as the gate's draft and listed whole on the web with its picks above, a long single-pick list paged by Slack, each page click on the workflow queue (§5.4); back from a document to the same place in the grid (§6.2.3))
+Previously: 2026-12-06 (v0.16, Sprint 22 — a long text two lines in a grid, its column fitted to its text; a column widened by its heading's edge on desktop (§6.2.2))
 Previously: 2026-12-05 (v0.15, Sprint 22 design — Novia's `propose_page_change` writes a page whole through the editor's save, and her region draws a page she changed again (§2.3, §4.5))
 Previously: 2026-12-05 (v0.14, Sprint 21 close — a workflow panel's runs read on as scrolled (§4.3); *Copy to a new page* a copy icon beside a domain page's title (§4.4); a long text opened by its length, not its type (§6.1))
 Previously: 2026-12-01 (v0.13, proposed for Sprint 21 — the page editor: a page edited live where it is drawn, saved as one version (§4.2.1); `PUT`/`DELETE /pages/{pageKey}` and a page's place in the menu (§3.2); the database where pages live, `household/pages.json` pulled from it (§2.3); *Copy to a new page* (§4.4))
