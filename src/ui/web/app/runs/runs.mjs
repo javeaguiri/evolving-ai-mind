@@ -87,6 +87,48 @@ export function latestGateId(messages) {
 }
 
 /**
+ * A question that came in after the run was read as working. PROC marks the run as waiting before
+ * it writes the question, and the thread reads the run before its messages, so one read can get
+ * the question and still see the run as working. The thread then has the question's text but not
+ * the question itself (from GET /gates), so it reads again at once rather than after the delay.
+ * Only a question new to this read counts, so this read-again happens once.
+ *
+ * @param {string} status     The run's status, as this read got it
+ * @param {object[]} before   The thread's messages before this read
+ * @param {object[]} after    Its messages after
+ */
+export function questionBeforeWait(status, before, after) {
+  const newest = after.at(-1);
+  return isWorking(status) && newest?.messageType === 'HUMAN_GATE' && !before.some(m => m.id === newest.id);
+}
+
+/**
+ * One read of a run's thread: the run, then its messages past the cursor (in that order, so a run
+ * read as finished never stops the reading before its last message), then the question it waits
+ * at when that is not held yet. `again`: read again at once (questionBeforeWait).
+ *
+ * @param {{ get: (path: string, query?: object) => Promise<any> }} api
+ * @param {number|string} runId
+ * @param {{ messages: object[], cursor: number|null, gate: object|null }} held
+ * @returns {Promise<{ run: object, messages: object[], cursor: number|null, gate: object|null, again: boolean }>}
+ */
+export async function readThread(api, runId, held) {
+  const run = await api.get(`runs/${runId}`);
+  let { messages, cursor, gate } = held;
+  for (let more = true; more;) {
+    const page = await api.get('inbox', { run: runId, after: cursor ?? undefined });
+    messages = addMessages(messages, page.messages);
+    cursor   = page.cursor ?? cursor;
+    more     = page.more === true && page.messages.length > 0;
+  }
+  if (run.status !== 'awaiting_human_gate') gate = null;
+  else if (!gate || gate.gateId !== latestGateId(messages)) {
+    gate = await api.get(`gates/${runId}`).catch(e => { if (e.code === 'gate_not_waiting') return null; throw e; });
+  }
+  return { run, messages, cursor, gate, again: questionBeforeWait(run.status, held.messages, messages) };
+}
+
+/**
  * Where a thread's open part begins (§9): after the last question answered — what arrived since
  * the person last answered stays open, with the question the run waits at; everything before folds
  * away. When nothing has arrived since, the answered question itself stays open, so the thread is

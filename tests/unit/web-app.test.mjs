@@ -23,7 +23,8 @@ import { formatValue, isNumericColumn }   from '../../src/ui/web/app/records/for
 import { rowsRequest, appendPage, mergeColumns, titleColumn, initialView, viewKey } from '../../src/ui/web/app/records/query.mjs';
 import { inputsOf, initialValues, isChanged, fieldProblems, formValues, answerFor, gridOf, gridSections, moveCell, listColumns, revealContent } from '../../src/ui/web/app/gates/gate.mjs';
 import { liveScript, isNewBuild } from '../../src/ui/web/app/shell/version.mjs';
-import { runName, panelWorkflows, foldPoint, addMessages, addRunsPage, threadDelay, isActive, isWorking, THREAD_POLL_MS, THREAD_POLL_MAX_MS } from '../../src/ui/web/app/runs/runs.mjs';
+import { runName, panelWorkflows, foldPoint, addMessages, addRunsPage, threadDelay, isActive, isWorking, readThread, THREAD_POLL_MS, THREAD_POLL_MAX_MS } from '../../src/ui/web/app/runs/runs.mjs';
+import { toInboxPage }       from '../../src/proc/inbox.mjs';
 import { pageItems, domainItems, sectionOf, currentItem, gateHeadline, relativeAge, pollDelay, POLL_MS, POLL_MAX_MS } from '../../src/ui/web/app/shell/nav.mjs';
 import { mergeConversation } from '../../src/proc/minds-eye-sessions.mjs';
 import { toRunsPage }        from '../../src/proc/runs.mjs';
@@ -461,6 +462,80 @@ describe('runs — names, workflows, the thread\'s messages and pace (§2.4, §4
   it('threadDelay: steady, doubling per failure, to a ceiling', () => {
     assert.deepEqual([0, 1, 2].map(threadDelay), [THREAD_POLL_MS, THREAD_POLL_MS * 2, THREAD_POLL_MS * 4]);
     assert.equal(threadDelay(40), THREAD_POLL_MAX_MS);
+  });
+
+  describe('readThread: a question that arrives while the run still reads as working is read at once (run 1143)', () => {
+    const ROWS  = JSON.parse(readFileSync(new URL('../fixtures/inbox-run-1143.json', import.meta.url), 'utf8')).rows;
+    const LIMIT = 50;
+    // The API as the thread meets it: the run's status as each read finds it, the inbox paged by the
+    // real toInboxPage over the rows written so far. GET /gates is PROC's rebuild of the question the
+    // message carries: its gateId and dialog.
+    function replay() {
+      const state = { status: 'running', written: 0 }, calls = [];
+      const api = {
+        async get(path, query = {}) {
+          calls.push(path);
+          if (path === 'runs/1143') return { runId: 1143, status: state.status };
+          if (path === 'inbox') {
+            const after = query.after ?? 0;
+            return toInboxPage(ROWS.slice(0, state.written).filter(r => Number(r.id) > after).slice(0, LIMIT + 1), query.after ?? null, LIMIT);
+          }
+          if (path === 'gates/1143') {
+            const dialog = ROWS.slice(0, state.written).findLast(r => r.message_type === 'HUMAN_GATE').payload.dialog;
+            return { runId: 1143, gateId: dialog.gate_id, dialog };
+          }
+          throw new Error(`unexpected read ${path}`);
+        },
+      };
+      return { state, calls, api };
+    }
+    const EMPTY = { messages: [], cursor: null, gate: null };
+
+    it('the run read as running, then the question written: read again at once, and that read gets the question', async () => {
+      const { state, calls, api } = replay();
+      // 15:26:43.213 the run read as running; 43.297 PROC writes the gate message; 43.716 the inbox read
+      const read = { ...api, async get(path, q) { const r = await api.get(path, q); if (path === 'runs/1143') state.written = 1; return r; } };
+      const first = await readThread(read, 1143, EMPTY);
+      assert.equal(first.again, true);
+      assert.equal(first.gate, null);
+      assert.deepEqual(first.messages.map(m => m.id), [1073]);
+      assert.ok(!calls.includes('gates/1143'));
+
+      state.status = 'awaiting_human_gate';
+      const second = await readThread(api, 1143, first);
+      assert.equal(second.again, false);
+      assert.equal(second.gate.gateId, 'e614efb3-8365-4a23-a214-bdadfd4d24a9');
+      assert.equal(calls.filter(c => c === 'gates/1143').length, 1);
+    });
+
+    it('the run read as waiting with its question: the question read in the same read, nothing more at once', async () => {
+      const { state, api } = replay();
+      Object.assign(state, { status: 'awaiting_human_gate', written: 1 });
+      const read = await readThread(api, 1143, EMPTY);
+      assert.equal(read.again, false);
+      assert.equal(read.gate.gateId, 'e614efb3-8365-4a23-a214-bdadfd4d24a9');
+    });
+
+    it('a question answered, the run working again: its GATE_ANSWERED, or no new message at all, reads at the steady pace', async () => {
+      const { state, api } = replay();
+      Object.assign(state, { status: 'awaiting_human_gate', written: 1 });
+      const waiting = await readThread(api, 1143, EMPTY);
+      Object.assign(state, { status: 'running' });
+      const quiet = await readThread(api, 1143, { ...waiting, gate: null });
+      assert.equal(quiet.again, false, 'the held question is not new');
+      state.written = 2;
+      const answered = await readThread(api, 1143, quiet);
+      assert.equal(answered.messages.at(-1).messageType, 'GATE_ANSWERED');
+      assert.equal(answered.again, false);
+    });
+
+    it('a finished run read with its last message: nothing more', async () => {
+      const { state, api } = replay();
+      Object.assign(state, { status: 'completed', written: ROWS.length });
+      const read = await readThread(api, 1143, EMPTY);
+      assert.equal(read.again, false);
+      assert.equal(read.messages.length, ROWS.length);
+    });
   });
 });
 
