@@ -21,7 +21,7 @@
 
 import { randomUUID }        from 'node:crypto';
 import { WebClient }         from '@slack/web-api';
-import { FORM_BLOCK_PREFIX, FORM_PAGER_PREFIX, EMPTY_OPTION_VALUE, listIdBlockId, numberActionId, NOVIA_ANSWER_PREFIX, NOVIA_COMMENT_PREFIX, NOVIA_NOTE_BLOCK, preservedContentBlocks } from './form-fields.mjs';
+import { FORM_BLOCK_PREFIX, FORM_PAGER_PREFIX, LIST_PAGER_PREFIX, EMPTY_OPTION_VALUE, listIdBlockId, numberActionId, NOVIA_ANSWER_PREFIX, NOVIA_COMMENT_PREFIX, NOVIA_NOTE_BLOCK, preservedContentBlocks } from './form-fields.mjs';
 import { summariseWorkflowError } from '../shared/workflow-error.mjs';
 import { formatColumnHeader }    from '../shared/column-header.mjs';
 
@@ -1405,7 +1405,14 @@ function formatTableName(tableName) {
 // responseData.fkColumn by list_entity) is dropped from the body when present,
 // since a parent heading already conveys it — showing it again as a column
 // would just repeat the same value on every row.
-function buildTableBody(items, excludeColumn) {
+function buildTableBody(items, excludeColumn, range) {
+  const { header, sep, rows } = tableParts(items, excludeColumn);
+  return [header, sep, ...(range ? rows.slice(range[0], range[1]) : rows)].join('\n');
+}
+
+// A list's table in parts — its columns and header from every row, so a page of it shows the same
+// columns as the whole list.
+function tableParts(items, excludeColumn) {
   const columns = ['ID'];
   const seen = new Set(columns);
   for (const item of items) {
@@ -1422,8 +1429,32 @@ function buildTableBody(items, excludeColumn) {
     const cells = tableColumns.map(col => (col === 'ID' ? item.id : item.fields?.[col]));
     return `| ${cells.map(escapeCell).join(' | ')} |`;
   });
-  return [header, sep, ...rows].join('\n');
+  return { header, sep, rows };
 }
+
+// A single-pick list's table past LIST_PAGE_CHARS is paged by this tier (docs/arch-web-app.md §5.4):
+// Slack takes 12,000 characters of markdown a message, and the gate's own message needs room. Rows
+// are packed into pages of at most LIST_PAGE_CHARS each, in order, never split. This layer's
+// constant; no workflow sets it.
+export const LIST_PAGE_CHARS = 8000;
+
+/** The [from, to) row ranges a list's table is drawn in — one range when it fits whole. */
+export function listRowPages(items, excludeColumn) {
+  const { header, sep, rows } = tableParts(items, excludeColumn);
+  const head = header.length + sep.length + 2;
+  if (head + rows.reduce((n, r) => n + r.length + 1, 0) <= LIST_PAGE_CHARS) return [[0, rows.length]];
+  const ranges = [];
+  let from = 0, used = head;
+  rows.forEach((r, i) => {
+    if (i > from && used + r.length + 1 > LIST_PAGE_CHARS) { ranges.push([from, i]); from = i; used = head; }
+    used += r.length + 1;
+  });
+  ranges.push([from, rows.length]);
+  return ranges;
+}
+
+/** The key a list's table is paged under: one per table, as each has its own ID box. */
+export const listPageKey = table => `list::${table ?? ''}`;
 
 // buildListSections — markdown table(s) for a list_selection field's rows.
 // Replaces the former one-section-plus-accessory-button-plus-divider-per-row
@@ -1453,7 +1484,7 @@ function buildTableBody(items, excludeColumn) {
 // Returned as one section per table group, in first-seen order, because each
 // group carries its own ID box beneath its table (see dialogToBlocks) — the
 // parent heading rides on the first section only.
-export function buildListSections(items, parentHeading) {
+export function buildListSections(items, parentHeading, pages = {}) {
   const groups = new Map();
   for (const item of items) {
     const table = item.responseData?.table;
@@ -1462,17 +1493,30 @@ export function buildListSections(items, parentHeading) {
   }
   const entries = [...groups.entries()];
 
+  // A table past LIST_PAGE_CHARS is drawn a page at a time, on the page asked for (§5.4).
+  const paging = (table, groupItems, excludeColumn) => {
+    const ranges = listRowPages(groupItems, excludeColumn);
+    if (ranges.length === 1) return { range: undefined, paged: undefined };
+    const key  = listPageKey(table);
+    const page = Math.min(Math.max(Number(pages?.[key]) || 0, 0), ranges.length - 1);
+    return { range: ranges[page], paged: { key, page, ranges, total: groupItems.length } };
+  };
+
   if (!parentHeading) {
-    return entries.map(([table, groupItems]) => ({
-      table, items: groupItems,
-      markdown: [`# ${formatTableName(table)}`, buildTableBody(groupItems)].join('\n'),
-    }));
+    return entries.map(([table, groupItems]) => {
+      const { range, paged } = paging(table, groupItems);
+      return {
+        table, items: groupItems, ...(paged && { paged }),
+        markdown: [`# ${formatTableName(table)}`, buildTableBody(groupItems, undefined, range)].join('\n'),
+      };
+    });
   }
 
   return entries.map(([table, groupItems], i) => {
     const excludeColumn = groupItems[0]?.responseData?.fkColumn ?? undefined;
-    const body = [`## ${formatTableName(table)}`, buildTableBody(groupItems, excludeColumn)].join('\n');
-    return { table, items: groupItems, markdown: i === 0 ? [`# ${parentHeading}`, body].join('\n\n') : body };
+    const { range, paged } = paging(table, groupItems, excludeColumn);
+    const body = [`## ${formatTableName(table)}`, buildTableBody(groupItems, excludeColumn, range)].join('\n');
+    return { table, items: groupItems, ...(paged && { paged }), markdown: i === 0 ? [`# ${parentHeading}`, body].join('\n\n') : body };
   });
 }
 
@@ -1759,20 +1803,43 @@ export function pickPageHead(field, page) {
   ];
 }
 
-/** ‹ Prev / Next › under a paged pick-several box: a page click, never an answer (interactive.mjs). */
-export function pickPager(field, page, paged, workflowRunId, gateRef = {}) {
-  const last = Math.ceil((field.options ?? []).length / PICK_PAGE_SIZE) - 1;
+/**
+ * ‹ Prev / Next › for whatever this tier pages, under it: a page click, never an answer — its value
+ * carries no action, only the gate, the page asked and every page as it stands (interactive.mjs).
+ */
+function pagerBlock({ blockId, actionPrefix, key, page, last, workflowRunId, gateRef, current }) {
   const button = (label, to) => ({
     type:      'button',
     text:      { type: 'plain_text', text: label },
-    action_id: `form_page_${to}_${field.name}`.slice(0, 255),
-    value:     JSON.stringify({ workflowRunId, ...gateRef, page: { field: field.name, to }, pages: { ...paged, [field.name]: to } }),
+    action_id: `${actionPrefix}_${to}_${key}`.slice(0, 255),
+    value:     JSON.stringify({ workflowRunId, ...gateRef, page: { field: key, to }, pages: { ...current, [key]: to } }),
   });
   return {
     type:     'actions',
-    block_id: `${FORM_PAGER_PREFIX}${workflowRunId}::${field.name}`,
+    block_id: blockId,
     elements: [...(page > 0 ? [button('‹ Prev', page - 1)] : []), ...(page < last ? [button('Next ›', page + 1)] : [])],
   };
+}
+
+/** ‹ Prev / Next › under a paged pick-several box. */
+export function pickPager(field, page, current, workflowRunId, gateRef = {}) {
+  return pagerBlock({
+    blockId: `${FORM_PAGER_PREFIX}${workflowRunId}::${field.name}`, actionPrefix: 'form_page', key: field.name,
+    page, last: Math.ceil((field.options ?? []).length / PICK_PAGE_SIZE) - 1, workflowRunId, gateRef, current,
+  });
+}
+
+/** Under a paged list's table, above its ID box: which rows this page holds, and ‹ Prev / Next ›. */
+export function listPager(section, workflowRunId, gateRef = {}, current = {}) {
+  const { key, page, ranges, total } = section.paged;
+  const [from, to] = ranges[page];
+  return [
+    { type: 'context', elements: [{ type: 'mrkdwn', text: `Rows ${from + 1}–${to} of ${total}` }] },
+    pagerBlock({
+      blockId: `${LIST_PAGER_PREFIX}${workflowRunId}::${section.table ?? ''}`, actionPrefix: 'list_page', key,
+      page, last: ranges.length - 1, workflowRunId, gateRef, current,
+    }),
+  ];
 }
 
 /** Text from a workflow, safe inside Slack mrkdwn: & < > escaped as Slack asks. */
@@ -1815,6 +1882,8 @@ export function dialogToBlocks(dialog, workflowRunId, gateType, pages = {}) {
       const last = Math.ceil(f.options.length / PICK_PAGE_SIZE) - 1;
       return [f.name, Math.min(Math.max(Number(pages?.[f.name]) || 0, 0), last)];
     }));
+  // Every pager button carries every page as it stands, so a click on one keeps the others put.
+  const current = { ...(pages ?? {}), ...paged };
 
   let lastGroup;
   for (const field of (dialog?.fields ?? [])) {
@@ -1871,9 +1940,10 @@ export function dialogToBlocks(dialog, workflowRunId, gateType, pages = {}) {
         // The button names its group in responseData.listGroup, and interactive.mjs reads
         // the box with that group's block_id and no other — so an id present in two
         // tables resolves to the table whose box was used, never first-hit.
-        const sections = buildListSections(field.items ?? [], field.parentHeading);
+        const sections = buildListSections(field.items ?? [], field.parentHeading, pages);
         for (const section of sections) {
           blocks.push(...markdownToBlocks(section.markdown));
+          if (section.paged) blocks.push(...listPager(section, workflowRunId, gateRef, current));
           const selectable = section.items.find(item => item.secondaryAction);
           if (!selectable) continue;
           const validStyle = selectable.secondaryAction.style === 'danger' || selectable.secondaryAction.style === 'primary';
@@ -1924,7 +1994,7 @@ export function dialogToBlocks(dialog, workflowRunId, gateType, pages = {}) {
           // resume and re-renders the gate rather than advancing with a gap.
           optional: field.optional === true,
         });
-        if (page !== undefined) blocks.push(pickPager(field, page, paged, workflowRunId, gateRef));
+        if (page !== undefined) blocks.push(pickPager(field, page, current, workflowRunId, gateRef));
         break;
       }
 

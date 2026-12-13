@@ -68,6 +68,10 @@ export const EMPTY_OPTION_VALUE = '__empty__';
 // carries the same table, and collectListIdValue reads that box and no other.
 export const LIST_ID_BLOCK_PREFIX = 'list_select_input_';
 
+// A list's table this tier pages (docs/arch-web-app.md §5.4) has its ‹ Prev / Next › under it, above
+// its ID box: list_pager_<workflowRunId>::<table>.
+export const LIST_PAGER_PREFIX = 'list_pager_';
+
 export function listIdBlockId(workflowRunId, table) {
   return `${LIST_ID_BLOCK_PREFIX}${workflowRunId}::${table ?? ''}`;
 }

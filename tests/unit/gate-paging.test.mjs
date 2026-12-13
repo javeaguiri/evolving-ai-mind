@@ -128,3 +128,84 @@ describe('withPage — one page put together with the picks held (§5.4)', () =>
     assert.deepEqual(withPage({}, { picks: ['5'] }, { picks: ['1'] }), { picks: [] });
   });
 });
+
+// ---------------------------------------------------------------------------
+// A long single-pick list (§5.4): Slack pages each table of a list_selection gate by itself. Fed a
+// live list gate (PGC_UiMessage 553, as sent) and the same row shape given all 215 inventory rows.
+// ---------------------------------------------------------------------------
+
+describe('Slack pages a long single-pick list itself (§5.4)', async () => {
+  const { LIST_PAGE_CHARS, listPageKey } = await import('../../src/ui/slackbot/callback.mjs');
+  const { LIST_PAGER_PREFIX }            = await import('../../src/ui/slackbot/form-fields.mjs');
+  const { matchListSelection }           = await import('../../src/proc/run-workflow.mjs');
+  const ONE    = JSON.parse(readFileSync(new URL('../fixtures/gate-list-pick-one.json', import.meta.url), 'utf8'));
+  const RUN1   = 1077;
+  const withRows = rows => ({ ...ONE.gate.dialog, fields: ONE.gate.dialog.fields.map(f => (f.type === 'list' ? { ...f, items: rows } : f)) });
+  const tables = blocks => blocks.filter(b => b.type === 'markdown' && /^\| /m.test(b.text)).map(b => b.text);
+  const ids    = text => text.split('\n').filter(l => /^\| \d/.test(l)).map(l => Number(l.split('|')[1]));
+  const lpager = (blocks, table = '') => blocks.find(b => b.block_id === `${LIST_PAGER_PREFIX}${RUN1}::${table}`);
+  const KEY    = listPageKey(undefined);
+
+  it('the live list as sent, 61 rows, is drawn whole as it always was: no pager, nothing withheld', () => {
+    const blocks = dialogToBlocks(ONE.gate.dialog, RUN1, 'list_selection');
+    assert.equal(lpager(blocks), undefined);
+    assert.equal(ids(tables(blocks).join('\n')).length, ONE.gate.dialog.fields.find(f => f.type === 'list').items.length);
+  });
+
+  it('every row reached across the pages, in order and none twice, each page within its characters, every page with the same columns', () => {
+    const all = ONE.wholeSet.map(r => r.id);
+    const first = dialogToBlocks(withRows(ONE.wholeSet), RUN1, 'list_selection');
+    const last  = JSON.parse(lpager(first).elements.at(-1).value).pages[KEY];
+    assert.ok(last === 1, 'Next asks for the second page');
+    const seen = [], heads = new Set();
+    let page = 0, blocks = first;
+    for (;;) {
+      const [table] = tables(blocks);
+      assert.ok(table.length <= LIST_PAGE_CHARS, `page ${page} is ${table.length} characters`);
+      assert.doesNotMatch(blocks.map(b => b.text ?? '').join('\n'), /more rows not shown/);
+      heads.add(table.split('\n')[0]);
+      const here = ids(table);
+      seen.push(...here);
+      assert.ok(blocks.some(b => b.type === 'context' && b.elements[0].text === `Rows ${seen.length - here.length + 1}–${seen.length} of ${all.length}`));
+      const buttons = lpager(blocks).elements.map(e => e.text.text);
+      const next = lpager(blocks).elements.find(e => e.text.text === 'Next ›');
+      if (!next) { assert.deepEqual(buttons, ['‹ Prev']); break; }
+      assert.deepEqual(buttons, page === 0 ? ['Next ›'] : ['‹ Prev', 'Next ›']);
+      page = JSON.parse(next.value).pages[KEY];
+      blocks = dialogToBlocks(withRows(ONE.wholeSet), RUN1, 'list_selection', { [KEY]: page });
+    }
+    assert.deepEqual(seen, all);
+    assert.equal(heads.size, 1, 'one header on every page');
+    assert.ok(page >= 1, `paged into ${page + 1} pages`);
+  });
+
+  it('the pager sits between the table and its ID box, and the gate\'s own buttons are drawn as the workflow wrote them', () => {
+    const blocks = dialogToBlocks(withRows(ONE.wholeSet), RUN1, 'list_selection', { [KEY]: 1 });
+    const at = id => blocks.findIndex(b => b.block_id === id);
+    assert.ok(at(`${LIST_PAGER_PREFIX}${RUN1}::`) < blocks.findIndex(b => b.block_id?.startsWith('list_select_input_')));
+    const own = bs => bs.filter(b => b.type === 'actions' && !b.block_id?.startsWith(LIST_PAGER_PREFIX)).flatMap(b => b.elements.map(e => e.text.text));
+    assert.deepEqual(own(blocks), own(dialogToBlocks(ONE.gate.dialog, RUN1, 'list_selection')));
+  });
+
+  it('a page click carries no action and holds nothing: page_gate with no form values and no choices', () => {
+    const blocks = dialogToBlocks(withRows(ONE.wholeSet), RUN1, 'list_selection');
+    const value  = JSON.parse(lpager(blocks).elements[0].value);
+    assert.deepEqual(value, { workflowRunId: RUN1, gateId: ONE.gate.dialog.gate_id, page: { field: KEY, to: 1 }, pages: { [KEY]: 1 } });
+    const msg = pageGateMessage(value, { channel: { id: 'C1' }, user: { id: 'U1' }, container: { message_ts: '1.2' }, message: { blocks }, state: { values: {} } }, 't');
+    assert.deepEqual(msg.responseData, { formValues: {}, shown: {} });
+  });
+
+  it('an id typed on any page is matched against every row of the gate — the answer an unpaged gate gives', () => {
+    const lastRow = ONE.wholeSet.at(-1);
+    const { item } = matchListSelection(ONE.wholeSet, String(lastRow.id), '');
+    assert.equal(item.id, lastRow.id);
+  });
+
+  it('two tables in one list page each by itself, a click on one keeping the other where it is', () => {
+    const rows = ['PGD_A', 'PGD_B'].flatMap(table => ONE.wholeSet.map(r => ({ ...r, responseData: { table } })));
+    const blocks = dialogToBlocks(withRows(rows), RUN1, 'list_selection', { [listPageKey('PGD_A')]: 1 });
+    const b = JSON.parse(lpager(blocks, 'PGD_B').elements[0].value);
+    assert.deepEqual(b.pages, { [listPageKey('PGD_A')]: 1, [listPageKey('PGD_B')]: 1 });
+    assert.ok(lpager(blocks, 'PGD_A').elements.some(e => e.text.text === '‹ Prev'));
+  });
+});

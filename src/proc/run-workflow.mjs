@@ -1826,17 +1826,19 @@ async function pageGate({ workflowRunId, gateId, slackUserId, responseData, page
     await noticeRefusedClick(run, { gateId, slackUserId, traceId });
     return { skipped: true, reason: 'gate_moved' };
   }
-  frame.draft = {
-    gate_id:    frame.gate_id,
-    formValues: withPage(heldValues(frame), responseData?.formValues ?? {}, responseData?.shown ?? {}),
-  };
-  await updateRows('PGC_WorkflowRun', [{ column: 'id', op: 'eq', value: run.id }], { stack: run.stack });
+  // A form's page is held as the draft; a list's page click holds nothing — a list has no draft.
+  const formValues = responseData?.formValues ?? {};
+  const shown      = responseData?.shown ?? {};
+  if (Object.keys(formValues).length || Object.keys(shown).length) {
+    frame.draft = { gate_id: frame.gate_id, formValues: withPage(heldValues(frame), formValues, shown) };
+    await updateRows('PGC_WorkflowRun', [{ column: 'id', op: 'eq', value: run.id }], { stack: run.stack });
+  }
   await enqueueCallback(run.callback, {
     type:          'GATE_PAGE',
     workflowRunId: run.id,
     gate_type:     frame.gate_type,
     dialog:        { ...buildDialog(frame.step_ref ?? {}, frame.local_state ?? {}), gate_id: frame.gate_id },
-    draft:         frame.draft.formValues,
+    draft:         frame.draft?.gate_id === frame.gate_id ? frame.draft.formValues : {},
     pages:         pages ?? {},
     replaces_ts:   message_ts ?? null,
     traceId,
