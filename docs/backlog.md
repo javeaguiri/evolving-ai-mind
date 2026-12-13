@@ -388,6 +388,37 @@ Auth credentials are stored in SSM, never in the database.
 
 `vm.runInNewContext({ timeout: N })` in Node.js reliably kills synchronous infinite loops. It does NOT apply to async operations. The chosen approach — prohibit async in `js_transform`, use `capability_call` for I/O — is correct for this system. External data enrichment is a `capability_call` concern. The distinction between "transform data I already have" and "fetch data I don't have" is architecturally meaningful and enforced.
 
+### 2.3 Files and OCR — read a receipt or recipe from a picture without an LLM call (Javear, 2026-12-13)
+
+**Investigate first, then build if feasible.** Today `process_receipt` takes the receipt as text typed or pasted into its gate's box; nothing in the system accepts a file.
+
+**Feasibility questions, answered before any design:**
+- **OCR gives text, not records.** An open-source engine (Tesseract, PaddleOCR) reads a photo into lines and their positions; turning those lines into a receipt's merchant, date, items and total is a separate step. The question is whether that step can be done without AI: a parser Novia writes once per receipt layout (a store's till prints the same layout every time), kept as a workflow's `js_transform` and reused, is the system's own pattern, so AI is used once per layout and never per receipt. Measure it on a sample of the household's real receipts: how many layouts, and how often a layout's parser holds.
+- **Recipes are harder.** A recipe is free prose, and its layout differs from book to book. Expect OCR plus a small LLM call there; the saving is a cheap text call in place of a vision call.
+- **Where OCR runs.** Tesseract fits in a Lambda (a layer or a container image); PaddleOCR is heavier. Choose an open-source engine, not a cloud OCR service (AWS Textract's `AnalyzeExpense`), so the step moves with the system (§2.4).
+- **Photo quality.** Skew, creases and thermal paper that has faded. Pre-processing (deskew, threshold) is part of the measurement.
+
+**If feasible, what gets built:**
+- **Upload and storage, for any file:** images, documents (PDF) and videos alike. A private S3 bucket, encrypted; the web uploads straight to it by a presigned `PUT` (the file never passes through API Gateway's 10 MB limit); Slack's shared files fetched by the bot (`files:read`). One PGC table for the files (key, MIME type, size, `sha256`, who uploaded it, when, which run or record uses it), so a run's step names a file by id, never by a URL. A size limit per type, the type checked from the file's content and not from its name, and a retention rule. Video is stored only: nothing processes it yet.
+- **A form field for a file**, drawn by each experience layer (the web's file picker and the phone's camera; Slack's file share).
+- **A step type,** e.g. `ocr_extract`: a file id in; text, lines and their positions out. Registered in `PGC_StepType` with its contract, so Novia sees it (`CLAUDE.md`, *New PGC_StepType entries*).
+- **Novia's instructions** (system context): when to use the step, how to write and test a layout's parser from a sample, and when to fall back to an LLM call (a layout never seen, a parser that fails its checks).
+- **A record keeps its source picture:** a receipt's row links to the file it was read from, so a reading can be checked against the photo.
+
+### 2.4 Move to OVHcloud and open-weight LLMs — European regulatory requirements (Javear, 2026-12-13)
+
+**Why:** European regulation (GDPR, and exposure to the US CLOUD Act) is the concern. An AWS EU region alone does not answer it, because AWS is a US company; an EU-owned host does. **Reopens final decisions:** *Lambda outside the VPC*, *the shared `LambdaExecutionRole`* and *SSM `String` parameters* are AWS decisions. A move replaces them, and Javear decides that explicitly before any design. ESM and esbuild carry over unchanged.
+
+**Investigate first:**
+- **What the regulation actually requires,** for a household instance and for a multi-tenant one (the construction-company case): data residency, the processor's jurisdiction, what must be written down. This sets how far the move has to go.
+- **Everything that leaves the EU today, not only AWS:** the LLM calls (all through the Perplexity gateway, US), the embeddings, **Slack** (US; its messages hold household data), and Cognito. If Slack has to go, the web becomes the only experience layer.
+- **A map from each AWS service to an OVHcloud one:** Lambda and SQS (Managed Kubernetes, or a VM running the handlers as services, plus a queue); RDS PostgreSQL (OVHcloud's managed PostgreSQL; check that pgvector is offered); S3 and CloudFront (Object Storage is S3-compatible, plus a CDN); Cognito (Keycloak, or another EU identity provider, keeping TOTP); SSM (a secrets store); API Gateway (an ingress). Find out which code is AWS-bound (SDK calls, the SQS event shape, the Cognito authorizer) and which is not.
+- **Open-weight models, measured, not assumed:** the replay corpus already holds real requests, so a candidate model (Llama, Mistral, Qwen, DeepSeek) can be scored against recorded answers on the system's own workload. Novia's tool use and long rounds are the hardest test; workflow `llm_call` steps are easier. OVHcloud AI Endpoints serves open-weight models from the EU per token; check which models it offers and its tool-calling support.
+- **Hosting the LLM ourselves:** a GPU server costs far more per month than today's total ($22–$50) at household load, which is idle most of the day. Pay-per-token EU endpoints first; self-hosting only once several tenants share the GPU's cost, or where a regulation demands it.
+- **Cost against the stated goal** (under $15 a month for one household, $10 per tenant): an always-on VM and managed database replace Lambda's pay-per-use.
+
+**Then:** a migration plan in its own design doc, written after the investigation, with a rollback for each phase. Do §2.3 with this in mind: the OCR engine and the file storage are chosen so they move unchanged.
+
 ---
 
 ## 3. Build History
