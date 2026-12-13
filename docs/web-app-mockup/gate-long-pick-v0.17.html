@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paging a long pick list</title>
+<meta name="claude:search" content="A mock-up of one long pick-several question drawn two ways: a Slack message that pages 50 choices at a time with Prev and Next and keeps the picks across pages, and a web form that lists every choice in a scrolling window with the picks shown above it. Pick items on both and compare. Like a paged checklist beside a scrolling checklist.">
+<style>
+:root {
+  --ink: #15191e; --muted: #586170; --line: #dce0e5; --soft: #eef1f4; --paper: #ffffff; --ground: #f4f5f7;
+  --control: #c9cfd6; --accent: #0d6a6a; --accent-ink: #0a5555; --accent-soft: #e3f1f0;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sk-bg: #ffffff; --sk-ink: #1d1c1d; --sk-muted: #616061; --sk-line: #dddddd; --sk-green: #007a5a; --sk-blue: #1264a3; --sk-pill: #e8f5fa;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --ink: #e8eaed; --muted: #a0a7b1; --line: #353b43; --soft: #262b31; --paper: #1b1f24; --ground: #121519;
+  --control: #4a525b; --accent: #4fb3a9; --accent-ink: #7fd1c8; --accent-soft: #173634;
+  --sk-bg: #1a1d21; --sk-ink: #d1d2d3; --sk-muted: #ababad; --sk-line: #35373b; --sk-green: #148567; --sk-blue: #1d9bd1; --sk-pill: #1e3a48; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --ink: #e8eaed; --muted: #a0a7b1; --line: #353b43; --soft: #262b31; --paper: #1b1f24; --ground: #121519;
+  --control: #4a525b; --accent: #4fb3a9; --accent-ink: #7fd1c8; --accent-soft: #173634;
+  --sk-bg: #1a1d21; --sk-ink: #d1d2d3; --sk-muted: #ababad; --sk-line: #35373b; --sk-green: #148567; --sk-blue: #1d9bd1; --sk-pill: #1e3a48; color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { background: var(--ground); color: var(--ink); font: 14px/1.45 var(--sans); margin: 0; padding: 20px max(16px, env(safe-area-inset-left, 0px)) 40px; overflow-x: clip; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.intro p { margin: 0; color: var(--muted); max-width: 80ch; }
+.stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.frame { display: grid; gap: 6px; }
+.frame > h2 { font-size: 13px; color: var(--muted); margin: 0; font-weight: 600; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Slack: drawn as Slack draws it — its look is Slack's, not ours */
+.slack { background: var(--sk-bg); color: var(--sk-ink); border: 1px solid var(--sk-line); border-radius: 8px; padding: 14px 16px; font: 15px/1.46 "Lato", var(--sans); display: grid; gap: 10px; }
+.slack .who { display: flex; gap: 8px; align-items: baseline; }
+.slack .who b { font-weight: 900; }
+.slack .who span { font-size: 12px; color: var(--sk-muted); }
+.slack p { margin: 0; }
+.slack .ctx { font-size: 13px; color: var(--sk-muted); }
+.slack .lab { font-weight: 700; font-size: 15px; }
+.sbox { border: 1px solid var(--sk-line); border-radius: 4px; padding: 6px; display: flex; flex-wrap: wrap; gap: 4px; min-height: 40px; align-items: center; cursor: pointer; background: var(--sk-bg); }
+.sbox .pill { background: var(--sk-pill); color: var(--sk-blue); border-radius: 4px; padding: 1px 6px; font-size: 13px; display: inline-flex; gap: 4px; align-items: center; }
+.sbox .pill button { border: 0; background: transparent; color: inherit; padding: 0 2px; }
+.sbox .ph { color: var(--sk-muted); font-size: 14px; padding-inline: 4px; }
+.sdrop { border: 1px solid var(--sk-line); border-radius: 6px; max-height: 240px; overflow: auto; box-shadow: 0 4px 12px rgba(0,0,0,.15); background: var(--sk-bg); }
+.sdrop div { padding: 5px 10px; font-size: 14px; cursor: pointer; }
+.sdrop div:hover { background: var(--sk-blue); color: #fff; }
+.sdrop div[aria-selected="true"]::before { content: "✓ "; }
+.sbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.sbtns button { border: 1px solid var(--sk-line); background: var(--sk-bg); color: var(--sk-ink); border-radius: 4px; padding: 4px 12px; font-weight: 700; font-size: 13px; min-height: 32px; }
+.sbtns button.pri { background: var(--sk-green); border-color: var(--sk-green); color: #fff; }
+.sbtns button.new { outline: 2px dashed var(--sk-blue); outline-offset: 2px; }
+.sbtns button:disabled { opacity: .4; cursor: default; }
+
+/* Web: the app's own gate */
+.web { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
+.web p { margin: 0; }
+.web .flabel { font-weight: 600; font-size: 13px; }
+.picked { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 32px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
+.picked .none { color: var(--muted); font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 3px 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
+.chip button { border: 0; background: transparent; color: inherit; min-width: 24px; min-height: 24px; font-size: 15px; }
+.plist { max-height: 22rem; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.plist label { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.plist label:has(input:checked) { background: var(--accent-soft); }
+.plist input { inline-size: 18px; block-size: 18px; accent-color: var(--accent); }
+.wbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.wbtns button { min-height: 36px; padding-inline: 12px; border: 1px solid var(--control); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 14px; }
+.wbtns button.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.out { font-size: 12px; color: var(--muted); min-height: 1.4em; overflow-wrap: anywhere; }
+
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.notes div { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.notes b { display: block; font-size: 13px; margin-bottom: 2px; }
+.notes span { color: var(--muted); font-size: 13px; }
+.notes .plat { border-style: dashed; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>One long pick list, drawn by each side</h1>
+    <p><code>review_inventory</code>'s browse question without its pager steps: the workflow hands over every Regular item (173 live, read 2026-12-13) in one pick-several field, as it orders them. Slack pages it, 50 at a time. The web lists it whole. Pick a few items on different pages, page back and forth, then press Edit / Merge and see what each side sends.</p>
+  </div>
+  <div class="stage">
+    <div class="frame">
+      <h2>Slack: pages drawn by Slack, picks kept</h2>
+      <div class="slack" id="slack"></div>
+      <div class="out" id="sout" role="status"></div>
+    </div>
+    <div class="frame">
+      <h2>Web: every item, picks above the list</h2>
+      <div class="web" id="web"></div>
+      <div class="out" id="wout" role="status"></div>
+    </div>
+  </div>
+  <div class="notes">
+    <div><b>The workflow pages nothing</b><span>It sends every item once. Steps 2 and 4 (the 50-item slice and the cross-page selection) and the Previous / Next buttons are gone. Novia removes them when you ask her.</span></div>
+    <div><b>Slack: ‹ Prev and Next › are Slack's own</b><span>Dashed in the mock-up. A page click isn't an answer: the run stays at its question while Slack redraws the message with the next 50.</span></div>
+    <div><b>Slack: picks kept between pages</b><span>Held as the question's draft in PROC, tied to that question, so it ends when the question does. <i>Picked</i> names them all on every page. Untick one on its own page to take it off.</span></div>
+    <div><b>Web: picks above the list</b><span>The list scrolls in its own window. What you've picked stays in sight above it, each with × to take it off, before you press Edit / Merge.</span></div>
+    <div><b>Same answer either way</b><span>Both send every pick, as one unpaged question would. The workflow can't tell which side answered.</span></div>
+    <div class="plat"><b>What the platform controls</b><span>Slack draws the pick-several box, its drop-down list, the pills inside it and the buttons, and none of it can be styled. A box holds at most 100 choices, and a choice's text is cut at 75 characters. The web's list is the app's own.</span></div>
+  </div>
+</div>
+<script>
+{
+const ITEMS = [{"id":236,"name":"3 Vegetables Mix","quantity":"1.74","unit":"pack"},{"id":1,"name":"Falafel / Veggie Meatballs","quantity":"3","unit":"package"},{"id":248,"name":"Fine Peas Findus 800g","quantity":"0","unit":"800g"},{"id":249,"name":"Frankfurters Better Balance 200g","quantity":"0.65","unit":"200g"},{"id":101,"name":"Heura Mediterranean Bites 160g","quantity":"0.55","unit":"pack"},{"id":62,"name":"Hot Dogs","quantity":"0.91","unit":"pack"},{"id":119,"name":"Olives","quantity":"1","unit":"pack"},{"id":235,"name":"Round Green Beans 500g","quantity":"1","unit":"pack"},{"id":4,"name":"Veggie Fries Finger","quantity":"1.76","unit":"box"},{"id":204,"name":"Veggie Nuggets-Escalopes","quantity":"2","unit":"pack"},{"id":203,"name":"Wonder Burger/Chunks","quantity":"3","unit":"pack"},{"id":252,"name":"Aquarius Orange 9x33cl Can","quantity":"1","unit":"9x33cl"},{"id":28,"name":"Coconut Water","quantity":"0.68","unit":"unit"},{"id":64,"name":"Decaf Tea","quantity":"0.2","unit":"box"},{"id":282,"name":"Electrolytes","quantity":"1","unit":"unit"},{"id":9,"name":"Lemonade Can 0.33L","quantity":"1","unit":"can"},{"id":275,"name":"Light Coconut Milk Yang-Tse","quantity":"1","unit":"400ml"},{"id":109,"name":"Mineral Water","quantity":"0","unit":"bottle"},{"id":30,"name":"Oat Milk","quantity":"0","unit":"unit"},{"id":59,"name":"Popsicle Juice","quantity":"0","unit":"pack"},{"id":273,"name":"Red Wine Ramon Bilbao Magnum","quantity":"1","unit":"150cl"},{"id":53,"name":"Red Wine Table","quantity":"1.27","unit":"bottle"},{"id":108,"name":"Schweppes Grapefruit Soda 33cl","quantity":"0.49","unit":"bottle"},{"id":258,"name":"Scotch Whisky","quantity":"1","unit":"each"},{"id":23,"name":"Sparkling Water","quantity":"1.32","unit":"unit"},{"id":110,"name":"Sports Drink","quantity":"1.06","unit":"bottle"},{"id":18,"name":"Tanqueray / Gin","quantity":"0","unit":"each"},{"id":120,"name":"Tinto de Verano","quantity":"0","unit":"bottle"},{"id":231,"name":"1L Zip Bags","quantity":"1","unit":"pack"},{"id":47,"name":"40 Easy-Close Bags","quantity":"2","unit":"unit"},{"id":162,"name":"Asevi Cologne Fabric Softener 60 Washes","quantity":"1","unit":"bottle"},{"id":21,"name":"Ausonia Discreet (Incontinence Pads)","quantity":"0.62","unit":"each"},{"id":25,"name":"Cheap Wine (tinto de verano)","quantity":"0","unit":"unit"},{"id":218,"name":"Cif White Cream Spray Cleaner","quantity":"1","unit":"bottle"},{"id":238,"name":"Cleaning Vinegar","quantity":"1","unit":"bottle"},{"id":242,"name":"Coconut Lighter Clip","quantity":"1","unit":"each"},{"id":46,"name":"Compost Bags","quantity":"0","unit":"unit"},{"id":67,"name":"Cooking Paper Triple Foxy","quantity":"1.79","unit":"package"},{"id":52,"name":"Dental Floss","quantity":"0.93","unit":"item"},{"id":180,"name":"Double Household Roll","quantity":"1","unit":"unit"},{"id":133,"name":"Dry Makeup Remover Wipes","quantity":"1","unit":"pack"},{"id":243,"name":"Energy Coconut Matches P3","quantity":"1","unit":"each"},{"id":227,"name":"Extra Trash Bags 30-Pack","quantity":"1","unit":"pack"},{"id":269,"name":"Fairy Original Concentrated Dishwasher","quantity":"1","unit":"bottle"},{"id":135,"name":"Green Onions","quantity":"0","unit":"unit"},{"id":138,"name":"Hand Soap Dermatological","quantity":"1","unit":"unit"},{"id":96,"name":"Kitchen Sponges","quantity":"0.13","unit":"pack"},{"id":5,"name":"Large Plastic Freezer Bags","quantity":"0","unit":"package"},{"id":283,"name":"Magic Eraser 3 Pack","quantity":"1","unit":"pack"},{"id":43,"name":"Napkins","quantity":"0.86","unit":"unit"},{"id":24,"name":"Parchment Paper 36 Sheets","quantity":"2","unit":"unit"},{"id":175,"name":"Pro-Expert Professional Toothpaste 2","quantity":"1","unit":"pack"},{"id":166,"name":"Salustar Micellar Water Wipes 3","quantity":"2","unit":"pack"},{"id":233,"name":"Sensitive Gloves M-P","quantity":"0.7","unit":"pack"},{"id":185,"name":"Sensitive Shaving Foam","quantity":"1","unit":"unit"},{"id":128,"name":"Tissues 4 Layer 10x10","quantity":"1","unit":"pack"},{"id":15,"name":"Toilet Bowl Cleaner Power Active Duo","quantity":"3","unit":"each"},{"id":70,"name":"Toilet Paper 4-Pack","quantity":"0.67","unit":"unit"},{"id":95,"name":"Ultra Green Dishwasher Detergent Asevi","quantity":"0.44","unit":"bottle"},{"id":247,"name":"WC Active Power Pine Bref Pack 2","quantity":"1","unit":"pack"},{"id":232,"name":"Wet Toilet Paper 15-Pack","quantity":"1","unit":"pack"},{"id":92,"name":"Avocado","quantity":"0.5","unit":"kg"},{"id":80,"name":"Baby Spinach","quantity":"0","unit":"unit"},{"id":139,"name":"Banana","quantity":"0.59","unit":"kg"},{"id":44,"name":"Bell Peppers","quantity":"0","unit":"unit"},{"id":50,"name":"Black Tomato Tray","quantity":"1","unit":"unit"},{"id":6,"name":"Blueberries","quantity":"0","unit":"package"},{"id":27,"name":"Canned Lemon","quantity":"7","unit":"unit"},{"id":75,"name":"Carrot Bag","quantity":"1","unit":"unit"},{"id":82,"name":"Cilantro","quantity":"1","unit":"unit"},{"id":72,"name":"Cooked Chickpeas","quantity":"0","unit":"unit"},{"id":29,"name":"Cooked White Beans","quantity":"1.68","unit":"unit"},{"id":49,"name":"Dutch Cucumber","quantity":"5.485","unit":"unit"},{"id":11,"name":"Fresh Corn","quantity":"1","unit":"unit"},{"id":42,"name":"Grapes","quantity":"0.62","unit":"unit"},{"id":106,"name":"Green Zucchini","quantity":"0.25","unit":"kg"},{"id":150,"name":"Ground Onion Alteza","quantity":"1","unit":"unit"},{"id":97,"name":"Lemon Bag","quantity":"0","unit":"bag"},{"id":57,"name":"Lettuce Hearts Alteza","quantity":"1","unit":"pack"},{"id":14,"name":"Limes","quantity":"0.21","unit":"unit"},{"id":257,"name":"Mandarin 2 KG","quantity":"1","unit":"each"},{"id":90,"name":"Mango","quantity":"1.156","unit":"kg"},{"id":195,"name":"Mixed Salad Cocktail","quantity":"1","unit":"unit"},{"id":93,"name":"Orange","quantity":"0.338","unit":"kg"},{"id":54,"name":"Parsley","quantity":"1","unit":"bunch"},{"id":41,"name":"Peaches","quantity":"0","unit":"unit"},{"id":31,"name":"Pickles/Relish","quantity":"0.88","unit":"unit"},{"id":274,"name":"Pitted Dates Monagu","quantity":"1","unit":"250g"},{"id":263,"name":"Portobello Mushroom","quantity":"1","unit":"unit"},{"id":34,"name":"Potatoes","quantity":"0.73","unit":"bag"},{"id":71,"name":"Quinoa","quantity":"1","unit":"unit"},{"id":12,"name":"Red Apples 1.5kg","quantity":"0.78","unit":"kg"},{"id":83,"name":"Red Onion","quantity":"0.76","unit":"unit"},{"id":85,"name":"Romaine Hearts","quantity":"2","unit":"unit"},{"id":198,"name":"Salad Cocktail","quantity":"1","unit":"unit"},{"id":199,"name":"Smooth Cabbage Half","quantity":"1","unit":"unit"},{"id":38,"name":"Spaghetti, Rigatoni, ... Pasta","quantity":"1.45","unit":"unit"},{"id":212,"name":"Spicy Jalapeños","quantity":"0.85","unit":"unit"},{"id":111,"name":"Stuffed Manzanilla Olives Pack","quantity":"1","unit":"pack"},{"id":51,"name":"Sweet Potato","quantity":"0","unit":"kg"},{"id":224,"name":"Sweet Red Pepper Bag","quantity":"0.44","unit":"bag"},{"id":35,"name":"White Onions","quantity":"0.21","unit":"unit"},{"id":189,"name":"Classic Chips","quantity":"1","unit":"unit"},{"id":66,"name":"Corn Snacks Alteza","quantity":"1","unit":"package"},{"id":217,"name":"Escriva Chips 150g","quantity":"1","unit":"package"},{"id":61,"name":"Family Whole Wheat Maria Cookies","quantity":"1","unit":"pack"},{"id":22,"name":"Laurie’s Cereal","quantity":"0","unit":"unit"},{"id":253,"name":"Lemon Filled Wafers 0.8kg","quantity":"0.55","unit":"pack"},{"id":76,"name":"Mark’s Cereal","quantity":"0.53","unit":"unit"},{"id":285,"name":"Mini Crackers 250G","quantity":"1","unit":"250g"},{"id":277,"name":"M&Ms Chocolate Bar","quantity":"1","unit":"200g"},{"id":271,"name":"Nachos","quantity":"1","unit":"each"},{"id":84,"name":"Natural Pumpkin Seeds","quantity":"1","unit":"unit"},{"id":114,"name":"Nature Valley Assorted Bars","quantity":"0","unit":"pack"},{"id":286,"name":"Normal Breadsticks","quantity":"2","unit":"pack"},{"id":169,"name":"Olive Oil Fried Chips Arte","quantity":"1","unit":"pack"},{"id":124,"name":"Orbit Mint Gum 22 Units","quantity":"1","unit":"pack"},{"id":13,"name":"Popcorn","quantity":"0.33","unit":"package"},{"id":251,"name":"Potato Cartridge Snacks&Go 250g","quantity":"0.55","unit":"250g"},{"id":118,"name":"Pretzels","quantity":"0","unit":"pack"},{"id":45,"name":"Roasted Unsalted Pistachios","quantity":"0.52","unit":"unit"},{"id":209,"name":"Salted Crackers","quantity":"0","unit":"pack"},{"id":16,"name":"Salted Roasted Pistachios","quantity":"1.06","unit":"each"},{"id":207,"name":"Spice Cookies","quantity":"1","unit":"pack"},{"id":250,"name":"Strawberry Yogurt Bars Alteza 150g","quantity":"0.55","unit":"150g"},{"id":126,"name":"Vegetable Sticks","quantity":"0","unit":"pack"},{"id":20,"name":"Walnuts or Mixed Nuts","quantity":"0","unit":"bag"},{"id":39,"name":"Baguette","quantity":"0","unit":"unit"},{"id":260,"name":"Cereal Pizza Base","quantity":"1","unit":"unit"},{"id":86,"name":"Hot Dog Buns","quantity":"0.85","unit":"unit"},{"id":278,"name":"Muffins 10 Units","quantity":"1","unit":"360g"},{"id":287,"name":"Naan Bread","quantity":"1","unit":"pack"},{"id":222,"name":"Pizza Base","quantity":"0","unit":"pack"},{"id":98,"name":"Sandwich Rolls Bag","quantity":"0","unit":"pack"},{"id":17,"name":"Scali  Bread","quantity":"0","unit":"bag"},{"id":87,"name":"Sugar-Free Oil Cakes","quantity":"0","unit":"unit"},{"id":276,"name":"Thin Pizza Dough Fam Casa Tarrade","quantity":"2","unit":"pack"},{"id":261,"name":"Toasted Croutons","quantity":"2","unit":"unit"},{"id":272,"name":"Traditional","quantity":"1","unit":"each"},{"id":36,"name":"Whole Wheat Sandwich Bread","quantity":"3","unit":"unit"},{"id":37,"name":"Whole Wheat Tortillas","quantity":"1.41","unit":"unit"},{"id":7,"name":"100% Peanut Butter","quantity":"2","unit":"jar"},{"id":115,"name":"Antich Blueberry Jam 240g","quantity":"1","unit":"jar"},{"id":192,"name":"Flower Honey Dispenser","quantity":"1","unit":"unit"},{"id":132,"name":"Raspberry Jam","quantity":"2","unit":"jar"},{"id":146,"name":"Dijon Mustard Maille","quantity":"0.9","unit":"unit"},{"id":267,"name":"Light Cooking Juice","quantity":"2","unit":"bottle"},{"id":58,"name":"Olive Oil","quantity":"0","unit":"bottle"},{"id":8,"name":"Pasta Sauce","quantity":"1.42","unit":"jar"},{"id":33,"name":"Salty Soy Sauce","quantity":"0.05","unit":"unit"},{"id":149,"name":"Teriyaki Sauce Tiger Khan","quantity":"1","unit":"unit"},{"id":77,"name":"Tomato Concentrate","quantity":"5","unit":"unit"},{"id":148,"name":"Vegetable Sauce Hellmann's","quantity":"4","unit":"unit"},{"id":190,"name":"White Wine Vinegar","quantity":"1","unit":"unit"},{"id":223,"name":"Basmati Rice","quantity":"1","unit":"pack"},{"id":268,"name":"Carmencita Curry","quantity":"1","unit":"pack"},{"id":213,"name":"Extra Long Grain Rice Family 1kg","quantity":"0","unit":"kg"},{"id":262,"name":"Ground Black Pepper","quantity":"1","unit":"unit"},{"id":280,"name":"Iodized Salt","quantity":"1","unit":"unit"},{"id":147,"name":"Lentils Alteza","quantity":"1","unit":"unit"},{"id":241,"name":"Morrison's Vegetable Stock","quantity":"4","unit":"item"},{"id":226,"name":"Pure Cocoa 0%","quantity":"1","unit":"pack"},{"id":240,"name":"Schwartz Chilli Powder","quantity":"1","unit":"item"},{"id":165,"name":"Sugar 1KG","quantity":"1","unit":"kg"},{"id":161,"name":"Wheat Flour Family 1 KG","quantity":"1","unit":"kg"},{"id":264,"name":"Alteza Canned Pinto Beans","quantity":"1","unit":"can"},{"id":259,"name":"Beans with Tomato","quantity":"5","unit":"unit"},{"id":266,"name":"Cooked Red Beans","quantity":"1","unit":"can"},{"id":186,"name":"Diced or Peeled Tomatoes","quantity":"0","unit":"unit"},{"id":265,"name":"Don Cooked Kidney Beans","quantity":"1","unit":"can"},{"id":254,"name":"Finger-licking Olives","quantity":"0.88","unit":"jar"},{"id":246,"name":"Pitted Black Olives Family","quantity":"1","unit":"jar"},{"id":279,"name":"Apple Dessert","quantity":"1","unit":"unit"}];
+const PAGE = 50;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const label = i => i.name + (i.quantity != null ? ` [qty: ${Number(i.quantity)}${i.unit ? ' ' + i.unit : ''}]` : '');
+const byId = new Map(ITEMS.map(i => [i.id, i]));
+const pages = Math.ceil(ITEMS.length / PAGE);
+const MSG = '<p><b>Inventory Review</b> — <b>Showing:</b> Regular</p><p>Pick items to edit, or several to merge.</p>';
+
+// Slack: the draft (held in PROC) and the page drawn now
+const sk = { page: 0, draft: new Set(), open: false };
+const slack = document.getElementById('slack'), sout = document.getElementById('sout');
+function drawSlack() {
+  const from = sk.page * PAGE, onPage = ITEMS.slice(from, from + PAGE);
+  const mine = onPage.filter(i => sk.draft.has(i.id));
+  const picked = [...sk.draft].map(id => byId.get(id).name);
+  slack.innerHTML = `
+    <div class="who"><b>evolving-mind</b><span>APP 10:42</span></div>
+    ${MSG}
+    <p class="ctx"><b>Picked (${picked.length}):</b> ${picked.length ? esc(picked.join(', ')) : 'none yet'}</p>
+    <div class="lab">Items</div>
+    <p class="ctx">Items ${from + 1}–${from + onPage.length} of ${ITEMS.length}</p>
+    <div class="sbox" id="sbox" role="button" tabindex="0" aria-expanded="${sk.open}">${mine.map(i => `<span class="pill">${esc(label(i))}<button type="button" data-un="${i.id}" aria-label="Remove">×</button></span>`).join('') || '<span class="ph">Select options</span>'}</div>
+    ${sk.open ? `<div class="sdrop" role="listbox" aria-multiselectable="true">${onPage.map(i => `<div role="option" data-pick="${i.id}" aria-selected="${sk.draft.has(i.id)}">${esc(label(i))}</div>`).join('')}</div>` : ''}
+    <div class="sbtns">
+      <button type="button" class="new" data-page="-1"${sk.page === 0 ? ' disabled' : ''}>‹ Prev</button>
+      <button type="button" class="new" data-page="1"${sk.page === pages - 1 ? ' disabled' : ''}>Next ›</button>
+      <button type="button" class="pri" data-answer="edit_merge">Edit / Merge Selected</button>
+      <button type="button" data-answer="change_filter">Change Filter</button>
+      <button type="button" data-answer="shopping_list">Exit to Shopping List</button>
+      <button type="button" data-answer="cancel">Cancel</button>
+    </div>`;
+}
+slack.addEventListener('click', e => {
+  const t = e.target;
+  const un = t.closest('[data-un]');
+  if (un) { e.stopPropagation(); sk.draft.delete(Number(un.dataset.un)); drawSlack(); return; }
+  if (t.closest('#sbox')) { sk.open = !sk.open; drawSlack(); return; }
+  const pick = t.closest('[data-pick]');
+  if (pick) { const id = Number(pick.dataset.pick); sk.draft.has(id) ? sk.draft.delete(id) : sk.draft.add(id); drawSlack(); return; }
+  const pg = t.closest('[data-page]');
+  if (pg && !pg.disabled) { sk.page += Number(pg.dataset.page); sk.open = false; drawSlack(); sout.textContent = `Page ${sk.page + 1} of ${pages}: this page's ticks were held as the draft, and Slack redrew the message from it. The run is still waiting.`; return; }
+  const ans = t.closest('[data-answer]');
+  if (ans) sout.textContent = `Answer sent: action ${ans.dataset.answer}, selected_ids [${[...sk.draft].join(', ')}] — every pick, from every page.`;
+});
+
+// Web: every item; the picks above the list
+const wb = { picked: new Set() };
+const web = document.getElementById('web'), wout = document.getElementById('wout');
+function drawWeb(keepScroll) {
+  const list = web.querySelector('.plist'), top = keepScroll && list ? list.scrollTop : 0;
+  web.innerHTML = `
+    ${MSG}
+    <span class="flabel" id="pl">Items (${ITEMS.length})</span>
+    <div class="picked" aria-label="Picked">${[...wb.picked].map(id => `<span class="chip">${esc(byId.get(id).name)}<button type="button" data-unpick="${id}" aria-label="Take off ${esc(byId.get(id).name)}">×</button></span>`).join('') || '<span class="none">Nothing picked yet. Tick items in the list below.</span>'}</div>
+    <div class="plist" role="group" aria-labelledby="pl">${ITEMS.map(i => `<label><input type="checkbox" value="${i.id}"${wb.picked.has(i.id) ? ' checked' : ''}><span>${esc(label(i))}</span></label>`).join('')}</div>
+    <div class="wbtns">
+      <button type="button" class="pri" data-answer="edit_merge">Edit / Merge Selected</button>
+      <button type="button" data-answer="change_filter">Change Filter</button>
+      <button type="button" data-answer="shopping_list">Exit to Shopping List</button>
+      <button type="button" data-answer="cancel">Cancel</button>
+    </div>`;
+  web.querySelector('.plist').scrollTop = top;
+}
+web.addEventListener('change', e => { if (e.target.type === 'checkbox') { const id = Number(e.target.value); e.target.checked ? wb.picked.add(id) : wb.picked.delete(id); drawWeb(true); } });
+web.addEventListener('click', e => {
+  const un = e.target.closest('[data-unpick]');
+  if (un) { wb.picked.delete(Number(un.dataset.unpick)); drawWeb(true); return; }
+  const ans = e.target.closest('[data-answer]');
+  if (ans) wout.textContent = `Answer sent: action ${ans.dataset.answer}, selected_ids [${[...wb.picked].join(', ')}].`;
+});
+drawSlack(); drawWeb(false);
+}
+</script>
+</body>
+</html>

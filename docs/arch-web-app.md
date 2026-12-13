@@ -690,6 +690,7 @@ set within its own limits — the rule §1.5 of `architecture.md` states for the
 | Gate content | Web | Slack |
 |---|---|---|
 | A long `list`, `list_selection`, `review_object` or markdown | The whole set; a table scrolls, sorts and filters in the browser | **Slack pages the gate itself**: one slice per message with *‹ Prev* / *Next ›*. A page click redraws the slice from the run's waiting gate, rebuilt by `buildDialog` through `GET /proc/gates/{runId}` (§3.1); the answer is the one an unpaged gate sends |
+| A `form` whose pick-several (`multi_select`) field has more choices than Slack's box holds (100) — Sprint 23 | Every choice, as tick boxes in a list that scrolls in its own window; **what is picked shown above that window**, each pick with × to take it off, so the picks are in sight before Edit / Merge is pressed | **Slack pages the field**: 50 choices a page, *‹ Prev* / *Next ›* beside the gate's buttons, *Items 51–100 of 182* above the box. **The picks are kept across pages**: above the box, *Picked (n):* names every pick, on every page; a page's own picks open ticked in its box, so unticking there takes one off. The answer is the one an unpaged gate sends — every pick, from every page |
 | A `form` with grid hints (§5.2) past Slack's ceiling | The whole grid, one Save | **Pick one row**: the row headers as a list; picking opens a modal with that row's fields (a modal holds 100 blocks and takes `number` inputs); its Save answers the gate with that row's fields only |
 | A `form` without grid hints past Slack's ceiling | The whole form | Not drawable — L1 refuses it, as today, because nothing in the form says where to split it |
 
@@ -698,13 +699,26 @@ absent from `formValues` is unchanged, and so is a row whose values equal the fi
 workflow writes only the rows that changed — what Sprint 14's grid needs anyway — and the rule is
 contract text on the `human_gate` `PGC_StepType`, where Novia reads it.
 
+**Where Slack keeps the picks between pages.** A page click is not an answer: the run stays at its
+gate. `interactive.mjs` reads the message's state (this page's ticks, and any other field's value),
+puts them together with what is held, and holds the result as the gate's **draft** in PROC:
+`POST /proc/gates/{runId}/draft` `{ gateId, formValues }` writes it on the waiting frame (`409
+gate_moved` when the gate is not the one waiting), and `GET /proc/gates/{runId}` returns it with the
+gate as `draft`. The page is then drawn again from that read, with `chat.update`. A gate's button
+other than a page sends the draft and this page's state put together as the answer, through the
+same resume as an unpaged gate. A draft belongs to its `gate_id`, so it ends with its gate. The web
+needs no draft: it holds the picks in the page until the answer is sent.
+
 **Workflows that page today** keep working: their pager is ordinary steps. Novia removes it as she
-next works on each one.
+next works on each one (`review_inventory`, Sprint 23).
 
 This is an Execution change in `callback.mjs` and `interactive.mjs` (the Slack pager and the
 pick-one modal), contract text on `human_gate`, and a Validation change in `simulation-engine.mjs`:
 L1's gate-size check stops applying to lists and gridded forms and stays for a form without grid
-hints.
+hints. For a pick-several field (Sprint 23): the Slack pager and the draft (`interactive.mjs`,
+`callback.mjs`, PROC `gates.mjs`), the web's list with its picks above (`gates/`), and L1's
+option-count check (`gate_too_many_options`, `gate_option_set_unbounded`) no longer applying to a
+`multi_select` — it stays for a single `select`, a `radio` and a `checkbox`.
 
 ---
 
