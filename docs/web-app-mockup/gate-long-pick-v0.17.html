@@ -96,6 +96,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     </div>
   </div>
   <div class="notes">
+    <div><b>Any long pick-several field, in any workflow</b><span>Slack and the web read only what every field carries: its type, name, label and options (each a label and a value), and the question's buttons. Nothing here knows inventory: the item text, the field's label (<i>Items</i>) and the buttons are the workflow's. A pick shows its option's label as written. Slack pages any pick-several field past its 100 ceiling, 50 a page. The web lists any past 10 choices this way. Both are renderer constants that no workflow sets.</span></div>
     <div><b>The workflow pages nothing</b><span>It sends every item once. Steps 2 and 4 (the 50-item slice and the cross-page selection) and the Previous / Next buttons are gone. Novia removes them when you ask her.</span></div>
     <div><b>Slack: ‹ Prev and Next › are Slack's own</b><span>Dashed in the mock-up. A page click isn't an answer: the run stays at its question while Slack redraws the message with the next 50.</span></div>
     <div><b>Slack: picks kept between pages</b><span>Held as the question's draft in PROC, tied to that question, so it ends when the question does. <i>Picked</i> names them all on every page. Untick one on its own page to take it off.</span></div>
@@ -120,7 +121,7 @@ const slack = document.getElementById('slack'), sout = document.getElementById('
 function drawSlack() {
   const from = sk.page * PAGE, onPage = ITEMS.slice(from, from + PAGE);
   const mine = onPage.filter(i => sk.draft.has(i.id));
-  const picked = [...sk.draft].map(id => byId.get(id).name);
+  const picked = [...sk.draft].map(id => label(byId.get(id)));
   slack.innerHTML = `
     <div class="who"><b>evolving-mind</b><span>APP 10:42</span></div>
     ${MSG}
@@ -159,7 +160,7 @@ function drawWeb(keepScroll) {
   web.innerHTML = `
     ${MSG}
     <span class="flabel" id="pl">Items (${ITEMS.length})</span>
-    <div class="picked" aria-label="Picked">${[...wb.picked].map(id => `<span class="chip">${esc(byId.get(id).name)}<button type="button" data-unpick="${id}" aria-label="Take off ${esc(byId.get(id).name)}">×</button></span>`).join('') || '<span class="none">Nothing picked yet. Tick items in the list below.</span>'}</div>
+    <div class="picked" aria-label="Picked">${[...wb.picked].map(id => `<span class="chip">${esc(label(byId.get(id)))}<button type="button" data-unpick="${id}" aria-label="Take off ${esc(label(byId.get(id)))}">×</button></span>`).join('') || '<span class="none">Nothing picked yet. Tick items in the list below.</span>'}</div>
     <div class="plist" role="group" aria-labelledby="pl">${ITEMS.map(i => `<label><input type="checkbox" value="${i.id}"${wb.picked.has(i.id) ? ' checked' : ''}><span>${esc(label(i))}</span></label>`).join('')}</div>
     <div class="wbtns">
       <button type="button" class="pri" data-answer="edit_merge">Edit / Merge Selected</button>

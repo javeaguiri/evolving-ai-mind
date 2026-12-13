@@ -699,6 +699,17 @@ absent from `formValues` is unchanged, and so is a row whose values equal the fi
 workflow writes only the rows that changed — what Sprint 14's grid needs anyway — and the rule is
 contract text on the `human_gate` `PGC_StepType`, where Novia reads it.
 
+**Any long pick-several field, in any gate.** The renderers read only what the `human_gate` contract
+gives every field: its `type` (`multi_select`), `name`, `label`, `optional` and `options` (`label`,
+`value`), and the gate's buttons. Nothing about a workflow, a domain, a table or an item — no step
+name, no column, no option's meaning — is read, named or kept in `callback.mjs`, `interactive.mjs` or
+the web's `gates/`, and `review_inventory` is only the first workflow to use it. The rules are the
+renderers' own constants, not set by a workflow: Slack pages a `multi_select` with more than 100
+options (its box's ceiling), 50 a page; the web draws a `multi_select` with more than 10 options as
+the scrolling list with its picks above (10 and fewer stay plain tick boxes). A pick is shown by its
+option's `label`, as the workflow wrote it. A gate with two long fields pages each by itself, each
+with its own *‹ Prev* / *Next ›* under its box; the draft holds every field.
+
 **Where Slack keeps the picks between pages.** A page click is not an answer: the run stays at its
 gate. `interactive.mjs` reads the message's state (this page's ticks, and any other field's value),
 puts them together with what is held, and holds the result as the gate's **draft** in PROC:
