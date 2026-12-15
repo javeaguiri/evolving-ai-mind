@@ -17,7 +17,17 @@ Postgres gets the schema and a schema-scoped `evo_app` role from
 `compose/init/01-schema.sh` on first boot; cross-schema access is blocked at the
 database even though each env already has its own VM and data volume.
 
-## One-time setup (yours)
+## Deployment policy
+
+- PRs: `ci.yml` runs unit tests only — nothing deploys from a PR.
+- Merging to `main` (env-2) runs unit tests → terraform apply → compose sync to
+  the prod VM, automatically. The `prod` GitHub Environment requires your
+  approval before the terraform job proceeds.
+- The `env-1` branch behaves identically for the test VM once it exists (Phase B).
+- Until OVH secrets are configured, merges pass cleanly with a skip notice —
+  the workflow deploys for real once the one-time setup below is done.
+
+## One-time setup (yours, when the OVH account exists)
 
 1. OVH console: create the Public Cloud project; register your SSH public key; note the
    project ID (`OVH_PROJECT_ID`).
@@ -33,14 +43,6 @@ database even though each env already has its own VM and data volume.
 4. Resolve the Ubuntu 24.04 image ID for `EU-WEST-PAR` or pass it as a Terraform variable.
 5. GitHub Environments: create the `prod` Environment with yourself as required reviewer.
    A `test` Environment follows in Phase B.
-
-## Workflow
-
-- `ci.yml` runs unit tests on every push and PR — the hard gate; no deploy runs without it green.
-- `push` to `main` or `env-1` touching `infra/**` runs **terraform plan only** — the plan output
-  is the review gate, matching the repo's review-before-change discipline.
-- `workflow_dispatch` runs plan + apply + compose sync against that branch's environment.
-  The cutover (Phase 4) stays manual.
 
 ## Costs (plan §7)
 
