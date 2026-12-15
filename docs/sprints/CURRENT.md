@@ -56,13 +56,13 @@ Phase B — env-1 (test) after env-2 is stable:
 ## Acceptance criteria
 | Status | Criterion | Scope | Threshold |
 |--------|-----------|-------|-----------|
-| ⬜ | Unit tests wired into GitHub Actions, blocking all deploys | CI | Failing test = no deploy step runs |
+| 🟡 | Unit tests wired into GitHub Actions, blocking all deploys | CI | Failing test = no deploy step runs — ci.yml added, live when the branch merges |
 | ⬜ | Phase A: prod VM + javear data port verified | A2 | Row counts + checksums match pre-migration |
 | ⬜ | Phase A: parity with AWS confirmed | A3 | Replay smoke suite matches AWS behaviour |
 | ⬜ | Phase B: bootstrap builds/populates PGC_ in env1 | B2 | create_domain + seed workflows run on empty schema |
 | ⬜ | Phase B: guest accounts on env-1 only, no PII leakage | B3 | Guest cannot reach javear schema (verified, not assumed) |
 | ⬜ | README.md accurate post-OVH refactor | B4 | Cold start on env-1 from README alone succeeds |
-| ⬜ | Two OVH VMs provisioned via terraform in infra/ | A1/B1 | Reachable, tagged, within budget |
+| 🟡 | Two OVH VMs provisioned via terraform in infra/ | A1/B1 | Dual-env module (env-1/env-2 tfvars, workspaces) committed; apply pending secrets |
 | ⬜ | AWS parity maintained on aws branch | all | aws branch deployable by user after each change |
 
 ## Out of scope
