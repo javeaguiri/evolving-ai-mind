@@ -55,3 +55,24 @@ variable "app_env" {
   default     = {}
   sensitive   = true
 }
+
+# --- Sprint 24: dual-environment support (docs/sprints/CURRENT.md) ---
+# env-2 = prod = javear schema = existing data (migrated first, Phase A)
+# env-1 = test = env1 schema = fresh bootstrap for guest accounts (Phase B)
+variable "env" {
+  description = "Environment number: 1 (test) or 2 (prod). Resource names and CI targets derive from this."
+  type        = string
+  validation {
+    condition     = contains(["1", "2"], var.env)
+    error_message = "env must be \"1\" or \"2\"."
+  }
+}
+
+variable "db_schema" {
+  description = "PostgreSQL schema this environment's tables live in: javear (env-2, ported data) or env1 (env-1, fresh bootstrap). Passed to compose as DB_SCHEMA; cross-schema access is blocked by the per-env application role."
+  type        = string
+  validation {
+    condition     = contains(["javear", "env1"], var.db_schema)
+    error_message = "db_schema must be \"javear\" (env-2) or \"env1\" (env-1)."
+  }
+}

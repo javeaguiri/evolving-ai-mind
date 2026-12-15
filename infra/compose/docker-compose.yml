@@ -1,6 +1,12 @@
 # Option A stack: everything on one VM (docs/ovh-migration-plan.md §2).
 # Phase 1 target: Postgres + RabbitMQ + Keycloak + traefik (TLS). App services are
 # filled in during Phase 2, one layer at a time.
+#
+# Sprint 24: each environment's VM runs this stack with its own DB_SCHEMA
+# (javear for env-2/prod, env1 for env-1/test) and its own data volume.
+# Schemas are isolated per environment — separate VM, separate database,
+# schema-scoped evo_app credentials — a guest on env-1 has no route to
+# env-2's javear data.
 services:
   traefik:
     image: traefik:v3.3
@@ -23,10 +29,15 @@ services:
       POSTGRES_DB: evo_mind
       POSTGRES_USER: lambda_user
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+      DB_SCHEMA: ${DB_SCHEMA}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
     command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/certs/fullchain.pem", "-c", "ssl_key_file=/certs/privkey.pem", "-c", "log_connections=on", "-c", "log_disconnections=on"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./certs:/certs:ro
+      # Schema + schema-scoped role on a fresh volume; content is built by
+      # bootstrap (env-1) or restored from the AWS export (env-2).
+      - ./init:/docker-entrypoint-initdb.d:ro
     restart: unless-stopped
 
   rabbitmq:
