@@ -59,9 +59,9 @@ Phase B — env-1 (test) after env-2 is stable:
 | 🟡 | Unit tests wired into GitHub Actions, blocking all deploys | CI | Failing test = no deploy step runs — ci.yml added, live when the branch merges |
 | 🟡 | Phase A: prod VM + javear data port verified | A2 | Port+verify scripts committed (dev_scripts/port-data-to-ovh.mjs, verify-data-port.mjs); run blocked on OVH account |
 | 🟡 | Phase A: parity with AWS confirmed | A3 | Parity smoke suite committed (dev_scripts/smoke-ovh.mjs, SERV route from arch-data §5.5); run blocked on OVH account |
-| ⬜ | Phase B: bootstrap builds/populates PGC_ in env1 | B2 | create_domain + seed workflows run on empty schema |
+| 🟡 | Phase B: bootstrap builds/populates PGC_ in env1 | B2 | Bootstrap route documented for OVH (/api/v1/serv/bootstrap, idempotent); run pending env-1 VM |
 | ⬜ | Phase B: guest accounts on env-1 only, no PII leakage | B3 | Guest cannot reach javear schema (verified, not assumed) |
-| ⬜ | README.md accurate post-OVH refactor | B4 | Cold start on env-1 from README alone succeeds |
+| 🟡 | README.md accurate post-OVH refactor | B4 | Path A (OVH) install steps written; cold-start verification pending Phase B |
 | 🟡 | Two OVH VMs provisioned via terraform in infra/ | A1/B1 | Dual-env module (env-1/env-2 tfvars, workspaces) committed; apply pending secrets |
 | ⬜ | AWS parity maintained on aws branch | all | aws branch deployable by user after each change |
 
