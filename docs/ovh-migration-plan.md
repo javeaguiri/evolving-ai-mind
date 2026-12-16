@@ -227,6 +227,33 @@ prompts limited to minimised prompts at one provider until Phase L2.
 | Qwen CPU inference service + routing split | Yes (its own sprint, spec before code) | New `llm-local` service in the Docker/manifest set; proc's routing picks per-step; replay tests must pass with the local model for PII steps |
 | Model quality evaluation | Fold into the above | Compare local vs Perplexity outputs per step type on replayed runs before switching each step |
 
+### 8.4 OVH tuning work — remove the Lambda-timeout guards (added 2026-12-16)
+
+Every guard below exists to end work "safely" before the ProcFunction Lambda timeout (240s, `template.yaml`) or API Gateway's 29s. On the OVH VM the process is persistent and there is no invocation ceiling, so each guard's sizing rationale is gone. **Remove or re-base — do not delete the graceful-pause behaviour itself:** the round budget is load-bearing for the session-1121 failure mode (a round that died mid-turn, wrote nothing, and from Slack was indistinguishable from hanging); its OVH replacement must still pause gracefully, just no longer sized to a Lambda timeout.
+
+| # | Location | What it does today | Change on OVH |
+|---|---|---|---|
+| 1 | `src/shared/llm-client.mjs` | `LLM_TIMEOUT_MS = 170_000`, "must stay safely below the ProcFunction Lambda timeout (240s)" | Keep an abort ceiling (still protects against a hung LLM call) but decouple it from Lambda sizing; make it env-configurable; rewrite the comment |
+| 2 | `src/proc/minds-eye.mjs` | Round wall-clock budget (`round_budget_ms`, `roundBudgetExhausted`) sized under the Lambda timeout; comment says a guarantee would need `getRemainingTimeInMillis` | Drop the wall-clock constraint or re-base it as a pure UX budget; the `getRemainingTimeInMillis` note is obsolete |
+| 3 | `src/proc/minds-eye-sessions.mjs` | `ROUND_CEILING_MS = 240_000`, "ProcFunction's Timeout in template.yaml: no round outlives it" | Remove or re-base; a persistent process has no invocation ceiling |
+| 4 | `src/ui/web/app/minds-eye/conversation.mjs` | Client-side `ROUND_CEILING_MS = 240_000` ("first message comes within it") | Update in lockstep with (3) |
+| 5 | `src/ui/web/api/proc-client.mjs` | `UPSTREAM_TIMEOUT_MS = 25_000`, sized "under API Gateway's 29s" | No gateway limit on OVH; raise or make configurable |
+| 6 | `template.yaml` | `Timeout: 29` / `Timeout: 240`, `VisibilityTimeout` | Leave intact — AWS legacy Path B, carries to the `aws` branch mirror; only its consumers above referenced it |
+| 7 | `tests/unit/minds-eye-sessions.test.mjs`, `minds-eye-truncation.test.mjs`, `web-api.test.mjs` | Assert `ROUND_CEILING_MS` equals template.yaml's Timeout; session-1121 Lambda-death narrative; `UPSTREAM_TIMEOUT_MS < 29_000` | Update together with (2)–(5) |
+| 8 | `run-workflow.mjs` / `create-workflow.mjs` / `create-domain.mjs` comments; `sqs-callback.mjs` / `llm-client.mjs` delete-on-receipt rationale | "inline in this Lambda invocation" batching notes; SQS deleted-on-receipt because a Lambda timeout is uncatchable | Comment rewording only |
+
+**Keep as-is:** the vm sandbox timeouts (`template-resolver.mjs` 200ms; `step-executor.mjs` / `simulation-engine.mjs` 500ms) and the DB `connectionTimeoutMillis` values — infinite-loop and connection guards, not Lambda coupling.
+
+**Seed instruction changes** (seed-update convention: edit the seed, bump the version, upsert; the live twins `src/serv/templates/pgc/PGC_SystemContext.json` / `PGC_StepType.json` and their dev_scripts move in the same commit):
+
+- `seed_PGC_SystemContext.json`, iterator contract description (~L138) and `item_step` field description (~L150): "run inline in one Lambda invocation" → "run inline in a single process invocation".
+- `seed_PGC_SystemContext.json`, `workflow_constraints` (~L963): "silent failures, incorrect routing, or Lambda exhaustion" → "silent failures, incorrect routing, or runaway execution".
+- `seed_PGC_SystemContext.json`, `minds_eye_preferences.round_budget_ms: 195000` (~L1178): sized under the 240s Lambda timeout — re-base or remove, and if kept, document it as a UX budget, not an invocation budget.
+- `seed_PGC_StepType.json`, `item_step` field description (~L998): same "single Lambda invocation" rewording as SystemContext.
+- `seed_PGC_StepType.json`, `execution_mode` field description (~L1004): "Omitting this causes non-sequential execution that exhausts Lambda concurrency on large batches" → the sequential-only rule stays, the reason becomes "exhausts database connections on large batches".
+- `seed_PGC_StepType.json`, js_transform description (~L83): the "500ms timeout" wording stays — it describes the sandbox guard we keep.
+
+Tracked in `docs/backlog.md` §0 task 17.
 ---
 
 ## 9. Decisions needed before Phase 1
