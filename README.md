@@ -388,7 +388,7 @@ Repo settings → Secrets and variables → Actions:
 | `OVH_PROJECT_ID` | the project ID |
 | `OVH_SSH_KEY_NAME` | name of the registered SSH key |
 | `APP_DOMAIN` | your domain for prod (env-2) |
-| `DB_PASSWORD` | the Postgres superuser password (compose `lambda_user`) |
+| `DB_PASSWORD` | the Postgres superuser password (compose `evo_admin`) |
 | `APP_DB_PASSWORD` | the schema-scoped application role password (generate: `openssl rand -hex 24`) |
 | `DB_SCHEMA` | `javear` (prod) — the schema the app's tables live in |
 | `KC_ADMIN_PASSWORD` | Keycloak admin password |

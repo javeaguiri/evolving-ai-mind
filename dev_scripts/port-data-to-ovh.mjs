@@ -13,7 +13,7 @@
 //
 // Env vars (export in .bashrc, same convention as docs/arch-data.md §5.5):
 //   AWS_DATABASE_URL   postgresql://...@...rds.amazonaws.com/... (source)
-//   OVH_DATABASE_URL   postgres://lambda_user:...@<prod-vm>:5432/evo_mind (target)
+//   OVH_DATABASE_URL   postgres://evo_admin:...@<prod-vm>:5432/evo_mind (target)
 //   PORT_DUMP_FILE     optional; default /tmp/evomind-aws-port.dump
 //
 // Run during a quiet window (no active workflows): the source is dumped

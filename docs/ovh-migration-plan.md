@@ -91,7 +91,7 @@ away; `npm run build` produces images pushed to the OVH registry.
   passes on AWS before starting. Create OVH project, Terraform API credentials, registry.
 
 ### Phase 1 — Terraform foundation (1–2 sessions)
-1. Managed or self-hosted PostgreSQL 16, TLS-only, `lambda_user`-equivalent user, forced SSL.
+1. Managed or self-hosted PostgreSQL 16, TLS-only, `evo_admin` superuser, forced SSL.
 2. VM (or MKS + nodepool) on the private network; object storage bucket.
 3. Secrets store with the six `/evolving-mind-ai/*` values — rotate `internal-api-key` and DB
    passwords as part of the move (they have lived on AWS infra).
