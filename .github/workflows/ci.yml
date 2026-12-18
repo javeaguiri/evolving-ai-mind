@@ -22,4 +22,4 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Unit tests
-        run: node --test tests/unit
+        run: node --test tests/unit/*.test.mjs
