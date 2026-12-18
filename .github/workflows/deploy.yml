@@ -4,8 +4,8 @@
 #
 # Deployment policy: merging to main deploys env-2 automatically. Unit tests
 # run first in this workflow — a failing test stops everything before
-# terraform runs at all. The prod GitHub Environment holds the final
-# approval gate on the stack step.
+# terraform runs at all. The per-environment GitHub Environment (env-2 on
+# main, env-1 on the env-1 branch) holds the final approval gate.
 #
 # Until the OVH account and repo secrets exist, the preflight step notices
 # and the workflow passes without deploying (no red X on every merge).
@@ -37,7 +37,7 @@ jobs:
   terraform:
     needs: unit-tests
     runs-on: ubuntu-latest
-    environment: prod # reviewer approval before any prod infra change
+    environment: ${{ github.ref_name == 'main' && 'env-2' || 'env-1' }} # reviewer approval gate per environment
     defaults: { run: { working-directory: infra/terraform } }
     outputs:
       ready: ${{ steps.preflight.outputs.ready }}
@@ -85,7 +85,7 @@ jobs:
         if: steps.preflight.outputs.ready == 'true'
         run: terraform plan -var-file="${{ steps.env.outputs.tfvars }}" -var="domain=${{ steps.env.outputs.domain }}" -out=tfplan -no-color 2>&1 | tee plan.txt
       # Merge to main = deploy env-2. PRs never reach this point (they run on
-      # ci.yml only); the human PR review plus the prod Environment approval
+      # ci.yml only); the human PR review plus the env-2 Environment approval
       # are the gates in front of this apply.
       - name: Terraform apply
         if: steps.preflight.outputs.ready == 'true'
@@ -95,7 +95,7 @@ jobs:
     needs: terraform
     if: needs.terraform.outputs.ready == 'true'
     runs-on: ubuntu-latest
-    environment: prod
+    environment: ${{ github.ref_name == 'main' && 'env-2' || 'env-1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3

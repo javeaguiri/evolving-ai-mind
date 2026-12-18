@@ -378,7 +378,7 @@ npm install
 3. Create API credentials at https://www.ovh.com/auth/api/createToken with GET/POST/PUT/DELETE on `/cloud/project/*`.
 4. Resolve the Ubuntu 24.04 image ID for the region (see `infra/README.md`), or leave it to the tfvars defaults.
 
-### Step A3 — Add GitHub Secrets, Variables, and the prod Environment
+### Step A3 — Add GitHub Secrets, Variables, and the env-2 Environment
 
 Repo settings → Secrets and variables → Actions. **Secrets** for credentials only; **Variables** (`vars.*`) for non-sensitive configuration — a public domain, a schema name or a key *name* has nothing to mask:
 
@@ -405,11 +405,11 @@ Repo settings → Secrets and variables → Actions. **Secrets** for credentials
 | `KC_HOSTNAME` | the public Keycloak hostname |
 | `ACME_EMAIL` | email for Let's Encrypt (public in issued certificates anyway) |
 
-Then create a GitHub **Environment** named `prod` with yourself as required reviewer. Deploys wait for that approval.
+Then create a GitHub **Environment** named `env-2` (and `env-1` in Phase B) with yourself as required reviewer. Deploys wait for that approval.
 
 ### Step A4 — Deploy by Merging to `main`
 
-Deployment is CI-driven: a PR runs the unit tests only (`ci.yml`); merging to `main` runs tests → terraform apply (OVH VM, object storage) → compose stack (Postgres + pgvector, RabbitMQ, Keycloak, traefik). Approve the run in the `prod` Environment when prompted.
+Deployment is CI-driven: a PR runs the unit tests only (`ci.yml`); merging to `main` runs tests → terraform apply (OVH VM, object storage) → compose stack (Postgres + pgvector, RabbitMQ, Keycloak, traefik). Approve the run in the `env-2` Environment when prompted.
 
 After the first apply, add the `instance_ip` terraform output as `VM_HOST` (with the `VM_SSH_KEY` secret) and point your domain's DNS A record at it. Subsequent merges redeploy automatically.
 

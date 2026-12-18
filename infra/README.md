@@ -21,7 +21,7 @@ database even though each env already has its own VM and data volume.
 
 - PRs: `ci.yml` runs unit tests only — nothing deploys from a PR.
 - Merging to `main` (env-2) runs unit tests → terraform apply → compose sync to
-  the prod VM, automatically. The `prod` GitHub Environment requires your
+  the prod VM, automatically. The `env-2` GitHub Environment requires your
   approval before the terraform job proceeds.
 - The `env-1` branch behaves identically for the test VM once it exists (Phase B).
 - Until OVH secrets are configured, merges pass cleanly with a skip notice —
@@ -42,8 +42,8 @@ database even though each env already has its own VM and data volume.
    - **Variables** (non-sensitive): `OVH_PROJECT_ID`, `OVH_SSH_KEY_NAME`, `APP_DOMAIN`,
      `APP_DOMAIN_TEST` (env-1, Phase B), `DB_SCHEMA`, `KC_HOSTNAME`, `ACME_EMAIL`.
 4. Resolve the Ubuntu 24.04 image ID for `EU-WEST-PAR` or pass it as a Terraform variable.
-5. GitHub Environments: create the `prod` Environment with yourself as required reviewer.
-   A `test` Environment follows in Phase B.
+5. GitHub Environments: create `env-2` (prod) with yourself as required reviewer;
+   `env-1` (test) follows in Phase B.
 
 ## Costs (plan §7)
 
