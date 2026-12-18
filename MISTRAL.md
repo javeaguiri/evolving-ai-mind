@@ -124,6 +124,17 @@ reason, so the record shows what was decided rather than what quietly vanished.
 
 > **Deployment = code + seeds.** The CI deploy updates the VM and compose stack, not the database contents. After every deploy, run `git diff main...HEAD -- src/serv/templates/pgc/seeds/` to identify changed seed files, then upsert each one against the target Postgres (`OVH_DATABASE_URL=postgres://evo_app:...@<vm>:5432/evo_mind`): `node dev_scripts/upsert-workflow.mjs`, `node dev_scripts/upsert-step-type.mjs`, `node dev_scripts/upsert-prompt.mjs`, `node dev_scripts/upsert-system-context.mjs`. Seeds not upserted means the DB is still running the old definitions.
 
+### Lessons learned (maintain this list — add every friction, fix it, and keep it here)
+
+The agent owns this list: when a friction is hit, record it here in the same turn it is fixed.
+
+- **Validate workflow YAML after any edit.** `node --test` green says nothing about `.github/workflows/*.yml`. Run a YAML parse (and actionlint if available) after touching a workflow. Symptom of a parse error: push runs of that workflow fail in 0s with `jobs: []` and no log. Cause seen: unquoted `${{ … }}` inside a YAML flow mapping (`with: { username: ${{ … }} }`) — quote them (`"${{ … }}"`).
+- **`node --test tests/unit` fails on Node 22** — the bare directory arg is treated as a module path (`MODULE_NOT_FOUND`). Use the glob: `node --test tests/unit/*.test.mjs`.
+- **GitHub Environments are named `env-1`/`env-2`**, not `prod` — `environment:` must select from the branch (`github.ref_name == 'main' && 'env-2' || 'env-1'`).
+- **Secrets vs variables:** credentials are secrets (masked); domains, schema names, key names, emails are variables (`vars.*`), scoped to each Environment where per-env (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`). Environment-scoped values override repo-level in the `vars`/`secrets` contexts.
+- **The compose Postgres superuser is `evo_admin`** on OVH — `lambda_user` is the legacy AWS RDS role name and must not leak into the OVH instance.
+- **This session's token cannot list repo secrets/variables** (HTTP 403) — never try to read secret values; reference them inside workflows only.
+
 ### Interaction shorthands
 - **"add to todo"** — Claude gives a 2–3 sentence perspective on the item, then adds it to `docs/backlog.md`.
 - **"add to sprint"** — Claude adds the item to `docs/sprints/CURRENT.md` scope (in-session sprint adjustment).
@@ -312,6 +323,12 @@ None — Sprint 24 not yet scoped. Candidates: *Continue in a new session* (back
 - `template.yaml` — SAM/CloudFormation infrastructure
 
 ---
+
+## GitHub Access
+
+- The `gh` CLI is available and authenticated in this session, and a GitHub connector is configured — use `gh` for all repo work (PRs, runs, issues) instead of raw HTTP: `gh pr checks`, `gh run list`, `gh run view --log-failed`, `gh pr create`.
+- Work happens on sprint branches pushed to `origin`; changes are reviewed as PRs (e.g. PR #1 for `sprint/24-ovh-migration`). Never create a GitHub repository; never push to `main` without explicit approval.
+- The session token **cannot** list Actions secrets/variables (`HTTP 403 Resource not accessible by integration`) — secret *values* are never readable via the API anyway. Reference them in workflows as `${{ secrets.* }}` / `${{ vars.* }}`; configure them in repo Settings → Secrets and variables → Actions.
 
 ## Environment — OVHcloud (Path A, target platform)
 
