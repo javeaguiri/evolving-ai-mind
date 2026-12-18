@@ -34,12 +34,13 @@ database even though each env already has its own VM and data volume.
 2. Create OVH API credentials (application key/secret + consumer key scoped to the project)
    at https://www.ovh.com/auth/api/createToken with GET/POST/PUT/DELETE on `/cloud/project/*`.
 3. GitHub repo settings → Secrets and variables → Actions, add:
-   `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, `OVH_PROJECT_ID`,
-   `OVH_SSH_KEY_NAME`, `APP_DOMAIN`, `APP_DOMAIN_TEST` (env-1, Phase B), `VM_HOST`,
-   `VM_SSH_KEY` (populated after the first apply from the `instance_ip` output), plus
-   the app secrets from `docs/ops-key-rotation.md` (`DB_PASSWORD`, `APP_DB_PASSWORD`,
-   `DB_SCHEMA`, internal API key, Slack token/secret, LLM keys — Perplexity during
-   migration; the LLM swap is a later sprint).
+   - **Secrets**: `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`,
+     `VM_HOST`, `VM_SSH_KEY` (populated after the first apply from the `instance_ip`
+     output), plus the app secrets from `docs/ops-key-rotation.md` (`DB_PASSWORD`,
+     `APP_DB_PASSWORD`, internal API key, Slack token/secret, LLM keys — Perplexity
+     during migration; the LLM swap is a later sprint).
+   - **Variables** (non-sensitive): `OVH_PROJECT_ID`, `OVH_SSH_KEY_NAME`, `APP_DOMAIN`,
+     `APP_DOMAIN_TEST` (env-1, Phase B), `DB_SCHEMA`, `KC_HOSTNAME`, `ACME_EMAIL`.
 4. Resolve the Ubuntu 24.04 image ID for `EU-WEST-PAR` or pass it as a Terraform variable.
 5. GitHub Environments: create the `prod` Environment with yourself as required reviewer.
    A `test` Environment follows in Phase B.

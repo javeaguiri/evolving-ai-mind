@@ -378,24 +378,32 @@ npm install
 3. Create API credentials at https://www.ovh.com/auth/api/createToken with GET/POST/PUT/DELETE on `/cloud/project/*`.
 4. Resolve the Ubuntu 24.04 image ID for the region (see `infra/README.md`), or leave it to the tfvars defaults.
 
-### Step A3 — Add GitHub Secrets and the prod Environment
+### Step A3 — Add GitHub Secrets, Variables, and the prod Environment
 
-Repo settings → Secrets and variables → Actions:
+Repo settings → Secrets and variables → Actions. **Secrets** for credentials only; **Variables** (`vars.*`) for non-sensitive configuration — a public domain, a schema name or a key *name* has nothing to mask:
+
+**Secrets** (`secrets.*`):
 
 | Secret | Value |
 |---|---|
 | `OVH_APPLICATION_KEY` / `OVH_APPLICATION_SECRET` / `OVH_CONSUMER_KEY` | from Step A2 |
-| `OVH_PROJECT_ID` | the project ID |
-| `OVH_SSH_KEY_NAME` | name of the registered SSH key |
-| `APP_DOMAIN` | your domain for prod (env-2) |
 | `DB_PASSWORD` | the Postgres superuser password (compose `evo_admin`) |
 | `APP_DB_PASSWORD` | the schema-scoped application role password (generate: `openssl rand -hex 24`) |
-| `DB_SCHEMA` | `javear` (prod) — the schema the app's tables live in |
 | `KC_ADMIN_PASSWORD` | Keycloak admin password |
-| `KC_HOSTNAME` | the Keycloak hostname |
-| `ACME_EMAIL` | email for Let's Encrypt |
 | `INTERNAL_API_KEY` | 20–128 chars, no whitespace (`openssl rand -hex 32`) |
 | Slack token/secret, LLM API key | per `docs/ops-key-rotation.md` |
+| `VM_HOST`, `VM_SSH_KEY` | added after the first apply (Step A4) — the VM IP is targetable, the key is a credential |
+
+**Variables** (`vars.*`):
+
+| Variable | Value |
+|---|---|
+| `OVH_PROJECT_ID` | the project ID (an identifier, not a credential — the API keys authenticate) |
+| `OVH_SSH_KEY_NAME` | name of the registered SSH key (the key material stays on your machine) |
+| `APP_DOMAIN` / `APP_DOMAIN_TEST` | your public domains for env-2 / env-1 |
+| `DB_SCHEMA` | `javear` (prod) — the schema the app's tables live in |
+| `KC_HOSTNAME` | the public Keycloak hostname |
+| `ACME_EMAIL` | email for Let's Encrypt (public in issued certificates anyway) |
 
 Then create a GitHub **Environment** named `prod` with yourself as required reviewer. Deploys wait for that approval.
 

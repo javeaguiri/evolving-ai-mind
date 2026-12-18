@@ -45,18 +45,18 @@ jobs:
       OVH_APPLICATION_KEY: ${{ secrets.OVH_APPLICATION_KEY }}
       OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
       OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
-      TF_VAR_ovh_service_name: ${{ secrets.OVH_PROJECT_ID }}
-      TF_VAR_ssh_key_name: ${{ secrets.OVH_SSH_KEY_NAME }}
+      TF_VAR_ovh_service_name: ${{ vars.OVH_PROJECT_ID }}
+      TF_VAR_ssh_key_name: ${{ vars.OVH_SSH_KEY_NAME }}
     steps:
       - uses: actions/checkout@v4
       - name: Preflight — OVH configured?
         id: preflight
         env:
-          OVH_PROJECT_ID: ${{ secrets.OVH_PROJECT_ID }}
+          OVH_PROJECT_ID: ${{ vars.OVH_PROJECT_ID }}
           OVH_APPLICATION_KEY: ${{ secrets.OVH_APPLICATION_KEY }}
         run: |
           if [ -z "$OVH_PROJECT_ID" ] || [ -z "$OVH_APPLICATION_KEY" ]; then
-            echo "::notice::OVH secrets are not configured yet — skipping deploy. See infra/README.md one-time setup."
+            echo "::notice::OVH credentials/variables are not configured yet — skipping deploy. See infra/README.md one-time setup."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -71,11 +71,11 @@ jobs:
           if [ "${{ github.ref_name }}" = "main" ]; then
             echo "name=env-2" >> "$GITHUB_OUTPUT"
             echo "tfvars=env-2.tfvars" >> "$GITHUB_OUTPUT"
-            echo "domain=${{ secrets.APP_DOMAIN }}" >> "$GITHUB_OUTPUT"
+            echo "domain=${{ vars.APP_DOMAIN }}" >> "$GITHUB_OUTPUT"
           else
             echo "name=env-1" >> "$GITHUB_OUTPUT"
             echo "tfvars=env-1.tfvars" >> "$GITHUB_OUTPUT"
-            echo "domain=${{ secrets.APP_DOMAIN_TEST }}" >> "$GITHUB_OUTPUT"
+            echo "domain=${{ vars.APP_DOMAIN_TEST }}" >> "$GITHUB_OUTPUT"
           fi
       - run: terraform init
         if: steps.preflight.outputs.ready == 'true'
@@ -117,10 +117,10 @@ jobs:
           key: ${{ secrets.VM_SSH_KEY }}
           script: |
             cd /opt/evomind/infra/compose
-            DB_SCHEMA=${{ secrets.DB_SCHEMA }} \
+            DB_SCHEMA=${{ vars.DB_SCHEMA }} \
             APP_DB_PASSWORD=${{ secrets.APP_DB_PASSWORD }} \
             DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
             KC_ADMIN_PASSWORD=${{ secrets.KC_ADMIN_PASSWORD }} \
-            KC_HOSTNAME=${{ secrets.KC_HOSTNAME }} \
-            ACME_EMAIL=${{ secrets.ACME_EMAIL }} \
+            KC_HOSTNAME=${{ vars.KC_HOSTNAME }} \
+            ACME_EMAIL=${{ vars.ACME_EMAIL }} \
             docker compose up -d
