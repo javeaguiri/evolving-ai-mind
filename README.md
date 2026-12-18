@@ -400,12 +400,12 @@ Repo settings → Secrets and variables → Actions. **Secrets** for credentials
 |---|---|
 | `OVH_PROJECT_ID` | the project ID (an identifier, not a credential — the API keys authenticate) |
 | `OVH_SSH_KEY_NAME` | name of the registered SSH key (the key material stays on your machine) |
-| `APP_DOMAIN` / `APP_DOMAIN_TEST` | your public domains for env-2 / env-1 |
+| `APP_DOMAIN` | public domain, **scoped to each Environment**: prod domain on `env-2`, test domain on `env-1` |
 | `DB_SCHEMA` | `javear` (prod) — the schema the app's tables live in |
 | `KC_HOSTNAME` | the public Keycloak hostname |
 | `ACME_EMAIL` | email for Let's Encrypt (public in issued certificates anyway) |
 
-Then create a GitHub **Environment** named `env-2` (and `env-1` in Phase B) with yourself as required reviewer. Deploys wait for that approval.
+Then create GitHub **Environments** named `env-2` (and `env-1` in Phase B) with yourself as required reviewer. Deploys wait for that approval. Per-environment values (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`) go on the Environment itself — environment-scoped variables override repo-level ones when the job runs in that Environment.
 
 ### Step A4 — Deploy by Merging to `main`
 

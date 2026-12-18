@@ -39,8 +39,9 @@ database even though each env already has its own VM and data volume.
      output), plus the app secrets from `docs/ops-key-rotation.md` (`DB_PASSWORD`,
      `APP_DB_PASSWORD`, internal API key, Slack token/secret, LLM keys — Perplexity
      during migration; the LLM swap is a later sprint).
-   - **Variables** (non-sensitive): `OVH_PROJECT_ID`, `OVH_SSH_KEY_NAME`, `APP_DOMAIN`,
-     `APP_DOMAIN_TEST` (env-1, Phase B), `DB_SCHEMA`, `KC_HOSTNAME`, `ACME_EMAIL`.
+   - **Variables** (non-sensitive): repo-level `OVH_PROJECT_ID`, `OVH_SSH_KEY_NAME`
+     (shared across environments); per-environment `APP_DOMAIN`, `DB_SCHEMA`,
+     `KC_HOSTNAME` on `env-2` / `env-1`; repo-level `ACME_EMAIL`.
 4. Resolve the Ubuntu 24.04 image ID for `EU-WEST-PAR` or pass it as a Terraform variable.
 5. GitHub Environments: create `env-2` (prod) with yourself as required reviewer;
    `env-1` (test) follows in Phase B.

@@ -71,12 +71,13 @@ jobs:
           if [ "${{ github.ref_name }}" = "main" ]; then
             echo "name=env-2" >> "$GITHUB_OUTPUT"
             echo "tfvars=env-2.tfvars" >> "$GITHUB_OUTPUT"
-            echo "domain=${{ vars.APP_DOMAIN }}" >> "$GITHUB_OUTPUT"
           else
             echo "name=env-1" >> "$GITHUB_OUTPUT"
             echo "tfvars=env-1.tfvars" >> "$GITHUB_OUTPUT"
-            echo "domain=${{ vars.APP_DOMAIN_TEST }}" >> "$GITHUB_OUTPUT"
           fi
+          # APP_DOMAIN is environment-scoped (prod domain on env-2, test on
+          # env-1); the job's Environment context resolves vars.APP_DOMAIN.
+          echo "domain=${{ vars.APP_DOMAIN }}" >> "$GITHUB_OUTPUT"
       - run: terraform init
         if: steps.preflight.outputs.ready == 'true'
       - run: terraform workspace select -or-create "env-${{ steps.env.outputs.name }}"
