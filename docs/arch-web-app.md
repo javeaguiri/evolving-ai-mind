@@ -429,7 +429,7 @@ page"* becomes a gated `propose_page_change`, shown as a preview of the page bef
 Either way the page row is versioned like a workflow.
 
 **Seeded, then the household's.** Home ships as a seed with no panels; nothing domain-specific is
-seeded (`CLAUDE.md`, system artifacts stay generic). An empty Home says *"Your home page is empty —
+seeded (`MISTRAL.md`, system artifacts stay generic). An empty Home says *"Your home page is empty —
 open a domain from the menu, or add a panel."* (Phase 0: *open a domain from the menu*.) In Phase 0
 the household's own pages — a Home with panels, and a page per area of life — are written by
 `upsert-page.mjs` (§2.3) and drawn read-only; the page editor that adds, edits and deletes them is

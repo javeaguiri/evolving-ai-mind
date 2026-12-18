@@ -1,7 +1,7 @@
 # household/
 
 This household's own artifacts: content that names its domains, tables and workflows, and so
-must never sit with the system seeds in `src/serv/templates/pgc/seeds/` (`CLAUDE.md`: user domain
+must never sit with the system seeds in `src/serv/templates/pgc/seeds/` (`MISTRAL.md`: user domain
 data never appears in system artifacts). Committed so it is versioned and reviewable.
 
 | File | Written to | By |

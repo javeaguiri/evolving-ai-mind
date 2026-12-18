@@ -1044,7 +1044,7 @@ Found 2026-07-26:
   a second time. The severed fragment is the tail of a worked example, not of a rule: the
   `REVEAL CONTENT RULE` it illustrates survives intact at line 53 and is already carried into
   `reveal_and_rate.design_rules`, so extraction loses nothing.
-- **Live user-domain data in system prompts**, against the rule in `CLAUDE.md`: a literal
+- **Live user-domain data in system prompts**, against the rule in `MISTRAL.md`: a literal
   budget CHECK-constraint enum in `design_workflow_process`; budget-domain state keys and step
   labels in `design_workflow_dialogs`; recipe and pantry tokens in `generate_workflow_steps`;
   flashcard identifiers in `step_usage_patterns`.

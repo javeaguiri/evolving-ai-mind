@@ -1,6 +1,6 @@
-# CLAUDE.md
+# MISTRAL.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to the Mistral-based coding agent (Vibe Code, `mistral-large-4-0`) when working with code in this repository.
 
 **CRITICAL:** Read `docs/architecture.md` at the start of every session. It contains every architectural decision, their rationale, and decisions explicitly marked final. Never suggest alternatives to decisions marked as final.
 
@@ -80,7 +80,7 @@ Sprint 4 examples: `real` vs `numeric(4,2)` for ease_factor → Contract bug fro
 ## Development Process — Sprint Cycles
 
 ### Session start
-Read `docs/sprints/CURRENT.md` (if it exists) alongside `docs/architecture.md` and `docs/arch-data.md` §5.5 (curl cookbook). `CURRENT.md` contains the active sprint goal, branch, acceptance criteria, and test scenarios. `arch-data.md` §5.5 contains the canonical curl commands for all SERV routes — read it before making any API calls, never guess route names.
+A bare **"Hi"** opens a session. On it, read `docs/sprints/CURRENT.md` (if it exists) alongside `docs/architecture.md` and `docs/arch-data.md` §5.5 (curl cookbook). A bare **"Bye"** closes a session: run the sprint close checklist (below), push the branch, and leave the PR for review — no merge without explicit approval. `CURRENT.md` contains the active sprint goal, branch, acceptance criteria, and test scenarios. `arch-data.md` §5.5 contains the canonical curl commands for all SERV routes — read it before making any API calls, never guess route names.
 
 ### Sprint lifecycle
 
@@ -113,7 +113,7 @@ reason, so the record shows what was decided rather than what quietly vanished.
 ### Sprint close checklist (enforce before merge)
 - [ ] `node --test tests/unit/*.test.mjs` passes
 - [ ] Simulate Level 1+2 pass on any new or modified workflows
-- [ ] `CLAUDE.md` "Current State" updated
+- [ ] `MISTRAL.md` "Current State" updated
 - [ ] `docs/architecture.md` updated if any architectural decisions were made **or any `.mjs` file was added/removed/renamed**
 - [ ] `docs/arch-data.md` updated if any schema changes
 - [ ] `README.md` updated if environment setup, bootstrap steps, or infrastructure changed
