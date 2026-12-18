@@ -120,9 +120,9 @@ reason, so the record shows what was decided rather than what quietly vanished.
 - [ ] `docs/backlog.md` updated — items completed, new items added
 - [ ] `docs/sprints/CURRENT.md` renamed to `docs/sprints/sprint-NN.md` with outcome notes
 
-> **No test environment (interim process):** deploy branch to prod → validate end-to-end → then merge to main. Main must always reflect what is actually running in prod. Once a test environment exists, this flips: deploy to test → validate → merge to main → deploy to prod.
+> **Deployment (OVH path, CI-driven):** PRs run `ci.yml` (unit tests only) — nothing deploys from a PR. Merging to `main` deploys **env-2 (prod)**; merging to the `env-1` branch deploys **env-1 (test)**. Each gated job waits for approval in its matching GitHub Environment (`env-2` / `env-1`). Validate end-to-end on env-1 first, then merge to main. Until the OVH secrets/variables exist, merges pass with a skip notice and nothing deploys.
 
-> **Deployment = code + seeds.** `sam deploy` only updates Lambda code. After every deploy, run `git diff main...HEAD -- src/serv/templates/pgc/seeds/` to identify changed seed files, then upsert each one: `node dev_scripts/upsert-workflow.mjs`, `node dev_scripts/upsert-step-type.mjs`, `node dev_scripts/upsert-prompt.mjs`, `node dev_scripts/upsert-system-context.mjs`. Seeds not upserted means the DB is still running the old definitions.
+> **Deployment = code + seeds.** The CI deploy updates the VM and compose stack, not the database contents. After every deploy, run `git diff main...HEAD -- src/serv/templates/pgc/seeds/` to identify changed seed files, then upsert each one against the target Postgres (`OVH_DATABASE_URL=postgres://evo_app:...@<vm>:5432/evo_mind`): `node dev_scripts/upsert-workflow.mjs`, `node dev_scripts/upsert-step-type.mjs`, `node dev_scripts/upsert-prompt.mjs`, `node dev_scripts/upsert-system-context.mjs`. Seeds not upserted means the DB is still running the old definitions.
 
 ### Interaction shorthands
 - **"add to todo"** — Claude gives a 2–3 sentence perspective on the item, then adds it to `docs/backlog.md`.
@@ -145,9 +145,7 @@ This applies even if the user does not mention it. The checklist is a hard gate,
 Never suggest changing:
 - ESM module format (`.mjs`)
 - esbuild bundler
-- Shared `LambdaExecutionRole`
-- Lambda-outside-VPC architecture
-- SSM `String` parameters (not `SecureString`)
+- On the legacy AWS path (`aws` branch, README Path B): shared `LambdaExecutionRole`, Lambda-outside-VPC architecture, SSM `String` parameters (not `SecureString`)
 
 ---
 
@@ -166,8 +164,9 @@ node --test tests/unit/step-executor.test.mjs
 # Run integration tests (requires env vars from .env.test.template)
 node --test tests/integration/*.test.mjs
 
-# Deploy (esbuild bundling happens inside SAM at deploy time)
-sam build && sam deploy
+# Deploy: no local deploy command on the OVH path — push/merge and let GitHub
+# Actions deploy (ci.yml gates, deploy.yml applies). See "Deployment" note above.
+# Legacy AWS path (aws branch): sam build && sam deploy
 ```
 
 No linter or formatter is configured. Code review is done against `docs/code-review-checklist.md`.
@@ -191,22 +190,22 @@ No linter or formatter is configured. Code review is done against `docs/code-rev
 | `node dev_scripts/upsert-schema-registry.mjs [--check]` | Push PGC tables' `PGC_Schema` registry rows from `seed_PGC_Schema.json`; refuses any row the live database disagrees with |
 | `node dev_scripts/pull-prompt.mjs` | Pull prompts from DB to seed file |
 | `node dev_scripts/backfill-embeddings.mjs` | Embed PGC_DomainHelp rows |
+| `node dev_scripts/smoke-ovh.mjs` | OVH/AWS parity smoke suite against the deployed stack (`OVH_SERV_API_URL`, `INTERNAL_API_KEY`, `OVH_DATABASE_URL`; `SMOKE_TARGET_ONLY=1` for a quick pass) — README Step A6 |
+| `node dev_scripts/verify-data-port.mjs` | Row-count + checksum verification of the AWS→OVH data port |
+| `node dev_scripts/port-data-to-ovh.mjs` | The AWS→OVH data port itself (`AWS_DATABASE_URL` → `OVH_DATABASE_URL`, pg_dump/pg_restore) |
 
-Bootstrap (install-time only, NOT on Lambda cold start): `POST /api/v1/serv/bootstrap`
+Bootstrap (install-time only, NOT on cold start): `POST https://<APP_DOMAIN>/api/v1/serv/bootstrap`
 
-### Monitoring (read Lambda logs on demand)
+### Testing and troubleshooting on OVH
 
-Read logs when something has happened, scoped by time. Each command returns. Run all four in parallel:
-
-```bash
-aws logs tail /aws/lambda/evolving-mind-ai-proc --since 10m --format short --region us-east-2
-```
-
-Repeat for `-slackbot`, `-serv` and `-slack-callback-listener`. Widen `--since` if needed, and narrow the output with `| grep -E "<pattern>"` if you want.
-
-**Never pipe a `--follow` stream into a file** (`nohup`, background jobs, Monitor on `/tmp/lambda-logs.txt`). The writers in that chain block-buffer: `sed` writing to a file and the `aws` CLI writing to a pipe hold low-volume lines until ~4 KB accumulates. The file lags, and reads return stale logs during a live diagnosis.
-
-For workflow diagnosis, `PGC_WorkflowRunStep` and `PGC_WorkflowRun` are usually the better evidence.
+- **Unit tests** are the CI gate: `ci.yml` runs `node --test tests/unit/*.test.mjs` on every push/PR; `deploy.yml` requires them green before terraform runs. Run them locally before every push.
+- **End-to-end smoke:** after a deploy, run `node dev_scripts/smoke-ovh.mjs` (README Step A6) against the environment's URL and database. On env-1 vs env-2 compare with `verify-data-port.mjs` when data was ported.
+- **Logs** live in the compose containers on the VM, not CloudWatch. SSH in (`VM_HOST`/`VM_SSH_KEY`) and read them scoped by time — each command returns:
+  ```bash
+  ssh ubuntu@<vm> 'cd /opt/evomind/infra/compose && docker compose logs --since 10m <service>'   # postgres | keycloak | rabbitmq | traefik
+  ```
+  Never pipe a `--follow` stream into a file: the writers block-buffer and the file lags during a live diagnosis.
+- **Workflow diagnosis:** `PGC_WorkflowRunStep` and `PGC_WorkflowRun` in Postgres are usually the better evidence than any log — query via `psql "$OVH_DATABASE_URL"` on the VM or through a SERV `serv_query` call. Replay (`/replay`) and the simulation engine work unchanged against the OVH API base.
 
 ---
 
@@ -229,8 +228,8 @@ Full data/SERV API + curl cookbook: `docs/arch-data.md` — PGC schema, SERV end
 - **Spec first:** Add entries to `openapi.yaml` before implementing new endpoints. Update `docs/architecture.md` for new SQS message types, step types, and gate types. Update `docs/arch-data.md` for new or modified PGC tables.
 - **Seed files** use `\uXXXX` escape sequences (native `JSON.stringify` output). `.gitattributes` enforces LF line endings.
 - **Template JSON files** in `src/serv/templates/pgc/*.json` are ES module static imports bundled by esbuild — not read via `fs` at runtime.
-- **Environment:** All secrets are in AWS SSM Parameter Store. No `.env` files at runtime. Use `.env.test.template` for local test setup.
-- **Human Gate flow:** Step Processor suspends → `HUMAN_GATE` SQS → SlackCallbackListenerFunction renders Block Kit → user clicks → `/interactive` → `resume_gate` SQS → Step Processor resumes.
+- **Environment (OVH path):** Credentials are GitHub Actions **secrets**, non-sensitive config (domains, schema names, hostnames, emails) are repo/Environment **variables** — see README Path A Step A3. The deploy workflow writes them to the VM at compose time; no `.env` files are committed. Use `.env.test.template` for local test setup only. (Legacy AWS path: all secrets in SSM Parameter Store.)
+- **Human Gate flow:** Step Processor suspends → `HUMAN_GATE` queue → Slack callback listener renders Block Kit → user clicks → `/interactive` → `resume_gate` queue → Step Processor resumes. (AWS path: SQS queues; OVH path: RabbitMQ, per `docs/ovh-migration-plan.md`.)
 - **Seed file updates:** Never write directly to the database to update seeded values. Edit `seed_PGC_Workflow.json` or `seed_PGC_Prompt.json` then run the corresponding `dev_scripts/upsert-*.mjs` script.
 - **New PGC_SystemContext entries:** When adding a row with `inject_for`, every listed `intent_category` must have a matching `{{key}}` token in the corresponding prompt text. `inject_for` alone does nothing — `assembleInstructions` substitutes inline tokens only. Verify the token is present before upsetting.
 - **New PGC_StepType entries:** The step type name must appear in the `known system prompts` list inside `generate_workflow_steps` prompt text, or in `step_type_contracts` if that token is injected into the relevant prompts. A step type not referenced in any prompt is invisible to the LLM during workflow generation.
@@ -314,8 +313,9 @@ None — Sprint 24 not yet scoped. Candidates: *Continue in a new session* (back
 
 ---
 
-## AWS Environment
+## Environment — OVHcloud (Path A, target platform)
 
-- **Stack:** `evomind-infrastructure`, region `us-east-2`
-- **API base:** `https://enwwi5aulf.execute-api.us-east-2.amazonaws.com/Prod`
-- **Lambda functions:** `evolving-mind-ai-slackbot`, `evolving-mind-ai-proc`, `evolving-mind-ai-serv`, `evolving-mind-ai-slack-callback-listener`
+- **Environments:** `env-2` = prod (branch `main`, schema `javear`, domain from the `env-2` GitHub Environment's `APP_DOMAIN`); `env-1` = test (branch `env-1`, schema `env1`, Phase B). Each is one OVH Public Cloud VM running the compose stack (Postgres+pgvector, RabbitMQ, Keycloak, traefik) — see `infra/compose/docker-compose.yml`, deployed by `.github/workflows/deploy.yml` on merge, gated by the matching GitHub Environment approval.
+- **API base:** `https://<APP_DOMAIN>/api` (SERV), web app at `https://<APP_DOMAIN>`, Keycloak at `KC_HOSTNAME`.
+- **Secrets/variables:** repo Settings → Secrets and variables → Actions. Secrets = credentials only (`OVH_*` API keys, `DB_PASSWORD`, `APP_DB_PASSWORD`, `KC_ADMIN_PASSWORD`, `INTERNAL_API_KEY`, Slack/LLM keys, `VM_HOST`, `VM_SSH_KEY`); variables = non-sensitive (`OVH_PROJECT_ID`, `OVH_SSH_KEY_NAME`, `ACME_EMAIL` at repo level; `APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME` scoped to each Environment).
+- **Legacy AWS path:** README Path B, kept deployable on the `aws` branch — stack `evomind-infrastructure`, region `us-east-2`, API base `https://enwwi5aulf.execute-api.us-east-2.amazonaws.com/Prod`, Lambdas `evolving-mind-ai-{slackbot,proc,serv,slack-callback-listener}`.
