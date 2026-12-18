@@ -382,28 +382,28 @@ npm install
 
 Repo settings → Secrets and variables → Actions. **Secrets** for credentials only; **Variables** (`vars.*`) for non-sensitive configuration — a public domain, a schema name or a key *name* has nothing to mask:
 
-**Secrets** (`secrets.*`):
+**Secrets** (`secrets.*`) — credentials only, values masked in logs:
 
-| Secret | Value |
-|---|---|
-| `OVH_APPLICATION_KEY` / `OVH_APPLICATION_SECRET` / `OVH_CONSUMER_KEY` | from Step A2 |
-| `DB_PASSWORD` | the Postgres superuser password (compose `evo_admin`) |
-| `APP_DB_PASSWORD` | the schema-scoped application role password (generate: `openssl rand -hex 24`) |
-| `KC_ADMIN_PASSWORD` | Keycloak admin password |
-| `INTERNAL_API_KEY` | 20–128 chars, no whitespace (`openssl rand -hex 32`) |
-| Slack token/secret, LLM API key | per `docs/ops-key-rotation.md` |
-| `VM_HOST`, `VM_SSH_KEY` | added after the first apply (Step A4) — the VM IP is targetable, the key is a credential |
+| Secret | Value | Example shape |
+|---|---|---|
+| `OVH_APPLICATION_KEY` / `OVH_APPLICATION_SECRET` / `OVH_CONSUMER_KEY` | OVH API credentials from Step A2 | from https://www.ovh.com/auth/api/createToken |
+| `DB_PASSWORD` | Postgres superuser password for compose role `evo_admin` — created by the postgres container on first boot, used by Keycloak too | `openssl rand -hex 24` |
+| `APP_DB_PASSWORD` | password for the schema-scoped `evo_app` role created by `infra/compose/init/01-schema.sh` | `openssl rand -hex 24` |
+| `KC_ADMIN_PASSWORD` | Keycloak bootstrap admin password | `openssl rand -hex 24` |
+| `INTERNAL_API_KEY` | PROC↔SERV shared secret and API Gateway key value; 20–128 chars, no whitespace | `openssl rand -hex 32` |
+| Slack token/secret, LLM API key | per `docs/ops-key-rotation.md` | `xoxb-…` etc. |
+| `VM_HOST`, `VM_SSH_KEY` | added after the first apply (Step A4) — the VM IP is targetable, the key is a credential | `instance_ip` output, private key file contents |
 
-**Variables** (`vars.*`):
+**Variables** (`vars.*`) — non-sensitive config, visible in logs, safe to change anytime:
 
-| Variable | Value |
-|---|---|
-| `OVH_PROJECT_ID` | the project ID (an identifier, not a credential — the API keys authenticate) |
-| `OVH_SSH_KEY_NAME` | name of the registered SSH key (the key material stays on your machine) |
-| `APP_DOMAIN` | public domain, **scoped to each Environment**: prod domain on `env-2`, test domain on `env-1` |
-| `DB_SCHEMA` | `javear` (prod) — the schema the app's tables live in |
-| `KC_HOSTNAME` | the public Keycloak hostname |
-| `ACME_EMAIL` | email for Let's Encrypt (public in issued certificates anyway) |
+| Variable | Value | Example (env-2) |
+|---|---|---|
+| `OVH_PROJECT_ID` | OVH project ID — an identifier, not a credential (the API keys authenticate) | repo-level, e.g. `a1b2c3…` |
+| `OVH_SSH_KEY_NAME` | name of the registered SSH key (key material stays on your machine) | repo-level, e.g. `my-laptop-key` |
+| `ACME_EMAIL` | Let's Encrypt account contact; public in issued certificates; changeable later without re-issuing certs | repo-level, e.g. `admin@evomind.es` |
+| `APP_DOMAIN` | public domain serving the app; **scoped to each Environment** (env-2 = prod, env-1 = test); DNS A record → VM `instance_ip` | on `env-2`: `env2.evomind.es` |
+| `DB_SCHEMA` | schema the app's tables live in, per environment | on `env-2`: `javear` (on `env-1`: `env1`) |
+| `KC_HOSTNAME` | public Keycloak hostname, per environment; own DNS A record → same VM IP | on `env-2`: `auth.env2.evomind.es` |
 
 Then create GitHub **Environments** named `env-2` (and `env-1` in Phase B) with yourself as required reviewer. Deploys wait for that approval. Per-environment values (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`) go on the Environment itself — environment-scoped variables override repo-level ones when the job runs in that Environment.
 
