@@ -1,6 +1,6 @@
 output "instance_ip" {
   description = "Public IPv4 of the app VM — the DNS A record target"
-  value       = ovh_cloud_project_instance.app.public_ip
+  value       = ovh_cloud_instance.app.access_ip
 }
 
 output "site_bucket" {

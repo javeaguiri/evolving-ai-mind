@@ -32,20 +32,23 @@ locals {
 # --- Public Cloud instance (Option A): runs compose with Postgres, RabbitMQ, Keycloak
 # and the five app containers. Sizing: s1-8 (2 vCPU / 8 GB) leaves headroom for the
 # future Qwen3-4B CPU inference service (docs/ovh-migration-plan.md §8.2).
-resource "ovh_cloud_project_instance" "app" {
+data "ovh_cloud_project_flavor" "app" {
+  service_name = local.service_name
+  region       = var.region
+  name         = var.flavor_name
+}
+
+resource "ovh_cloud_instance" "app" {
   service_name = local.service_name
   region       = var.region # EU-WEST-PAR
   name         = "${local.name}-app"
 
+  flavor_id    = data.ovh_cloud_project_flavor.app.id
   image_id     = var.image_id # Ubuntu 24.04 in the region catalog
-  flavor_name  = var.flavor_name
-
   ssh_key_name = var.ssh_key_name
 
-  network {
-    name        = "Ext-Net"
-    type        = "public"
-    floating_ip = null
+  networks {
+    auto_assign_public_ip = true
   }
 
   user_data = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", {
