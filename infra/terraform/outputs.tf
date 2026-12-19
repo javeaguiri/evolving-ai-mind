@@ -1,10 +1,10 @@
 output "instance_ip" {
   description = "Public IPv4 of the app VM — the DNS A record target"
-  value = one(flatten([
-    for n in ovh_cloud_instance.app.networks : [
+  value = try(one(flatten([
+    for n in ovh_cloud_instance.app.current_state.networks : [
       for a in n.addresses : a.ip if n.id == null && a.version == 4
     ]
-  ]))
+  ])), "")
 }
 
 output "site_bucket" {
