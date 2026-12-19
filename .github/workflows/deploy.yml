@@ -1,11 +1,19 @@
-# Deploys: terraform plan/apply for the foundation, build+push images to GHCR,
-# then SSH-deploy the compose stack to the VM. Secrets live in repo settings only.
+# Sprint 24 branch → environment mapping (docs/sprints/CURRENT.md):
+#   main = env-2 (PROD, javear schema, OVH prod VM)
+#   env-1 = env-1 (TEST, env1 schema, OVH test VM; Phase B, created later)
+#
+# Deployment policy: merging to main deploys env-2 automatically. Unit tests
+# run first in this workflow — a failing test stops everything before
+# terraform runs at all. The per-environment GitHub Environment (env-2 on
+# main, env-1 on the env-1 branch) holds the final approval gate.
+#
+# Until the OVH account and repo secrets exist, the preflight step notices
+# and the workflow passes without deploying (no red X on every merge).
 name: deploy
 
 on:
   push:
-    branches: [main]
-    paths: ["infra/**", ".github/workflows/deploy.yml"]
+    branches: [main, env-1]
   workflow_dispatch: {}
 
 permissions:
@@ -13,34 +21,86 @@ permissions:
   packages: write
 
 jobs:
-  terraform:
+  unit-tests:
+    # The hard gate: everything below needs this green.
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: node --test tests/unit
+
+  terraform:
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'env-2' || 'env-1' }} # reviewer approval gate per environment
     defaults: { run: { working-directory: infra/terraform } }
+    outputs:
+      ready: ${{ steps.preflight.outputs.ready }}
     env:
       OVH_APPLICATION_KEY: ${{ secrets.OVH_APPLICATION_KEY }}
       OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
       OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
-      TF_VAR_ovh_service_name: ${{ secrets.OVH_PROJECT_ID }}
-      TF_VAR_ssh_key_name: ${{ secrets.OVH_SSH_KEY_NAME }}
-      TF_VAR_domain: ${{ secrets.APP_DOMAIN }}
+      TF_VAR_ovh_service_name: ${{ vars.OVH_PROJECT_ID }}
+      TF_VAR_ssh_key_name: ${{ vars.OVH_SSH_KEY_NAME }}
     steps:
       - uses: actions/checkout@v4
+      - name: Preflight — OVH configured?
+        id: preflight
+        env:
+          OVH_PROJECT_ID: ${{ vars.OVH_PROJECT_ID }}
+          OVH_APPLICATION_KEY: ${{ secrets.OVH_APPLICATION_KEY }}
+        run: |
+          if [ -z "$OVH_PROJECT_ID" ] || [ -z "$OVH_APPLICATION_KEY" ]; then
+            echo "::notice::OVH credentials/variables are not configured yet — skipping deploy. See infra/README.md one-time setup."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: hashicorp/setup-terraform@v3
+        if: steps.preflight.outputs.ready == 'true'
         with: { terraform_version: 1.9.x }
+      - name: Select environment
+        if: steps.preflight.outputs.ready == 'true'
+        id: env
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "name=env-2" >> "$GITHUB_OUTPUT"
+            echo "tfvars=env-2.tfvars" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=env-1" >> "$GITHUB_OUTPUT"
+            echo "tfvars=env-1.tfvars" >> "$GITHUB_OUTPUT"
+          fi
+          # APP_DOMAIN is environment-scoped (prod domain on env-2, test on
+          # env-1); the job's Environment context resolves vars.APP_DOMAIN.
+          echo "domain=${{ vars.APP_DOMAIN }}" >> "$GITHUB_OUTPUT"
       - run: terraform init
-      - run: terraform plan -out=tfplan
-      # apply only on explicit dispatch; the plan output above is the review gate
-      - run: terraform apply -auto-approve tfplan
-        if: github.event_name == 'workflow_dispatch'
+        if: steps.preflight.outputs.ready == 'true'
+      - run: terraform workspace select -or-create "env-${{ steps.env.outputs.name }}"
+        if: steps.preflight.outputs.ready == 'true'
+      - name: Terraform plan (review artifact)
+        if: steps.preflight.outputs.ready == 'true'
+        run: terraform plan -var-file="${{ steps.env.outputs.tfvars }}" -var="domain=${{ steps.env.outputs.domain }}" -out=tfplan -no-color 2>&1 | tee plan.txt
+      # Merge to main = deploy env-2. PRs never reach this point (they run on
+      # ci.yml only); the human PR review plus the env-2 Environment approval
+      # are the gates in front of this apply.
+      - name: Terraform apply
+        if: steps.preflight.outputs.ready == 'true'
+        run: terraform apply -auto-approve tfplan
 
   deploy-stack:
     needs: terraform
-    if: github.event_name == 'workflow_dispatch'
+    if: needs.terraform.outputs.ready == 'true'
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'env-2' || 'env-1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
-        with: { registry: ghcr.io, username: ${{ github.actor }}, password: ${{ secrets.GITHUB_TOKEN }} }
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       # Phase 2 adds per-layer image builds here; Phase 1 ships the foundation only
       - name: Sync compose to VM
         uses: appleboy/scp-action@v0.1.7
@@ -56,4 +116,12 @@ jobs:
           host: ${{ secrets.VM_HOST }}
           username: ubuntu
           key: ${{ secrets.VM_SSH_KEY }}
-          script: cd /opt/evomind/infra/compose && docker compose up -d
+          script: |
+            cd /opt/evomind/infra/compose
+            DB_SCHEMA=${{ vars.DB_SCHEMA }} \
+            APP_DB_PASSWORD=${{ secrets.APP_DB_PASSWORD }} \
+            DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
+            KC_ADMIN_PASSWORD=${{ secrets.KC_ADMIN_PASSWORD }} \
+            KC_HOSTNAME=${{ vars.KC_HOSTNAME }} \
+            ACME_EMAIL=${{ vars.ACME_EMAIL }} \
+            docker compose up -d

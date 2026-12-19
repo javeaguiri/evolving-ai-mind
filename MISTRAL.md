@@ -1,6 +1,6 @@
-# CLAUDE.md
+# MISTRAL.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to the Mistral-based coding agent (Vibe Code, `mistral-large-4-0`) when working with code in this repository.
 
 **CRITICAL:** Read `docs/architecture.md` at the start of every session. It contains every architectural decision, their rationale, and decisions explicitly marked final. Never suggest alternatives to decisions marked as final.
 
@@ -80,7 +80,7 @@ Sprint 4 examples: `real` vs `numeric(4,2)` for ease_factor → Contract bug fro
 ## Development Process — Sprint Cycles
 
 ### Session start
-Read `docs/sprints/CURRENT.md` (if it exists) alongside `docs/architecture.md` and `docs/arch-data.md` §5.5 (curl cookbook). `CURRENT.md` contains the active sprint goal, branch, acceptance criteria, and test scenarios. `arch-data.md` §5.5 contains the canonical curl commands for all SERV routes — read it before making any API calls, never guess route names.
+A bare **"Hi"** opens a session. On it, read `docs/sprints/CURRENT.md` (if it exists) alongside `docs/architecture.md` and `docs/arch-data.md` §5.5 (curl cookbook). A bare **"Bye"** closes a session: run the sprint close checklist (below), push the branch, and leave the PR for review — no merge without explicit approval. `CURRENT.md` contains the active sprint goal, branch, acceptance criteria, and test scenarios. `arch-data.md` §5.5 contains the canonical curl commands for all SERV routes — read it before making any API calls, never guess route names.
 
 ### Sprint lifecycle
 
@@ -113,16 +113,27 @@ reason, so the record shows what was decided rather than what quietly vanished.
 ### Sprint close checklist (enforce before merge)
 - [ ] `node --test tests/unit/*.test.mjs` passes
 - [ ] Simulate Level 1+2 pass on any new or modified workflows
-- [ ] `CLAUDE.md` "Current State" updated
+- [ ] `MISTRAL.md` "Current State" updated
 - [ ] `docs/architecture.md` updated if any architectural decisions were made **or any `.mjs` file was added/removed/renamed**
 - [ ] `docs/arch-data.md` updated if any schema changes
 - [ ] `README.md` updated if environment setup, bootstrap steps, or infrastructure changed
 - [ ] `docs/backlog.md` updated — items completed, new items added
 - [ ] `docs/sprints/CURRENT.md` renamed to `docs/sprints/sprint-NN.md` with outcome notes
 
-> **No test environment (interim process):** deploy branch to prod → validate end-to-end → then merge to main. Main must always reflect what is actually running in prod. Once a test environment exists, this flips: deploy to test → validate → merge to main → deploy to prod.
+> **Deployment (OVH path, CI-driven):** PRs run `ci.yml` (unit tests only) — nothing deploys from a PR. Merging to `main` deploys **env-2 (prod)**; merging to the `env-1` branch deploys **env-1 (test)**. Each gated job waits for approval in its matching GitHub Environment (`env-2` / `env-1`). Validate end-to-end on env-1 first, then merge to main. Until the OVH secrets/variables exist, merges pass with a skip notice and nothing deploys.
 
-> **Deployment = code + seeds.** `sam deploy` only updates Lambda code. After every deploy, run `git diff main...HEAD -- src/serv/templates/pgc/seeds/` to identify changed seed files, then upsert each one: `node dev_scripts/upsert-workflow.mjs`, `node dev_scripts/upsert-step-type.mjs`, `node dev_scripts/upsert-prompt.mjs`, `node dev_scripts/upsert-system-context.mjs`. Seeds not upserted means the DB is still running the old definitions.
+> **Deployment = code + seeds.** The CI deploy updates the VM and compose stack, not the database contents. After every deploy, run `git diff main...HEAD -- src/serv/templates/pgc/seeds/` to identify changed seed files, then upsert each one against the target Postgres (`OVH_DATABASE_URL=postgres://evo_app:...@<vm>:5432/evo_mind`): `node dev_scripts/upsert-workflow.mjs`, `node dev_scripts/upsert-step-type.mjs`, `node dev_scripts/upsert-prompt.mjs`, `node dev_scripts/upsert-system-context.mjs`. Seeds not upserted means the DB is still running the old definitions.
+
+### Lessons learned (maintain this list — add every friction, fix it, and keep it here)
+
+The agent owns this list: when a friction is hit, record it here in the same turn it is fixed.
+
+- **Validate workflow YAML after any edit.** `node --test` green says nothing about `.github/workflows/*.yml`. Run a YAML parse (and actionlint if available) after touching a workflow. Symptom of a parse error: push runs of that workflow fail in 0s with `jobs: []` and no log. Cause seen: unquoted `${{ … }}` inside a YAML flow mapping (`with: { username: ${{ … }} }`) — quote them (`"${{ … }}"`).
+- **`node --test tests/unit` fails on Node 22** — the bare directory arg is treated as a module path (`MODULE_NOT_FOUND`). Use the glob: `node --test tests/unit/*.test.mjs`.
+- **GitHub Environments are named `env-1`/`env-2`**, not `prod` — `environment:` must select from the branch (`github.ref_name == 'main' && 'env-2' || 'env-1'`).
+- **Secrets vs variables:** credentials are secrets (masked); domains, schema names, key names, emails are variables (`vars.*`), scoped to each Environment where per-env (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`). Environment-scoped values override repo-level in the `vars`/`secrets` contexts.
+- **The compose Postgres superuser is `evo_admin`** on OVH — `lambda_user` is the legacy AWS RDS role name and must not leak into the OVH instance.
+- **This session's token cannot list repo secrets/variables** (HTTP 403) — never try to read secret values; reference them inside workflows only.
 
 ### Interaction shorthands
 - **"add to todo"** — Claude gives a 2–3 sentence perspective on the item, then adds it to `docs/backlog.md`.
@@ -145,9 +156,7 @@ This applies even if the user does not mention it. The checklist is a hard gate,
 Never suggest changing:
 - ESM module format (`.mjs`)
 - esbuild bundler
-- Shared `LambdaExecutionRole`
-- Lambda-outside-VPC architecture
-- SSM `String` parameters (not `SecureString`)
+- On the legacy AWS path (`aws` branch, README Path B): shared `LambdaExecutionRole`, Lambda-outside-VPC architecture, SSM `String` parameters (not `SecureString`)
 
 ---
 
@@ -166,8 +175,9 @@ node --test tests/unit/step-executor.test.mjs
 # Run integration tests (requires env vars from .env.test.template)
 node --test tests/integration/*.test.mjs
 
-# Deploy (esbuild bundling happens inside SAM at deploy time)
-sam build && sam deploy
+# Deploy: no local deploy command on the OVH path — push/merge and let GitHub
+# Actions deploy (ci.yml gates, deploy.yml applies). See "Deployment" note above.
+# Legacy AWS path (aws branch): sam build && sam deploy
 ```
 
 No linter or formatter is configured. Code review is done against `docs/code-review-checklist.md`.
@@ -191,22 +201,22 @@ No linter or formatter is configured. Code review is done against `docs/code-rev
 | `node dev_scripts/upsert-schema-registry.mjs [--check]` | Push PGC tables' `PGC_Schema` registry rows from `seed_PGC_Schema.json`; refuses any row the live database disagrees with |
 | `node dev_scripts/pull-prompt.mjs` | Pull prompts from DB to seed file |
 | `node dev_scripts/backfill-embeddings.mjs` | Embed PGC_DomainHelp rows |
+| `node dev_scripts/smoke-ovh.mjs` | OVH/AWS parity smoke suite against the deployed stack (`OVH_SERV_API_URL`, `INTERNAL_API_KEY`, `OVH_DATABASE_URL`; `SMOKE_TARGET_ONLY=1` for a quick pass) — README Step A6 |
+| `node dev_scripts/verify-data-port.mjs` | Row-count + checksum verification of the AWS→OVH data port |
+| `node dev_scripts/port-data-to-ovh.mjs` | The AWS→OVH data port itself (`AWS_DATABASE_URL` → `OVH_DATABASE_URL`, pg_dump/pg_restore) |
 
-Bootstrap (install-time only, NOT on Lambda cold start): `POST /api/v1/serv/bootstrap`
+Bootstrap (install-time only, NOT on cold start): `POST https://<APP_DOMAIN>/api/v1/serv/bootstrap`
 
-### Monitoring (read Lambda logs on demand)
+### Testing and troubleshooting on OVH
 
-Read logs when something has happened, scoped by time. Each command returns. Run all four in parallel:
-
-```bash
-aws logs tail /aws/lambda/evolving-mind-ai-proc --since 10m --format short --region us-east-2
-```
-
-Repeat for `-slackbot`, `-serv` and `-slack-callback-listener`. Widen `--since` if needed, and narrow the output with `| grep -E "<pattern>"` if you want.
-
-**Never pipe a `--follow` stream into a file** (`nohup`, background jobs, Monitor on `/tmp/lambda-logs.txt`). The writers in that chain block-buffer: `sed` writing to a file and the `aws` CLI writing to a pipe hold low-volume lines until ~4 KB accumulates. The file lags, and reads return stale logs during a live diagnosis.
-
-For workflow diagnosis, `PGC_WorkflowRunStep` and `PGC_WorkflowRun` are usually the better evidence.
+- **Unit tests** are the CI gate: `ci.yml` runs `node --test tests/unit/*.test.mjs` on every push/PR; `deploy.yml` requires them green before terraform runs. Run them locally before every push.
+- **End-to-end smoke:** after a deploy, run `node dev_scripts/smoke-ovh.mjs` (README Step A6) against the environment's URL and database. On env-1 vs env-2 compare with `verify-data-port.mjs` when data was ported.
+- **Logs** live in the compose containers on the VM, not CloudWatch. SSH in (`VM_HOST`/`VM_SSH_KEY`) and read them scoped by time — each command returns:
+  ```bash
+  ssh ubuntu@<vm> 'cd /opt/evomind/infra/compose && docker compose logs --since 10m <service>'   # postgres | keycloak | rabbitmq | traefik
+  ```
+  Never pipe a `--follow` stream into a file: the writers block-buffer and the file lags during a live diagnosis.
+- **Workflow diagnosis:** `PGC_WorkflowRunStep` and `PGC_WorkflowRun` in Postgres are usually the better evidence than any log — query via `psql "$OVH_DATABASE_URL"` on the VM or through a SERV `serv_query` call. Replay (`/replay`) and the simulation engine work unchanged against the OVH API base.
 
 ---
 
@@ -229,8 +239,8 @@ Full data/SERV API + curl cookbook: `docs/arch-data.md` — PGC schema, SERV end
 - **Spec first:** Add entries to `openapi.yaml` before implementing new endpoints. Update `docs/architecture.md` for new SQS message types, step types, and gate types. Update `docs/arch-data.md` for new or modified PGC tables.
 - **Seed files** use `\uXXXX` escape sequences (native `JSON.stringify` output). `.gitattributes` enforces LF line endings.
 - **Template JSON files** in `src/serv/templates/pgc/*.json` are ES module static imports bundled by esbuild — not read via `fs` at runtime.
-- **Environment:** All secrets are in AWS SSM Parameter Store. No `.env` files at runtime. Use `.env.test.template` for local test setup.
-- **Human Gate flow:** Step Processor suspends → `HUMAN_GATE` SQS → SlackCallbackListenerFunction renders Block Kit → user clicks → `/interactive` → `resume_gate` SQS → Step Processor resumes.
+- **Environment (OVH path):** Credentials are GitHub Actions **secrets**, non-sensitive config (domains, schema names, hostnames, emails) are repo/Environment **variables** — see README Path A Step A3. The deploy workflow writes them to the VM at compose time; no `.env` files are committed. Use `.env.test.template` for local test setup only. (Legacy AWS path: all secrets in SSM Parameter Store.)
+- **Human Gate flow:** Step Processor suspends → `HUMAN_GATE` queue → Slack callback listener renders Block Kit → user clicks → `/interactive` → `resume_gate` queue → Step Processor resumes. (AWS path: SQS queues; OVH path: RabbitMQ, per `docs/ovh-migration-plan.md`.)
 - **Seed file updates:** Never write directly to the database to update seeded values. Edit `seed_PGC_Workflow.json` or `seed_PGC_Prompt.json` then run the corresponding `dev_scripts/upsert-*.mjs` script.
 - **New PGC_SystemContext entries:** When adding a row with `inject_for`, every listed `intent_category` must have a matching `{{key}}` token in the corresponding prompt text. `inject_for` alone does nothing — `assembleInstructions` substitutes inline tokens only. Verify the token is present before upsetting.
 - **New PGC_StepType entries:** The step type name must appear in the `known system prompts` list inside `generate_workflow_steps` prompt text, or in `step_type_contracts` if that token is injected into the relevant prompts. A step type not referenced in any prompt is invisible to the LLM during workflow generation.
@@ -247,27 +257,13 @@ Full data/SERV API + curl cookbook: `docs/arch-data.md` — PGC schema, SERV end
 
 ## Current State
 
-Sprints 7–23: see `docs/sprints/sprint-07.md` through `docs/sprints/sprint-23.md` (outcome, validation, retro).
+**Sprint 24 in progress → OVHcloud migration (Path A), branch `sprint/24-ovh-migration`, PR #1.** 2460 unit tests. The system moves from AWS Lambda/SAM (legacy Path B, kept deployable on the `aws` branch) to one OVH Public Cloud VM per environment running Docker Compose (Postgres+pgvector, RabbitMQ, Keycloak, traefik), deployed by GitHub Actions on merge (`ci.yml` test gate → `deploy.yml` terraform + compose, approved in the `env-2`/`env-1` GitHub Environments). Done on the branch so far: dual-environment terraform, CI gate, compose stack with `evo_admin` superuser and schema-scoped `evo_app`, data-port + parity smoke scripts, secrets/variables split (README Step A3), workflow YAML fixes. Live plan: `docs/sprints/CURRENT.md`, `docs/ovh-migration-plan.md`.
 
-**Sprint 23 closed 2026-12-13 → 5 days, branch `sprint/23-web-flow`. 2432 → 2460 unit tests. All ACs met or withdrawn — AC2, AC5, AC7 live, AC8 on read-back and the live Slack run, AC3 by tests, AC1/AC6 by review; AC4 withdrawn (item 2 dropped).** **A long list is the surfaces' to page, never the workflow's.** A question a run waits at drawn whole when it arrives (`readThread`, `questionBeforeWait`). Back from a document, the grid where it was, the opened row marked (`scrollToShow`). Slack pages a pick-several field past 100 choices (50 a page, the picks named above the box) and a single-pick list past 8,000 characters, each page click on the workflow queue (`WORKFLOW_STEP` `page_gate` → `GATE_PAGE`, never in the inbox), the picks held as the gate's draft and put together by `withPage`; the web lists a long pick-several field whole, its picks above it. L1 and the `human_gate` contract drop the pick-several cap; a workflow pages neither. `review_inventory` v16 one field of every item (Novia). `propose_workflow_fix` takes a `description`. A continue gate after a cut-off says so (`cut_off`); `sop_schema_change` probes a constraint in the sandbox. Backlog: files and OCR (§2.3), OVHcloud and open-weight models (§2.4), *Continue in a new session* (§2.5). Spec `arch-web-app.md` v0.17.
-
-**Sprint 22 closed 2026-12-06 → 2 days, branch `sprint/22-novia-pages`. 2398 → 2432 unit tests. All 11 ACs met, seven live, AC4/AC6 by tests, AC1/AC9 by review.** **Novia changes the household's pages, and troubleshoots what a panel shows.** `read_pages` and gated `propose_page_change` — the whole page, checked before her gate and at the write by the editor's own check (`preparePage`), one *Apply*, `created_by 'novia'`, her gate's text the same on web and Slack (`pageChangeLines`); the web draws her change at once from a conversation open there (`pageChanged`), a page made from Slack at the next reload. `check_entity` and gated `propose_entity_fix`, checked by `entityJoinProblems` against the registry's foreign keys; `sop_page_config`, `sop_panel_data`; her data tools refuse `PGC_Page` and `PGC_EntitySchema` (decision AS). She found and fixed the Inventory and `Spendingcategorie` entities herself. A long text two lines in a grid, its column fitted to its text, a cut text's hover a box of the grid's own; a column widened by its heading's edge on desktop, for as long as the panel is on screen. An entity's dates read as dates (`stripVectors`). Her prompts name the project `evolving-ai-mind`. Spec `arch-web-app.md` v0.16.
-
-**Sprint 21 closed 2026-12-05 → 5 days, branch `sprint/21-page-editor`. 2350 → 2398 unit tests. All 13 ACs met, eleven live, AC4/AC6 also by tests, AC7 by review.** **The household builds its own pages on the web.** The page editor: a page edited where it is drawn — the pencil beside a household page's title, *+ New page*, *+ Add panel* (records, workflows, a report, Novia), each panel's ✎, *Copy to a new page* a copy icon on a domain page — saved as one new version by `PUT /proc/pages/{pageKey}` (`baseVersion` → `409`, every problem placed on its panel → `422`), deleted by `DELETE` (every version, never Home). `PGC_Page` the source of truth: `pull-page.mjs` writes `household/pages.json`, `upsert-page.mjs` refuses a stale file; the registry read shared (`readPageRegistry`). `ErrorBoundary.jsx` for an editor's sheet, a page body and the site. A Novia turn always one folded line. A workflow panel's runs read on as scrolled (`MoreRows.jsx`); `GET /runs` lists `limit` runs the principal may see, reading on past Novia's test runs. A long text by its length, not its type. Spec 3.19.2; `arch-web-app.md` v0.14.
-
-**Sprint 20 closed 2026-11-30 → 8 days, branch `sprint/20-web-usability`. 2178 → 2350 unit tests. AC1–AC6, AC8, AC11 met; AC9 built, its live check at the next receipt; AC7, AC10 withdrawn (no defect).** **The web is comfortable for everyday editing.** A column's display in the registry — `PGC_Schema.display` (label, `hidden`, format) from `household/display.json`, read by every view; currency in its row's currency, percent, number, date. A grid sorted and filtered on the server from its column menus. An entity's grid edits its root table. A row never its own ancestor in a self-referencing table (SERV `422 ancestor_cycle`). The edit policy's `defaults` and a column's **stamp** — `{ "stamp": "<timestamptz column>" }`, set by PROC to the save's time on every direct save that sets the column (an inventory quantity keeps `quantity_as_of`, the decay's anchor). A foreign key's choices read again at each Edit. A pick-several field as tick boxes; a long text opening over its cell. The household's policy opens flashcards, spending categories, budgets (no adds), recurring expenses, inventory with aliases and categories, ingredients; Flashcards page, Money v9, Inventory v4. Spec 3.18.0.
-
-**Sprint 19 closed 2026-11-22 → 1 day, branch `sprint/19-web-records`. 1976 → 2178 unit tests. All 8 ACs met, seven live, AC7 by review and tests.** **The household views and edits records on the web.** A table is edited in a grid and an entity — a recipe — as one document, each saved at once in one transaction, checked against the version every row was read at (`updated_at::text`; `409 version_conflict` names what moved and nothing is written). SERV `saveRows`/`saveEntity` on the shared `row-writes.mjs`; `PGC_ChangeLog` written in the same transaction through the save's own connection (PGC and PGD are one database). The edit policy, `PGC_EditPolicy` (`add_rows`, `delete_rows`), from `household/edit-policy.json`, checked in PROC on the direct path only, a request refused whole (`403 not_editable`). PROC's record routes on `/sources/{source}/…` (schema with `editable` and `references`, `with_version`, the grid's and the document's saves) and `GET /domains/{domain}` — an entity with child tables is one panel, its children inside its documents unless themselves an entity's root. A foreign key is a drop-down of existing rows by label, never a typed id, and shown by label. Each panel in an error boundary. The `list` view retired.
-
-**Sprint 18 closed 2026-11-22 → 5 days, branch `sprint/18-web-novia`. 1774 → 1976 unit tests. All 7 ACs met, six live, one by review and tests.** **The household talks to Novia on the web page.** Her region sits left of every page (collapsible, resizable, a tab on a phone): sessions by last activity, named by `label` or first message and renamed in place; a conversation reopened with its history; her gates and questions answered there. `minds_eye` panels keep one domain's or topic's sessions (Money's `ask-money`). `/proc/minds-eye/sessions…` read `minds_eye` sessions only, each checked against the principal. `PGC_Session.callback` replaced `slack_thread_ts`; `topic`, `label`, `last_active_at` (a trigger, installed by SERV's new `addTrigger` from `trigger-functions.mjs`); `PGC_UiMessage.session_id`. `GATE_ANSWERED`: a gate answered anywhere is kept in the inbox and drawn under its question; Slack replaces the buttons of a gate answered elsewhere (bot history scopes added). Records panels read on as scrolled (`offset`). Lambda concurrency quota raised from 10 to 1000.
-
-**Sprint 17 closed 2026-11-17 → 3 days, branch `sprint/17-web-front`. 1571 → 1774 unit tests.** The household uses the brain from a web page — Phase 0's front end: the SPA on S3 + CloudFront (`dxghnv4qmxz62.cloudfront.net`), Cognito sign-in with TOTP, `WebApiFunction` an allow-list calling PROC as the token's `sub`; shipped by `dev_scripts/deploy-web.mjs`, not `sam deploy`. Pages of panels from `PGC_Page`; every gate type answered in the browser.
-
-Read `docs/sprints/sprint-23.md` (outcome, retro) before scoping Sprint 24.
+Sprints 7–23 closed (17–23 built the web app: front end, records, Novia chat, usability, paging) — history and retros in `docs/sprints/sprint-07.md` … `sprint-23.md`; read the latest closed sprint's retro before scoping the next one.
 
 ### Open Work
 
-None — Sprint 24 not yet scoped. Candidates: *Continue in a new session* (backlog §2.5); files and OCR (§2.3); *Ask Novia about this*; `chart`/`metric` panels; Novia's domain procedure setting the edit policy, display and stamps (backlog); a person's view presets (backlog); the backlog's web items (custom domain, managing a session's topic); paging a long `review_object` or markdown in Slack, and the gridded form's pick-one modal (`arch-web-app.md` §5.4).
+Sprint 24 (OVH migration) ACs live in `docs/sprints/CURRENT.md`. After it: *Continue in a new session* (backlog §2.5); files and OCR (§2.3); *Ask Novia about this*; `chart`/`metric` panels; Novia's domain procedure setting the edit policy, display and stamps (backlog); a person's view presets (backlog); the backlog's web items (custom domain, managing a session's topic); paging a long `review_object` or markdown in Slack, and the gridded form's pick-one modal (`arch-web-app.md` §5.4).
 
 ### Deferred
 
@@ -314,8 +310,15 @@ None — Sprint 24 not yet scoped. Candidates: *Continue in a new session* (back
 
 ---
 
-## AWS Environment
+## GitHub Access
 
-- **Stack:** `evomind-infrastructure`, region `us-east-2`
-- **API base:** `https://enwwi5aulf.execute-api.us-east-2.amazonaws.com/Prod`
-- **Lambda functions:** `evolving-mind-ai-slackbot`, `evolving-mind-ai-proc`, `evolving-mind-ai-serv`, `evolving-mind-ai-slack-callback-listener`
+- The `gh` CLI is available and authenticated in this session, and a GitHub connector is configured — use `gh` for all repo work (PRs, runs, issues) instead of raw HTTP: `gh pr checks`, `gh run list`, `gh run view --log-failed`, `gh pr create`.
+- Work happens on sprint branches pushed to `origin`; changes are reviewed as PRs (e.g. PR #1 for `sprint/24-ovh-migration`). Never create a GitHub repository; never push to `main` without explicit approval.
+- The session token **cannot** list Actions secrets/variables (`HTTP 403 Resource not accessible by integration`) — secret *values* are never readable via the API anyway. Reference them in workflows as `${{ secrets.* }}` / `${{ vars.* }}`; configure them in repo Settings → Secrets and variables → Actions.
+
+## Environment — OVHcloud (Path A, target platform)
+
+- **Environments:** `env-2` = prod (branch `main`, schema `javear`, domain from the `env-2` GitHub Environment's `APP_DOMAIN`); `env-1` = test (branch `env-1`, schema `env1`, Phase B). Each is one OVH Public Cloud VM running the compose stack (Postgres+pgvector, RabbitMQ, Keycloak, traefik) — see `infra/compose/docker-compose.yml`, deployed by `.github/workflows/deploy.yml` on merge, gated by the matching GitHub Environment approval.
+- **API base:** `https://<APP_DOMAIN>/api` (SERV), web app at `https://<APP_DOMAIN>`, Keycloak at `KC_HOSTNAME`.
+- **Secrets/variables:** repo Settings → Secrets and variables → Actions. Secrets = credentials only (`OVH_*` API keys, `DB_PASSWORD`, `APP_DB_PASSWORD`, `KC_ADMIN_PASSWORD`, `INTERNAL_API_KEY`, Slack/LLM keys, `VM_HOST`, `VM_SSH_KEY`); variables = non-sensitive (`OVH_PROJECT_ID`, `OVH_SSH_KEY_NAME`, `ACME_EMAIL` at repo level; `APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME` scoped to each Environment).
+- **Legacy AWS path:** README Path B, kept deployable on the `aws` branch — stack `evomind-infrastructure`, region `us-east-2`, API base `https://enwwi5aulf.execute-api.us-east-2.amazonaws.com/Prod`, Lambdas `evolving-mind-ai-{slackbot,proc,serv,slack-callback-listener}`.

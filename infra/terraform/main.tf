@@ -2,6 +2,10 @@
 # Providers: OVH (project, instance, storage). PostgreSQL, RabbitMQ and Keycloak run as
 # containers on the instance (see infra/compose), not as managed services — see
 # docs/ovh-migration-plan.md §7 for the pricing decision.
+#
+# Sprint 24: one apply per environment (var.env + var.db_schema via env-1.tfvars /
+# env-2.tfvars). env-2 (prod, javear schema) is migrated first; env-1 (test, env1
+# schema) is stood up in Phase B. Separate VM, separate data volume, separate state.
 
 terraform {
   required_version = ">= 1.7"
@@ -22,7 +26,7 @@ provider "ovh" {
 
 locals {
   service_name = var.ovh_service_name
-  name         = "evomind"
+  name         = "evomind-env-${var.env}"
 }
 
 # --- Public Cloud instance (Option A): runs compose with Postgres, RabbitMQ, Keycloak
@@ -50,6 +54,7 @@ resource "ovh_cloud_project_instance" "app" {
 }
 
 # --- Object storage for the built SPA and DB backups (S3-compatible, egress free)
+# Backups of the env-2 (javear) data go to this bucket; env-1 never writes here.
 resource "ovh_cloud_project_storage" "site" {
   service_name = local.service_name
   region       = var.region
@@ -61,7 +66,7 @@ resource "ovh_cloud_project_storage" "site" {
 
 resource "ovh_cloud_project_user" "s3" {
   service_name = local.service_name
-  description  = "S3-compatible credentials for the site bucket and backups"
+  description  = "S3-compatible credentials for the env-${var.env} site bucket and backups"
   role_name    = "objectstore_operator"
 }
 

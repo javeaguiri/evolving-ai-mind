@@ -41,7 +41,7 @@ This document covers two things:
 
 ### 3.1 PROC is already UI-agnostic
 
-The experience/procedure partition (`CLAUDE.md`) means a second experience layer consumes what
+The experience/procedure partition (`MISTRAL.md`) means a second experience layer consumes what
 Slack consumes today:
 
 | Seam | Where | What it gives a new provider |

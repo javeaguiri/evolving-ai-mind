@@ -211,7 +211,7 @@ async function processRecord(record) {
 // toSlackMrkdwn — translate standard markdown into Slack's `mrkdwn` flavor.
 //
 // The procedure layer authors standard markdown and must stay ignorant of how any
-// experience layer renders it (CLAUDE.md, experience/procedure partition). `mrkdwn`
+// experience layer renders it (MISTRAL.md, experience/procedure partition). `mrkdwn`
 // supports a narrower and differently-spelled set than standard markdown
 // (docs/slack-block-kit.md "mrkdwn vs markdown syntax"), so every gap is closed here
 // rather than by a prompt rule teaching /proc this layer's syntax:

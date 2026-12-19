@@ -1,0 +1,25 @@
+# Unit tests run on every push and PR, on every branch. They are the hard
+# gate: deploy.yml requires this workflow's result, and terraform apply is
+# dispatched only after it. A failing test blocks all deploys (sprint-24 AC).
+name: ci
+
+on:
+  push:
+    branches-ignore: []
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: node --test tests/unit/*.test.mjs

@@ -44,7 +44,7 @@ For authoritative detail follow the section references in each row.
 
 > **Bounded views carry their own provenance (Sprint 11).** Any view that shows part of something must state how much it withheld and how to reach the rest. Bounding is necessary — transcripts, gates and audit rows all have hard ceilings — but a *silent* bound is a defect, because nothing downstream can tell a complete answer from a truncated one. Four sites violated this at once and were fixed together: the Novia transcript cap, the `propose_workflow_fix` gate diff, `PGC_WorkflowRunStep.output_snapshot`, and the `PGC_SessionEntry` page load. The corollary is that where a bound can be avoided it should be — projection (`columns`, step selectors) beats truncation, and truncation with a recall handle beats truncation without one. A second corollary, learned the same day: a bound in code must be matched in the instruction layer, or the artifact tells the model to do what the engine will not let it do.
 
-> **Requirement scoping rule:** Changes to user-visible behaviour belong in `PGC_Workflow` or `PGC_Prompt` (evolving artifacts). Changes to how the engine itself works belong in the system code files below. When in doubt, see "Static System vs Evolving Artifacts" in `CLAUDE.md`.
+> **Requirement scoping rule:** Changes to user-visible behaviour belong in `PGC_Workflow` or `PGC_Prompt` (evolving artifacts). Changes to how the engine itself works belong in the system code files below. When in doubt, see "Static System vs Evolving Artifacts" in `MISTRAL.md`.
 
 ### Code Components
 
@@ -135,7 +135,7 @@ Full column definitions: `docs/arch-data.md` Section 4.3. Curl cookbook: Section
 
 ### Fault triage quick map
 
-See CLAUDE.md "Fault Domain Triage" for the five fault domains. This table maps symptom → domain → fix location:
+See MISTRAL.md "Fault Domain Triage" for the five fault domains. This table maps symptom → domain → fix location:
 
 | Symptom | Fault domain | Fix location |
 |---|---|---|
@@ -143,7 +143,7 @@ See CLAUDE.md "Fault Domain Triage" for the five fault domains. This table maps 
 | LLM ignores a rule that exists in the prompt | Instruction | Strengthen the rule or add an example in `PGC_Prompt` |
 | LLM output is structurally valid but wrong business decision | Generation | Novia correction — no code change required |
 | L1/L2 simulation failed to catch a bug that reached prod | Validation | Extend `simulation-engine.mjs` checks |
-| Harness rejects standard LLM output format (JSONPath, SQL ORDER BY) | Execution | Extend system code — see extend-not-prompt principle in `CLAUDE.md` |
+| Harness rejects standard LLM output format (JSONPath, SQL ORDER BY) | Execution | Extend system code — see extend-not-prompt principle in `MISTRAL.md` |
 | Wrong workflow triggered by user input | Intent routing | Fix `PGC_IntentMap` pattern or `PGC_DomainHelp` aliases |
 | Step type handler not found at runtime | Execution | Add case to `step-executor.mjs` and register in `PGC_StepType` seed |
 | Template `{{key}}` resolves empty unexpectedly | Contract/Generation | Check `output_key` of prior step — key may be missing or wrong path |
@@ -426,7 +426,7 @@ All other Lambda handlers follow the same HTTP dispatch pattern.
 
 ### 3.4 Directory structure
 
-> Per-file responsibilities: Section 1.5 Component Quick Reference (this file). Dev script usage: CLAUDE.md Commands.
+> Per-file responsibilities: Section 1.5 Component Quick Reference (this file). Dev script usage: MISTRAL.md Commands.
 
 ```
 src/

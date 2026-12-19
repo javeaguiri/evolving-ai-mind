@@ -171,7 +171,7 @@ were checked in code and in `PGC_SessionEntry` by session type.
 |---|---|---|
 | `tests/unit/troubleshoot-fix-workflow.test.mjs` | per D1 | Tests the chain in finding 1 |
 | References in `step-executor.test.mjs`, `simulation-engine.test.mjs`, `domain-propagation.test.mjs`, `memory-writer.test.mjs`, `state-utils.test.mjs`, `replay-break-notification.test.mjs` | A / B | Most use `create_workflow`/`create_domain` as fixture names; each is read before it is changed, and a fixture name alone is no reason to change a test |
-| `docs/arch-create-workflow.md` | **A** | Plus references in `architecture.md`, `arch-workflow-patterns.md`, `arch-simulation-engine.md`, `arch-prompt-rules.md`, `arch-step-types.md`, `README.md`, `CLAUDE.md` |
+| `docs/arch-create-workflow.md` | **A** | Plus references in `architecture.md`, `arch-workflow-patterns.md`, `arch-simulation-engine.md`, `arch-prompt-rules.md`, `arch-step-types.md`, `README.md`, `MISTRAL.md` |
 | `docs/arch-create-domain.md` | **B** | Same set of referencing docs |
 | `openapi.yaml` | A / B | The HTTP routes of every deleted module |
 | `dev_scripts/migrate-*.mjs` | **Decide** (D6) | One-off migrations already applied; not part of the creation path |

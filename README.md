@@ -340,7 +340,122 @@ Each sprint's outcome and retro: `docs/sprints/sprint-NN.md`.
 
 ## Installation
 
+> **Two install paths.** **Path A (OVHcloud)** is the target platform: one VM, Docker Compose, PostgreSQL (with pgvector), RabbitMQ and Keycloak, deployed by GitHub Actions on merge to `main`. **Path B (AWS)** is the legacy path this system ran on in production; it remains valid, and the `aws` branch keeps it deployable. Steps 1 (clone) is common to both; everything after differs.
+
+---
+
+## Path A — OVHcloud (target platform)
+
+### Prerequisites (Path A)
+
+| Tool | Version | Notes |
+|---|---|---|
+| Node.js | 22.x | Same runtime the containers use |
+| Git | any | |
+| `psql`, `pg_dump`, `pg_restore` | Postgres 15+ | For bootstrap verification and data port |
+| A GitHub account | | A fork or push access — CI deploys the stack |
+
+You will also need:
+
+- An **OVHcloud Public Cloud project** (create in the OVH console) with an SSH key registered
+- **OVH API credentials** (application key/secret + consumer key scoped to the project)
+- A **Slack app** with a bot token and signing secret
+- An **LLM API key** (Perplexity during migration; a later sprint switches providers)
+- A **domain** you can point at the VM (TLS is issued automatically by Let's Encrypt)
+
+### Step A1 — Clone and Install Dependencies
+
+```bash
+git clone https://github.com/javeaguiri/evolving-ai-mind.git
+cd evolving-ai-mind
+npm install
+```
+
+### Step A2 — Create the OVH Project and API Credentials
+
+1. OVH console → Public Cloud → create the project. Note the project ID.
+2. Register your SSH public key in the project.
+3. Create API credentials at https://www.ovh.com/auth/api/createToken with GET/POST/PUT/DELETE on `/cloud/project/*`.
+4. Resolve the Ubuntu 24.04 image ID for the region (see `infra/README.md`), or leave it to the tfvars defaults.
+
+### Step A3 — Add GitHub Secrets, Variables, and the env-2 Environment
+
+Repo settings → Secrets and variables → Actions. **Secrets** for credentials only; **Variables** (`vars.*`) for non-sensitive configuration — a public domain, a schema name or a key *name* has nothing to mask:
+
+**Secrets** (`secrets.*`) — credentials only, values masked in logs:
+
+| Secret | Value | Example shape |
+|---|---|---|
+| `OVH_APPLICATION_KEY` / `OVH_APPLICATION_SECRET` / `OVH_CONSUMER_KEY` | OVH API credentials from Step A2 | from https://www.ovh.com/auth/api/createToken |
+| `DB_PASSWORD` | Postgres superuser password for compose role `evo_admin` — created by the postgres container on first boot, used by Keycloak too | `openssl rand -hex 24` |
+| `APP_DB_PASSWORD` | password for the schema-scoped `evo_app` role created by `infra/compose/init/01-schema.sh` | `openssl rand -hex 24` |
+| `KC_ADMIN_PASSWORD` | Keycloak bootstrap admin password | `openssl rand -hex 24` |
+| `INTERNAL_API_KEY` | PROC↔SERV shared secret and API Gateway key value; 20–128 chars, no whitespace | `openssl rand -hex 32` |
+| Slack token/secret, LLM API key | per `docs/ops-key-rotation.md` | `xoxb-…` etc. |
+| `VM_HOST`, `VM_SSH_KEY` | added after the first apply (Step A4) — the VM IP is targetable, the key is a credential | `instance_ip` output, private key file contents |
+
+**Variables** (`vars.*`) — non-sensitive config, visible in logs, safe to change anytime:
+
+| Variable | Value | Example (env-2) |
+|---|---|---|
+| `OVH_PROJECT_ID` | OVH project ID — an identifier, not a credential (the API keys authenticate) | repo-level, e.g. `a1b2c3…` |
+| `OVH_SSH_KEY_NAME` | name of the registered SSH key (key material stays on your machine) | repo-level, e.g. `my-laptop-key` |
+| `ACME_EMAIL` | Let's Encrypt account contact; public in issued certificates; changeable later without re-issuing certs | repo-level, e.g. `admin@evomind.es` |
+| `APP_DOMAIN` | public domain serving the app; **scoped to each Environment** (env-2 = prod, env-1 = test); DNS A record → VM `instance_ip` | on `env-2`: `env2.evomind.es` |
+| `DB_SCHEMA` | schema the app's tables live in, per environment | on `env-2`: `javear` (on `env-1`: `env1`) |
+| `KC_HOSTNAME` | public Keycloak hostname, per environment; own DNS A record → same VM IP | on `env-2`: `auth.env2.evomind.es` |
+
+Then create GitHub **Environments** named `env-2` (and `env-1` in Phase B) with yourself as required reviewer. Deploys wait for that approval. Per-environment values (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`) go on the Environment itself — environment-scoped variables override repo-level ones when the job runs in that Environment.
+
+### Step A4 — Deploy by Merging to `main`
+
+Deployment is CI-driven: a PR runs the unit tests only (`ci.yml`); merging to `main` runs tests → terraform apply (OVH VM, object storage) → compose stack (Postgres + pgvector, RabbitMQ, Keycloak, traefik). Approve the run in the `env-2` Environment when prompted.
+
+After the first apply, add the `instance_ip` terraform output as `VM_HOST` (with the `VM_SSH_KEY` secret) and point your domain's DNS A record at it. Subsequent merges redeploy automatically.
+
+> Until the OVH secrets exist, merges pass cleanly with a skip notice — nothing deploys, nothing fails.
+
+### Step A5 — Bootstrap the Brain
+
+With the stack up, create and seed the PGC system tables. Bootstrap is idempotent; it creates tables in the environment's schema (`env1` for a fresh test install, `javear` for prod):
+
+```bash
+curl -s -X POST https://<your-domain>/api/v1/serv/bootstrap
+```
+
+You should see `"success": true` with every PGC table listed as `"created"` (`"already_existed"` on a second call).
+
+Then push the system seeds (each script compares by value, so a rerun prints "no changes"):
+
+```bash
+node dev_scripts/upsert-step-type.mjs
+node dev_scripts/upsert-system-context.mjs
+node dev_scripts/upsert-prompt.mjs
+node dev_scripts/upsert-workflow.mjs
+```
+
+The upsert scripts read their connection details from the environment; on OVH they run against the compose Postgres (`postgres://evo_app:<APP_DB_PASSWORD>@<vm>:5432/evo_mind`), landing in the schema the `evo_app` role is scoped to.
+
+### Step A6 — Verify
+
+```bash
+OVH_SERV_API_URL=https://<your-domain>/api \
+INTERNAL_API_KEY=<key> \
+SMOKE_TARGET_ONLY=1 \
+OVH_DATABASE_URL=postgres://evo_app:...@<vm>:5432/evo_mind \
+node dev_scripts/smoke-ovh.mjs
+```
+
+Continue with Step 6 (Slack app configuration) and Step 8 (publish the web app) below; the URLs change from the API Gateway form to `https://<your-domain>/api/v1/...`, everything else is the same.
+
+> **Phase status (sprint 24).** The VM, Postgres/pgvector, RabbitMQ, Keycloak and traefik deploy today (Phase 1/2 foundation). The five application containers land on OVH in Phase 2 of the migration; until then, Steps A5–A6 exercise the foundation only. This note is removed when the app layers are live.
+
+---
+
+## Path B — AWS (legacy)
+
 ### Prerequisites
+
 
 | Tool | Version | Notes |
 |---|---|---|
