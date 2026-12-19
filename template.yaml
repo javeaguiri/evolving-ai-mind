@@ -15,7 +15,7 @@ Description: >
 # -----------------------------------------------------------------------------
 Globals:
   Function:
-    Runtime: nodejs22.x
+    Runtime: nodejs24.x
     Architectures: [arm64]          # Graviton2 — ~20% cheaper than x86
     MemorySize: 256
     Timeout: 29                     # API GW hard limit is 30 s
@@ -710,7 +710,7 @@ Resources:
           dnf install -y git tmux unzip
 
           # Node.js 22
-          curl -fsSL https://rpm.nodesource.com/setup_22.x | bash -
+          curl -fsSL https://rpm.nodesource.com/setup_24.x | bash -
           dnf install -y nodejs
 
           # AWS SAM CLI (x86_64)

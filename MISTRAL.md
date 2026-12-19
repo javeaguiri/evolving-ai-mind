@@ -129,7 +129,7 @@ reason, so the record shows what was decided rather than what quietly vanished.
 The agent owns this list: when a friction is hit, record it here in the same turn it is fixed.
 
 - **Validate workflow YAML after any edit.** `node --test` green says nothing about `.github/workflows/*.yml`. Run a YAML parse (and actionlint if available) after touching a workflow. Symptom of a parse error: push runs of that workflow fail in 0s with `jobs: []` and no log. Cause seen: unquoted `${{ … }}` inside a YAML flow mapping (`with: { username: ${{ … }} }`) — quote them (`"${{ … }}"`).
-- **`node --test tests/unit` fails on Node 22** — the bare directory arg is treated as a module path (`MODULE_NOT_FOUND`). Use the glob: `node --test tests/unit/*.test.mjs`.
+- **`node --test tests/unit` fails on Node 22+** — the bare directory arg is treated as a module path (`MODULE_NOT_FOUND`). Use the glob: `node --test tests/unit/*.test.mjs`.
 - **GitHub Environments are named `env-1`/`env-2`**, not `prod` — `environment:` must select from the branch (`github.ref_name == 'main' && 'env-2' || 'env-1'`).
 - **Secrets vs variables:** credentials are secrets (masked); domains, schema names, key names, emails are variables (`vars.*`), scoped to each Environment where per-env (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`). Environment-scoped values override repo-level in the `vars`/`secrets` contexts.
 - **The compose Postgres superuser is `evo_admin`** on OVH — `lambda_user` is the legacy AWS RDS role name and must not leak into the OVH instance.

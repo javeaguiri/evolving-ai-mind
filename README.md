@@ -4,7 +4,7 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%203.0-blue.svg)](LICENSE)
 [![AWS SAM](https://img.shields.io/badge/infra-AWS%20SAM-orange)](https://docs.aws.amazon.com/serverless-application-model/)
-[![Node.js 22](https://img.shields.io/badge/runtime-Node.js%2022%20ESM-green)](https://nodejs.org/)
+[![Node.js 24](https://img.shields.io/badge/runtime-Node.js%2024%20ESM-green)](https://nodejs.org/)
 
 ---
 
@@ -178,7 +178,7 @@ The execution stack lives in `PGC_WorkflowRun.stack`. A sequential iterator **ne
 
 | Component | Choice |
 |---|---|
-| Runtime | Node.js 22.x ESM, arm64 Graviton2 |
+| Runtime | Node.js 24.x ESM, arm64 Graviton2 |
 | Bundler | esbuild (ESM-native, CJS shim banner) |
 | Infrastructure | AWS SAM + CloudFormation |
 | Compute | AWS Lambda (5 functions); EventBridge Scheduler for scheduled workflows |
