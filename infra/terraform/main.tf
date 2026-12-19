@@ -32,10 +32,14 @@ locals {
 # --- Public Cloud instance (Option A): runs compose with Postgres, RabbitMQ, Keycloak
 # and the five app containers. Sizing: s1-8 (2 vCPU / 8 GB) leaves headroom for the
 # future Qwen3-4B CPU inference service (docs/ovh-migration-plan.md §8.2).
-data "ovh_cloud_project_flavor" "app" {
+data "ovh_cloud_project_flavors" "app" {
   service_name = local.service_name
   region       = var.region
-  name         = var.flavor_name
+  name_filter  = var.flavor_name
+}
+
+locals {
+  flavor_id = one([for f in data.ovh_cloud_project_flavors.app.flavors : f.id if f.name == var.flavor_name])
 }
 
 resource "ovh_cloud_instance" "app" {
@@ -43,7 +47,7 @@ resource "ovh_cloud_instance" "app" {
   region       = var.region # EU-WEST-PAR
   name         = "${local.name}-app"
 
-  flavor_id    = data.ovh_cloud_project_flavor.app.id
+  flavor_id    = local.flavor_id
   image_id     = var.image_id # Ubuntu 24.04 in the region catalog
   ssh_key_name = var.ssh_key_name
 
@@ -60,9 +64,9 @@ resource "ovh_cloud_instance" "app" {
 # Backups of the env-2 (javear) data go to this bucket; env-1 never writes here.
 resource "ovh_cloud_project_storage" "site" {
   service_name = local.service_name
-  region       = var.region
+  region_name  = var.storage_region
   name         = "${local.name}-site"
-  versioning {
+  versioning = {
     status = "enabled"
   }
 }

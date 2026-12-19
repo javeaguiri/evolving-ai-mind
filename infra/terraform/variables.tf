@@ -36,7 +36,16 @@ variable "flavor_name" {
 variable "image_id" {
   description = "Image ID for Ubuntu 24.04 in the target region (resolve once, see README)"
   type        = string
-  default     = ""
+  validation {
+    condition     = length(var.image_id) > 0
+    error_message = "image_id must be set (resolve the Ubuntu 24.04 image UUID for the region; see infra/README.md)."
+  }
+}
+
+variable "storage_region" {
+  description = "Object-storage region name for ovh_cloud_project_storage (e.g. GRA for EU-WEST-PAR)"
+  type        = string
+  default     = "GRA"
 }
 
 variable "ssh_key_name" {
