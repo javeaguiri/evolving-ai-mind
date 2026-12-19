@@ -54,8 +54,10 @@ jobs:
         env:
           OVH_PROJECT_ID: ${{ vars.OVH_PROJECT_ID }}
           OVH_APPLICATION_KEY: ${{ secrets.OVH_APPLICATION_KEY }}
+          OVH_SSH_KEY_NAME: ${{ vars.OVH_SSH_KEY_NAME }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
         run: |
-          if [ -z "$OVH_PROJECT_ID" ] || [ -z "$OVH_APPLICATION_KEY" ]; then
+          if [ -z "$OVH_PROJECT_ID" ] || [ -z "$OVH_APPLICATION_KEY" ] || [ -z "$OVH_SSH_KEY_NAME" ] || [ -z "$APP_DOMAIN" ]; then
             echo "::notice::OVH credentials/variables are not configured yet — skipping deploy. See infra/README.md one-time setup."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
@@ -84,7 +86,7 @@ jobs:
         if: steps.preflight.outputs.ready == 'true'
       - name: Terraform plan (review artifact)
         if: steps.preflight.outputs.ready == 'true'
-        run: terraform plan -var-file="${{ steps.env.outputs.tfvars }}" -var="domain=${{ steps.env.outputs.domain }}" -out=tfplan -no-color 2>&1 | tee plan.txt
+        run: terraform plan -input=false -lock-timeout=120s -var-file="${{ steps.env.outputs.tfvars }}" -var="domain=${{ steps.env.outputs.domain }}" -out=tfplan -no-color 2>&1 | tee plan.txt
       # Merge to main = deploy env-2. PRs never reach this point (they run on
       # ci.yml only); the human PR review plus the env-2 Environment approval
       # are the gates in front of this apply.
