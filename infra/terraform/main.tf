@@ -51,9 +51,7 @@ resource "ovh_cloud_instance" "app" {
   image_id     = var.image_id # Ubuntu 24.04 in the region catalog
   ssh_key_name = var.ssh_key_name
 
-  networks {
-    auto_assign_public_ip = true
-  }
+  networks = [{ auto_assign_public_ip = true }]
 
   user_data = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", {
     domain = var.domain
