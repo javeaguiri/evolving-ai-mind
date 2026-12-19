@@ -47,6 +47,9 @@ jobs:
       OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
       TF_VAR_ovh_service_name: ${{ vars.OVH_PROJECT_ID }}
       TF_VAR_ssh_key_name: ${{ vars.OVH_SSH_KEY_NAME }}
+      TF_VAR_ovh_application_key: ${{ secrets.OVH_APPLICATION_KEY }}
+      TF_VAR_ovh_application_secret: ${{ secrets.OVH_APPLICATION_SECRET }}
+      TF_VAR_ovh_consumer_key: ${{ secrets.OVH_CONSUMER_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Preflight — OVH configured?
