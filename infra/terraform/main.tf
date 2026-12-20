@@ -60,12 +60,12 @@ resource "ovh_cloud_instance" "app" {
 
 # --- Object storage for the built SPA and DB backups (S3-compatible, egress free)
 # Backups of the env-2 (javear) data go to this bucket; env-1 never writes here.
-resource "ovh_cloud_project_storage" "site" {
+resource "ovh_cloud_storage_object_bucket" "site" {
   service_name = local.service_name
-  region_name  = var.storage_region
+  region       = var.storage_region # upper-case storage region, e.g. UK
   name         = "${local.name}-site"
   versioning = {
-    status = "enabled"
+    status = "ENABLED"
   }
 }
 

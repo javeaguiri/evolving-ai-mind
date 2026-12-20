@@ -8,7 +8,7 @@ output "instance_ip" {
 }
 
 output "site_bucket" {
-  value = ovh_cloud_project_storage.site.name
+  value = ovh_cloud_storage_object_bucket.site.name
 }
 
 output "s3_access_key" {
