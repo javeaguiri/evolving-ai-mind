@@ -53,6 +53,12 @@ variable "ssh_key_name" {
   type        = string
 }
 
+variable "ssh_public_key" {
+  description = "Public key material for the deploy SSH key (managed as ovh_cloud_ssh_key so the v2 compute API can see it)"
+  type        = string
+  sensitive   = true
+}
+
 variable "domain" {
   description = "Domain serving the web app, e.g. evomind.example.com"
   type        = string

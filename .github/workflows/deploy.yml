@@ -47,6 +47,7 @@ jobs:
       OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
       TF_VAR_ovh_service_name: ${{ vars.OVH_PROJECT_ID }}
       TF_VAR_ssh_key_name: ${{ vars.OVH_SSH_KEY_NAME }}
+      TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
       TF_VAR_ovh_application_key: ${{ secrets.OVH_APPLICATION_KEY }}
       TF_VAR_ovh_application_secret: ${{ secrets.OVH_APPLICATION_SECRET }}
       TF_VAR_ovh_consumer_key: ${{ secrets.OVH_CONSUMER_KEY }}
@@ -58,9 +59,10 @@ jobs:
           OVH_PROJECT_ID: ${{ vars.OVH_PROJECT_ID }}
           OVH_APPLICATION_KEY: ${{ secrets.OVH_APPLICATION_KEY }}
           OVH_SSH_KEY_NAME: ${{ vars.OVH_SSH_KEY_NAME }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
           APP_DOMAIN: ${{ vars.APP_DOMAIN }}
         run: |
-          if [ -z "$OVH_PROJECT_ID" ] || [ -z "$OVH_APPLICATION_KEY" ] || [ -z "$OVH_SSH_KEY_NAME" ] || [ -z "$APP_DOMAIN" ]; then
+          if [ -z "$OVH_PROJECT_ID" ] || [ -z "$OVH_APPLICATION_KEY" ] || [ -z "$OVH_SSH_KEY_NAME" ] || [ -z "$SSH_PUBLIC_KEY" ] || [ -z "$APP_DOMAIN" ]; then
             echo "::notice::OVH credentials/variables are not configured yet — skipping deploy. See infra/README.md one-time setup."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else

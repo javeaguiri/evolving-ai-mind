@@ -41,6 +41,14 @@ locals {
   flavor_id = one([for f in data.ovh_cloud_project_flavors.app.flavors : f.id if f.name == var.flavor_name])
 }
 
+# The v2 compute API only sees keys created through the v2 SSH-key API, so the
+# deploy key is managed here (not via the console) and referenced by name.
+resource "ovh_cloud_ssh_key" "deploy" {
+  service_name = local.service_name
+  name         = var.ssh_key_name
+  public_key   = var.ssh_public_key
+}
+
 resource "ovh_cloud_instance" "app" {
   service_name = local.service_name
   region       = var.region # from tfvars, e.g. UK1
@@ -48,7 +56,7 @@ resource "ovh_cloud_instance" "app" {
 
   flavor_id    = local.flavor_id
   image_id     = var.image_id # Ubuntu image UUID for the region, from tfvars
-  ssh_key_name = var.ssh_key_name
+  ssh_key_name = ovh_cloud_ssh_key.deploy.name
 
   networks = [{ auto_assign_public_ip = true }]
 
