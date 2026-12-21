@@ -120,7 +120,8 @@ jobs:
           key: ${{ secrets.VM_SSH_KEY }}
           script: |
             sudo rm -rf /opt/evomind/infra/compose
-            mkdir -p /opt/evomind/infra/compose
+            sudo mkdir -p /opt/evomind/infra/compose
+            sudo chown -R ubuntu:ubuntu /opt/evomind
       - name: Sync compose to VM
         uses: appleboy/scp-action@v0.1.7
         with:
