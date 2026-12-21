@@ -116,7 +116,8 @@ jobs:
           username: ubuntu
           key: ${{ secrets.VM_SSH_KEY }}
           source: "infra/compose/*"
-          target: /opt/evomind
+          target: /opt/evomind/infra/compose
+          strip_components: 2
       - name: Apply compose
         uses: appleboy/ssh-action@v1.2.0
         with:
