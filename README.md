@@ -350,7 +350,7 @@ Each sprint's outcome and retro: `docs/sprints/sprint-NN.md`.
 
 | Tool | Version | Notes |
 |---|---|---|
-| Node.js | 22.x | Same runtime the containers use |
+| Node.js | 24.x LTS | Same runtime the containers use (the "Node.js 20 deprecated" warnings in deploy logs are about the *runner's* action runtime, not this project) |
 | Git | any | |
 | `psql`, `pg_dump`, `pg_restore` | Postgres 15+ | For bootstrap verification and data port |
 | A GitHub account | | A fork or push access — CI deploys the stack |
@@ -371,12 +371,18 @@ cd evolving-ai-mind
 npm install
 ```
 
-### Step A2 — Create the OVH Project and API Credentials
+### Step A2 — Create the OVH Project, API Credentials, and Pick an Instance Image
 
-1. OVH console → Public Cloud → create the project. Note the project ID.
-2. Register your SSH public key in the project.
-3. Create API credentials at https://www.ovh.com/auth/api/createToken with GET/POST/PUT/DELETE on `/cloud/project/*`.
-4. Resolve the Ubuntu 24.04 image ID for the region (see `infra/README.md`), or leave it to the tfvars defaults.
+1. OVH console → Public Cloud → create the project. Note the project ID (`OVH_PROJECT_ID`).
+2. Create API credentials at https://www.ovh.com/auth/api/createToken with **GET/POST/PUT/DELETE on both `/cloud/*` and `/v2/publicCloud/*`**. Both are required: the terraform provider reads flavors/images via the v1 API (`/cloud/...`) but creates instances via the v2 API (`/v2/publicCloud/...` on `api.eu.ovhcloud.com`). Read-only or v1-only tokens fail with `403 "This call has not been granted"` at apply time. Note: every save on that page issues a **new Consumer Key** — always copy the newest one into the `OVH_CONSUMER_KEY` secret.
+3. **Do not register the SSH key in the console** — terraform creates it (`ovh_cloud_ssh_key`) from the `SSH_PUBLIC_KEY` secret, because the v2 compute API only sees keys created through the v2 SSH-key API.
+4. Pick the instance flavor and image:
+   - **A) Choose a flavor in a region near you.** We used **d2-8 (4 vCPU / 8 GB RAM / 50 GB disk, ~€20/mo) in UK1 (London)** — enough to co-host the prod and test compose stacks plus Postgres on one VM. Cheaper flavors (s1-4, b2-7) were out of stock in EU-WEST-PAR; check availability per region with `GET /cloud/project/{{PROJECT_ID}}/flavor?region={{REGION}}` (each entry has `available` and `quota`).
+   - **B) Resolve the image ID** for your chosen region with curl, Postman (see `docs/ovh-postman-utils.md`), or the OVH Developer Hub:
+     ```
+     GET https://api.ovh.com/1.0/cloud/project/{{PROJECT_ID}}/image?region={{REGION_ID}}
+     ```
+     Pick the plain **Ubuntu** entry (e.g. `Ubuntu 26.04 - UEFI`, `status: "active"`) — avoid `NVIDIA`/`NGC` images, those are for GPU flavors only — and copy its `id` (UUID). Set it as `image_id` in `infra/terraform/env-2.tfvars`, along with `region` and `flavor_name`.
 
 ### Step A3 — Add GitHub Secrets, Variables, and the env-2 Environment
 
@@ -392,7 +398,9 @@ Repo settings → Secrets and variables → Actions. **Secrets** for credentials
 | `KC_ADMIN_PASSWORD` | Keycloak bootstrap admin password | `openssl rand -hex 24` |
 | `INTERNAL_API_KEY` | PROC↔SERV shared secret and API Gateway key value; 20–128 chars, no whitespace | `openssl rand -hex 32` |
 | Slack token/secret, LLM API key | per `docs/ops-key-rotation.md` | `xoxb-…` etc. |
-| `VM_HOST`, `VM_SSH_KEY` | added after the first apply (Step A4) — the VM IP is targetable, the key is a credential | `instance_ip` output, private key file contents |
+| `SSH_PUBLIC_KEY` | public key material; terraform registers it as the `OVH_SSH_KEY_NAME` key via the v2 API | `ssh-rsa AAAA…` / `ssh-ed25519 AAAA…` |
+| `VM_HOST`, `VM_SSH_KEY` | VM public IP and the matching **private** key used by CI to scp/ssh | `instance_ip` output (or the manager), private key file contents |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | S3 credentials for the site/backups bucket | OVH console → project → Object Storage → S3 users |
 
 **Variables** (`vars.*`) — non-sensitive config, visible in logs, safe to change anytime:
 
@@ -404,14 +412,18 @@ Repo settings → Secrets and variables → Actions. **Secrets** for credentials
 | `APP_DOMAIN` | public domain serving the app; **scoped to each Environment** (env-2 = prod, env-1 = test); DNS A record → VM `instance_ip` | on `env-2`: `env2.evomind.es` |
 | `DB_SCHEMA` | schema the app's tables live in, per environment | on `env-2`: `javear` (on `env-1`: `env1`) |
 | `KC_HOSTNAME` | public Keycloak hostname, per environment; own DNS A record → same VM IP | on `env-2`: `auth.env2.evomind.es` |
+| `S3_ENDPOINT` | S3 endpoint for the bucket's storage region | `https://s3.uk.io.cloud.ovh.net` (legacy: `https://s3.uk.cloud.ovh.net`) |
+| `S3_BUCKET` | object-storage bucket name | `evomind-env-2-site` |
+| `CREATE_INSTANCE` | `false` to reuse an existing VM (`VM_HOST`) instead of creating one; default `true` | repo-level, e.g. `false` |
+| `CREATE_BUCKET` | `false` to reuse an existing bucket; default `true` | repo-level, e.g. `false` |
 
-Then create GitHub **Environments** named `env-2` (and `env-1` in Phase B) with yourself as required reviewer. Deploys wait for that approval. Per-environment values (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`) go on the Environment itself — environment-scoped variables override repo-level ones when the job runs in that Environment.
+Then create GitHub **Environments** — `env-2` (prod, branch `main`) and `env-1` (test, branch `env-1`) — with yourself as required reviewer. Deploys wait for that approval: on the run page, click the waiting job → **Review deployments** → **Approve**. Environments are tied to branches by the workflow expression (`github.ref_name == 'main' && 'env-2' || 'env-1'`), but you can configure **any number** of them; they may be **stand-alone** (one VM per environment) or **co-located** (prod + test on one VM — set `CREATE_INSTANCE=false` after the first VM exists and point both environments' `VM_HOST` at it). Per-environment values (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`) go on the Environment itself — environment-scoped variables override repo-level ones when the job runs in that Environment.
 
 ### Step A4 — Deploy by Merging to `main`
 
 Deployment is CI-driven: a PR runs the unit tests only (`ci.yml`); merging to `main` runs tests → terraform apply (OVH VM, object storage) → compose stack (Postgres + pgvector, RabbitMQ, Keycloak, traefik). Approve the run in the `env-2` Environment when prompted.
 
-After the first apply, add the `instance_ip` terraform output as `VM_HOST` (with the `VM_SSH_KEY` secret) and point your domain's DNS A record at it. Subsequent merges redeploy automatically.
+After the first apply, add the `instance_ip` terraform output as the `VM_HOST` secret (with `VM_SSH_KEY`) and point your domain's DNS A record at it. Subsequent merges redeploy automatically. Set `CREATE_INSTANCE=false` / `CREATE_BUCKET=false` to make terraform adopt the existing VM/bucket instead of recreating them (CI state is ephemeral, so clean up leftovers in the OVH console if a run fails mid-apply). S3 access for backups/SPA hosting uses `S3_ENDPOINT` / `S3_BUCKET` (variables) and `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` (secrets).
 
 > Until the OVH secrets exist, merges pass cleanly with a skip notice — nothing deploys, nothing fails.
 
