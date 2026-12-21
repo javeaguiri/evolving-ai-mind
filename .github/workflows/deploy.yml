@@ -112,6 +112,15 @@ jobs:
       - uses: docker/login-action@v3
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       # Phase 2 adds per-layer image builds here; Phase 1 ships the foundation only
+      - name: Prepare target dir on VM
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ubuntu
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            sudo rm -rf /opt/evomind/infra/compose
+            mkdir -p /opt/evomind/infra/compose
       - name: Sync compose to VM
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -121,6 +130,7 @@ jobs:
           source: "infra/compose/*"
           target: /opt/evomind/infra/compose
           strip_components: 2
+          overwrite: true
       - name: Apply compose
         uses: appleboy/ssh-action@v1.2.0
         with:
