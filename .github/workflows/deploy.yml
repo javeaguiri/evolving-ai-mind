@@ -48,6 +48,9 @@ jobs:
       TF_VAR_ovh_service_name: ${{ vars.OVH_PROJECT_ID }}
       TF_VAR_ssh_key_name: ${{ vars.OVH_SSH_KEY_NAME }}
       TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
+      TF_VAR_create_instance: ${{ vars.CREATE_INSTANCE != '' && vars.CREATE_INSTANCE || 'true' }}
+      TF_VAR_create_bucket: ${{ vars.CREATE_BUCKET != '' && vars.CREATE_BUCKET || 'true' }}
+      TF_VAR_vm_host: ${{ secrets.VM_HOST }}
       TF_VAR_ovh_application_key: ${{ secrets.OVH_APPLICATION_KEY }}
       TF_VAR_ovh_application_secret: ${{ secrets.OVH_APPLICATION_SECRET }}
       TF_VAR_ovh_consumer_key: ${{ secrets.OVH_CONSUMER_KEY }}

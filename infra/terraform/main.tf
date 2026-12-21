@@ -44,19 +44,21 @@ locals {
 # The v2 compute API only sees keys created through the v2 SSH-key API, so the
 # deploy key is managed here (not via the console) and referenced by name.
 resource "ovh_cloud_ssh_key" "deploy" {
+  count        = var.create_instance ? 1 : 0
   service_name = local.service_name
   name         = var.ssh_key_name
   public_key   = var.ssh_public_key
 }
 
 resource "ovh_cloud_instance" "app" {
+  count        = var.create_instance ? 1 : 0
   service_name = local.service_name
   region       = var.region # from tfvars, e.g. UK1
   name         = "${local.name}-app"
 
   flavor_id    = local.flavor_id
   image_id     = var.image_id # Ubuntu image UUID for the region, from tfvars
-  ssh_key_name = ovh_cloud_ssh_key.deploy.name
+  ssh_key_name = ovh_cloud_ssh_key.deploy[0].name
 
   networks = [{ auto_assign_public_ip = true }]
 
@@ -68,6 +70,7 @@ resource "ovh_cloud_instance" "app" {
 # --- Object storage for the built SPA and DB backups (S3-compatible, egress free)
 # Backups of the env-2 (javear) data go to this bucket; env-1 never writes here.
 resource "ovh_cloud_storage_object_bucket" "site" {
+  count        = var.create_bucket ? 1 : 0
   service_name = local.service_name
   region       = var.storage_region # upper-case storage region, e.g. UK
   name         = "${local.name}-site"
@@ -77,6 +80,7 @@ resource "ovh_cloud_storage_object_bucket" "site" {
 }
 
 resource "ovh_cloud_project_user" "s3" {
+  count        = var.create_bucket ? 1 : 0
   service_name = local.service_name
   description  = "S3-compatible credentials for the env-${var.env} site bucket and backups"
   role_name    = "objectstore_operator"
@@ -84,6 +88,7 @@ resource "ovh_cloud_project_user" "s3" {
 
 # S3 credentials are exposed as outputs once; rotate via the OVH console if lost
 resource "ovh_cloud_project_user_s3_credential" "s3" {
+  count        = var.create_bucket ? 1 : 0
   service_name = local.service_name
-  user_id      = ovh_cloud_project_user.s3.id
+  user_id      = ovh_cloud_project_user.s3[0].id
 }

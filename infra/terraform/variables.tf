@@ -91,3 +91,21 @@ variable "db_schema" {
     error_message = "db_schema must be \"javear\" (env-2) or \"env1\" (env-1)."
   }
 }
+
+variable "create_instance" {
+  description = "Set to false to reuse an existing VM (see vm_host) instead of creating one"
+  type        = bool
+  default     = true
+}
+
+variable "create_bucket" {
+  description = "Set to false to reuse an existing S3 bucket instead of creating one"
+  type        = bool
+  default     = true
+}
+
+variable "vm_host" {
+  description = "Public IP of an existing VM; used for the instance_ip output when create_instance = false"
+  type        = string
+  default     = ""
+}
