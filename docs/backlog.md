@@ -6,7 +6,7 @@ Active tech debt register, tangential feature designs, and build history. Items 
 
 ## 0. Active Task List
 
-Mirrors the in-session TaskCreate list. Recreate at the start of each new session with TaskCreate so tasks are trackable. Last updated: 2026-05-11.
+Mirrors the in-session TaskCreate list. Recreate at the start of each new session with TaskCreate so tasks are trackable. Last updated: 2026-12-22.
 
 | # | Status | Task | Notes |
 |---|--------|------|-------|
@@ -22,6 +22,7 @@ Mirrors the in-session TaskCreate list. Recreate at the start of each new sessio
 | 15 | ✅ done | Report malformed output_key (non-string) as L1 error | `runLevel1StaticAnalysis`: when `output_key` is present but not a string, raises `malformed_output_key` issue. Same guard added for option-level `output_key`. L2 skip guards remain as-is since L1 now blocks them. |
 | 16 | ✅ done | Investigate why simulate did not detect the missing serv_query tableName (run 323) | Root cause: L1 checked routing, template vars, iterator source, and gate cancel options, but had no serv_* required-field check. The LLM was given the `input.tableName: required` rule via `step_type_contracts` but omitted it; the simulation had no safety net. Fixed by task 13. |
 | 17 | pending | Remove Lambda-timeout guards + seed rewording (OVH) | Full inventory + seed change draft in §1 High Priority entry "Remove the Lambda-timeout guards" (2026-12-16) |
+| 18 | pending | Phase B (env-1 test VM, env1 bootstrap, guest accounts, README cold-start) + Phase 4 traffic switch window | Moved from Sprint 24's unmet ACs at its close (2026-12-22) — see `docs/sprints/sprint-24.md` Outcome; scheduled after the Sprint 25 cutover, traffic switch once parity ACs pass (`docs/ovh-migration-plan.md` §4) |
 
 ---
 
