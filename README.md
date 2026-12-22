@@ -386,7 +386,9 @@ npm install
 
 ### Step A3 — Add GitHub Secrets, Variables, and the env-2 Environment
 
-Repo settings → Secrets and variables → Actions. **Secrets** for credentials only; **Variables** (`vars.*`) for non-sensitive configuration — a public domain, a schema name or a key *name* has nothing to mask:
+Two different settings pages:
+- **Repo-level secrets and variables:** Repo **Settings → Secrets and variables → Actions**. **Secrets** for credentials only; **Variables** (`vars.*`) for non-sensitive configuration — a public domain, a schema name or a key *name* has nothing to mask:
+- **Environments:** Repo **Settings → Environments** — create `env-2` (prod) / `env-1` (test) there first, then attach the environment-scoped variables (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`) and any environment-scoped secrets to the Environment itself.
 
 **Secrets** (`secrets.*`) — credentials only, values masked in logs:
 

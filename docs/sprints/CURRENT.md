@@ -68,3 +68,38 @@ Phase B — env-1 (test) after env-2 is stable:
 ## Out of scope
 All LLM routing changes (Perplexity → Mistral per §8.2), Qwen self-hosted
 inference (Phase L2), multi-tenant work, device bridge.
+
+## Session log — OVH foundation landed (2026-12-19 → 12-22)
+- CI deploy pipeline fixed end to end: preflight fail-fast (`-input=false`),
+  `TF_VAR_ovh_*` secrets wiring, ovh provider **v2** schema (`ovh_cloud_instance`
+  with `flavor_id`/`image_id`/`ssh_key_name`, `ovh_cloud_storage_object_bucket`),
+  public IP read from `current_state.networks[].addresses[]`.
+- API token must have GET/POST/PUT/DELETE on `/cloud/*` **and** `/publicCloud/*`
+  (v2 instance creation); newest Consumer Key each save.
+- SSH key is terraform-managed (`ovh_cloud_ssh_key` from `SSH_PUBLIC_KEY` secret) —
+  console/v1-registered keys are invisible to the v2 compute API.
+- env-2 (prod) VM **live**: d2-8, UK1, Ubuntu 26.04 UEFI (`image_id` via GitHub
+  variable `IMAGE_ID`; `REGION`, `FLAVOR_NAME`, `DB_SCHEMA` also variables now).
+  Bucket `evomind-env-2-site` (UK) live. `deploy-stack` syncs compose to
+  `/opt/evomind/infra/compose` and runs `docker compose up -d` (ubuntu user added
+  to `docker` group by CI).
+- `CREATE_INSTANCE=false` / `CREATE_BUCKET=false` let terraform adopt existing
+  infra; `VM_HOST` secret is all deploy-stack needs (no instance ID).
+- Docs: README Path A rewritten; `docs/ovh-postman-utils.md` added (Postman signing).
+- Known gap: CI terraform state is ephemeral (no backend) — clean up OVH leftovers
+  after failed applies; add an S3 backend next sprint.
+
+## Sprint 25 prep (next session)
+1. **Key rotation** per `docs/ops-key-rotation.md`: rotate `internal-api-key`,
+   DB passwords, Slack/LLM keys (they lived on AWS infra) — update GitHub
+   secrets on env-2 before/while cutting over.
+2. **Data port AWS → OVH**: run `dev_scripts/port-data-to-ovh.mjs` +
+   `verify-data-port.mjs`; verify row counts/checksums across the 30 tables,
+   landing in the `javear` schema on the OVH VM.
+3. **Parity shakeout**: `dev_scripts/smoke-ovh.mjs` + replay tooling until OVH
+   behaviour matches AWS.
+4. **MKS (Option B) is NOT set up** — we run Option A (single VM + compose);
+   `ovh_cloud_project_kube` manifests/Helm don't exist yet if MKS is ever chosen.
+5. Add a persistent terraform state backend (the S3 bucket) so CI runs don't
+   recreate resources.
+6. Phase B (env-1 test VM, env1 schema, guest accounts) remains pending.
