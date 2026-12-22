@@ -1,6 +1,6 @@
 # Sprint 24: OVH migration — dual-schema, dual-VM, CI
 
-**Status: CLOSED (docs) 2026-12-22 — Phase A foundation landed; unmet ACs moved to Sprint 25 (`docs/sprints/CURRENT.md`) or to the post-cutover Phase B sprint (backlog §0 task 18).** Prior sprint's retro: `docs/sprints/sprint-23.md`.
+**Status: CLOSED (docs) 2026-12-22 — Phase A foundation landed; unmet ACs moved to Sprint 25 or later migration work (backlog §0 tasks 18–20).** Cross-references updated 2026-12-22 after Sprint 25 was rescoped to an isolated SERV + PROC bootstrap; data port, full key rotation, parity, and cutover are now task 19. Prior sprint's retro: `docs/sprints/sprint-23.md`.
 
 **Branch:** `sprint/24-ovh-migration` · **Base:** main @ 05dc985 · PR #1 merged 2026-12-19; Phase A work then landed directly on `main` per the branch strategy below (last commit 815d9eb, 2026-12-22).
 
@@ -59,8 +59,8 @@ Phase B — env-1 (test) after env-2 is stable:
 | Status | Criterion | Scope | Threshold |
 |--------|-----------|-------|-----------|
 | ✅ | Unit tests wired into GitHub Actions, blocking all deploys | CI | ci.yml test gate live; deploy.yml (terraform + compose) runs on merge, gated by the env-2/env-1 GitHub Environments — pipeline fixed end to end in the session log below |
-| ~~🟡~~ **moved → Sprint 25 AC3** | Phase A: prod VM + javear data port verified | A2 | Port+verify scripts committed (dev_scripts/port-data-to-ovh.mjs, verify-data-port.mjs); run not yet executed — moved to Sprint 25 |
-| ~~🟡~~ **moved → Sprint 25 AC4** | Phase A: parity with AWS confirmed | A3 | Parity smoke suite committed (dev_scripts/smoke-ovh.mjs, SERV route from arch-data §5.5); run not yet executed — moved to Sprint 25 |
+| ~~🟡~~ **moved → later migration sprint** (backlog §0 task 19) | Phase A: prod VM + javear data port verified | A2 | Port+verify scripts committed (dev_scripts/port-data-to-ovh.mjs, verify-data-port.mjs); run not yet executed — deferred when Sprint 25 was rescoped on 2026-12-22 |
+| ~~🟡~~ **moved → later migration sprint** (backlog §0 task 19) | Phase A: parity with AWS confirmed | A3 | Parity smoke suite committed (dev_scripts/smoke-ovh.mjs, SERV route from arch-data §5.5); run not yet executed — parity and cutover deferred by Javear on 2026-12-22 |
 | ~~🟡~~ **moved → Phase B sprint** (backlog §0 task 18) | Phase B: bootstrap builds/populates PGC_ in env1 | B2 | Bootstrap route documented for OVH (/api/v1/serv/bootstrap, idempotent); run pending env-1 VM — out of Sprint 25 scope |
 | ~~⬜~~ **moved → Phase B sprint** (backlog §0 task 18) | Phase B: guest accounts on env-1 only, no PII leakage | B3 | Guest cannot reach javear schema (verified, not assumed) — out of Sprint 25 scope |
 | ✅ (writing) | README.md accurate post-OVH refactor | B4 | Path A (OVH) install steps written; the cold-start verification half moves with Phase B (backlog §0 task 18) |
@@ -91,28 +91,28 @@ inference (Phase L2), multi-tenant work, device bridge.
 - Known gap: CI terraform state is ephemeral (no backend) — clean up OVH leftovers
   after failed applies; add an S3 backend next sprint.
 
-## Sprint 25 prep (written 2026-12-22) — disposition at close
-1. **Key rotation** per `docs/ops-key-rotation.md` → **Sprint 25 scope item 2 / AC2**.
-2. **Data port AWS → OVH** (`port-data-to-ovh.mjs` + `verify-data-port.mjs`) → **Sprint 25 scope item 3 / AC3**.
-3. **Parity shakeout** (`smoke-ovh.mjs` + replay tooling) → **Sprint 25 scope item 4 / AC4**.
+## Sprint 25 prep (written 2026-12-22) — disposition updated after the Sprint 25 rescope
+1. **Key rotation** per `docs/ops-key-rotation.md` → **deferred to later migration work** (backlog §0 task 19); Sprint 25 configures only the credentials required by its SERV + PROC vertical slice.
+2. **Data port AWS → OVH** (`port-data-to-ovh.mjs` + `verify-data-port.mjs`) → **deferred to later migration work** (backlog §0 task 19).
+3. **Parity shakeout** (`smoke-ovh.mjs` + replay tooling) → **deferred to later migration work** with cutover (backlog §0 task 19); Sprint 25 runs target-only light smoke, not parity.
 4. **MKS (Option B) is NOT set up** — we run Option A (single VM + compose); `ovh_cloud_project_kube` manifests/Helm don't exist yet if MKS is ever chosen. Standing note, not a work item.
-5. **Persistent terraform state backend** → **Sprint 25 scope item 1 / AC1** (sequenced first).
+5. **Persistent terraform state backend** → **deferred unless Sprint 25 specifically requires it** (backlog §0 task 20).
 6. **Phase B** (env-1 test VM, env1 schema, guest accounts) → **out of Sprint 25 scope**; backlog §0 task 18.
 
 ## Outcome
 
-**Phase A foundation met; the running of it moved to Sprint 25.** The CI AC is met: unit tests gate every PR and push, and `deploy.yml` provisions and deploys env-2 on merge behind the GitHub Environment approval. The dual-environment terraform module is committed and **env-2 is live** — d2-8 VM in UK1, bucket `evomind-env-2-site`, compose stack (Postgres+pgvector, RabbitMQ, Keycloak, traefik) synced and started by CI, `evo_admin` superuser with schema-scoped `evo_app`. README Path A rewritten; `docs/ovh-postman-utils.md` added. The data-port, verify and parity-smoke scripts are committed but **never ran** — their ACs move to Sprint 25 (AC3, AC4), as does key rotation and the persistent state backend. All Phase B ACs (env-1 VM, bootstrap, guest accounts, README cold-start) move to the post-cutover Phase B sprint (backlog §0 task 18). 2460 unit tests.
+**Phase A foundation met; its unfinished migration work was initially moved to Sprint 25, then reassigned when that sprint was rescoped on 2026-12-22.** The CI AC is met: unit tests gate every PR and push, and `deploy.yml` provisions and deploys env-2 on merge behind the GitHub Environment approval. The dual-environment terraform module is committed and **env-2 is live** — d2-8 VM in UK1, bucket `evomind-env-2-site`, compose stack (Postgres+pgvector, RabbitMQ, Keycloak, traefik) synced and started by CI, `evo_admin` superuser with schema-scoped `evo_app`. README Path A rewritten; `docs/ovh-postman-utils.md` added. The data-port, verify and parity-smoke scripts are committed but **never ran**. Sprint 25 is now only a minimal SERV + PROC HTTP vertical slice with an isolated PGC bootstrap and target-only light smoke; AWS data port, full key rotation, parity, and cutover move to backlog task 19. All Phase B ACs (env-1 VM, bootstrap, guest accounts, README cold-start) remain in backlog task 18; the persistent state backend is task 20 unless explicitly added to Sprint 25. 2460 unit tests.
 
 ## Retro
 
 **What worked**
 - **Adoption flags over recreation** — `CREATE_INSTANCE=false` / `CREATE_BUCKET=false` and the `VM_HOST` secret let CI iterate on the deploy pipeline against the existing VM instead of recreating it every run.
 - **Fail-fast preflight** (`-input=false`) turned hanging terraform runs into immediate, readable failures.
-- **Evidence tooling committed before the window** — port, verify and smoke scripts existed before the OVH account could run them, so Sprint 25 starts with execution, not authoring.
+- **Evidence tooling committed before the window** — port, verify and smoke scripts existed before the OVH account could run them, so the deferred data-port/parity work can start with execution, not authoring.
 - **Secrets/variables split** — credentials as secrets, non-sensitive values (`IMAGE_ID`, `REGION`, `FLAVOR_NAME`, `DB_SCHEMA`) as repo/Environment variables; per-env values stayed out of code.
 
 **What didn't**
-- **Ephemeral terraform state in CI** — no backend, so failed applies left OVH leftovers to clean up by hand. Known and named in the session log, but deferred instead of fixed when the first failed apply proved the cost. Sprint 25 AC1 sequences it first.
+- **Ephemeral terraform state in CI** — no backend, so failed applies left OVH leftovers to clean up by hand. Known and named in the session log, but deferred instead of fixed when the first failed apply proved the cost. Now tracked as backlog task 20 unless Sprint 25 explicitly needs it.
 - **The AC table went stale while work landed** — statuses sat at 🟡/⬜ through 2026-12-19 → 12-22 while the env-2 VM went live; this close-out had to reconstruct final status from the session log. The table discipline (update in the same turn the state changes) was not held.
 - **Doc/remote branch-name drift** — this doc and MISTRAL.md say the AWS mirror branch is `aws`; the remote has `aws-baseline`. Found at close by listing remote branches. Left unchanged pending Javear's call on the correct name.
 

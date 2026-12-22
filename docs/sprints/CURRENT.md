@@ -1,73 +1,89 @@
-# Sprint 25: OVH cutover — rotate, port, prove parity, persist state
+# Sprint 25: OVH application bootstrap — SERV + PROC vertical slice
 
-**Branch:** `sprint/25-ovh-cutover` · **Base:** main @ 815d9eb · **PR:** #3
+**Branch:** `sprint/25-ovh-cutover` (retained to update PR #3 in place) · **Base:** main @ 815d9eb · **PR:** #3
 
 ## Goal
-Finish Phase A and cut production over to the env-2 OVH VM: rotate every
-credential that lived on AWS, port the AWS data into the `javear` schema and
-verify it row-for-row, prove parity with AWS behaviour, and make CI's terraform
-state persistent — so the env-2 stack can serve production and AWS enters a
-rollback window instead of remaining the live system.
+Prove that OVH can run the application, not only its infrastructure. Deploy the
+smallest useful HTTP vertical slice — SERV and PROC behind Traefik — then call
+`POST /api/v1/serv/bootstrap` against a **fresh, isolated, non-production OVH
+schema** to create and seed the PGC system tables. Finish with target-only light
+smoke tests: SERV `ping-db`, PROC `ping-db`, and PROC `ping-llm`.
 
-Sprint 24 built the foundation (env-2 VM live, compose stack deployed by CI,
-port/verify/smoke scripts committed but never run). This sprint runs them.
+This sprint does not port AWS data, compare AWS and OVH behaviour, rotate every
+credential, or switch Slack/website traffic. Those move to later tracked work.
 Sprint 24 close-out, outcome and retro: `docs/sprints/sprint-24.md`.
 
-## Environments & schemas (unchanged from Sprint 24)
-| Env   | Branch | VM            | DB schema | LLMs       | Data                                                |
-|-------|--------|---------------|-----------|------------|-----------------------------------------------------|
-| env-1 | env-1  | OVH test      | env1      | Perplexity | test: fresh bootstrap (empty PGC_), guests only     |
-| env-2 | main   | OVH prod      | javear    | Perplexity | prod: ported PGD_* + PGC_* data                     |
+## Target and isolation
+- Bootstrap target: a fresh isolated OVH schema and schema-scoped role, proposed
+  name `sprint25`; the exact name and connection URLs are recorded before any
+  call. **Never the env-2 production `javear` schema.**
+- Bootstrap opens both `PGC_DATABASE_URL` and `PGD_DATABASE_URL`
+  (`src/serv/init-brain.mjs:143`). Both must be scoped to the isolated bootstrap
+  environment; no AWS connection is used by the target-only smoke path.
+- Creating the schema/role and calling bootstrap are database writes. They require
+  explicit approval immediately before execution, with the target identified in
+  the approval request.
+- No PGD/user data is copied or created for this sprint. PGC seed data is generic
+  system data only.
 
 ## Scope
 | # | Item |
 |---|---|
-| **1** | **Persistent terraform state backend — sequenced first.** Move CI's terraform state from ephemeral runner storage to S3-compatible OVH Object Storage: backend config in `infra/terraform/`, wired into `deploy.yml`. Sprint 24's known gap: failed applies left OVH leftovers to clean by hand. Every later apply builds on this |
-| **2** | **Key rotation** per `docs/ops-key-rotation.md`: `internal-api-key`, DB passwords, Slack bot token + signing secret, LLM key — they lived on AWS infra. New values live in GitHub Actions secrets for env-2 (and env-1 when it exists); the runbook gains an OVH section (GitHub secrets/variables replace SSM + `sam deploy`; compose env replaces Lambda env vars). Steps needing Javear (Slack admin, LLM dashboard) are marked and scheduled with him before the window. Old AWS-side values revoked only after env-2 verifies on the new ones. No secret value in any commit, transcript or issue — the runbook's prompt-and-capture discipline applies |
-| **3** | **Data port AWS → OVH** — run `dev_scripts/port-data-to-ovh.mjs` then `dev_scripts/verify-data-port.mjs` in a quiet window (no active workflows; the source is dumped per-table, not as one global snapshot). Every PGC_*/PGD_* table lands in the `javear` schema on env-2, row counts + checksums verified across the 30 tables. Requires `AWS_DATABASE_URL`, `OVH_DATABASE_URL` and the pg CLI tools |
-| **4** | **Parity shakeout** — `dev_scripts/smoke-ovh.mjs` (alive + parity checks; SERV routes per `docs/arch-data.md` §5.5, read before any API call) plus replay tooling until OVH behaviour matches AWS. Every diff investigated and explained in the session log, not ignored |
-| **5** | **Deployment = code + seeds** — before merge, `git diff main...HEAD -- src/serv/templates/pgc/seeds/` lists changed seed files; after the deploy each is upserted against the OVH Postgres (`dev_scripts/upsert-workflow.mjs`, `upsert-step-type.mjs`, `upsert-prompt.mjs`, `upsert-system-context.mjs`) and read back. Few or no seed changes are expected this sprint — the AC is that the check runs and its result is recorded, so the DB never quietly runs old definitions |
+| **1** | **Minimal SERV + PROC HTTP vertical slice.** Add the HTTP adapters/container packaging needed to run the existing SERV and PROC route modules on the OVH VM, with Traefik routing and the existing internal-API-key boundary. Expose only the routes needed here: SERV `GET /api/v1/serv/ping-db`, `POST /api/v1/serv/bootstrap`, and `POST /api/v1/serv/table/getRows` for seed read-back; PROC `POST /api/v1/proc/ping-db` and `POST /api/v1/proc/ping-llm`. Configure only the credentials these routes need. No RabbitMQ consumers, Slackbot, callback listener, web API, or scheduler port |
+| **2** | **Isolated bootstrap target.** Create/identify the fresh non-production schema and role, and point both PGC and PGD connection URLs at that isolated environment. Do not use or modify `javear`; do not run `port-data-to-ovh.mjs` or `verify-data-port.mjs` |
+| **3** | **Bootstrap and seed verification.** Call `POST /api/v1/serv/bootstrap`; verify every entry in `PGC_TEMPLATES` and the generic seed rows through SERV `getRows`; restart SERV and call bootstrap a second time so its in-memory cached result cannot mask database behavior, then verify idempotency without duplicate seed rows |
+| **4** | **Target-only light smoke.** Extend the existing target-only path in `dev_scripts/smoke-ovh.mjs` (`SMOKE_TARGET_ONLY=1`) rather than adding a parallel tool: SERV `ping-db`, PROC `ping-db` (PROC → SERV → PostgreSQL), PROC `ping-llm`, and PGC seed read-back. This mode makes no AWS calls and performs no parity comparison. Keep the existing Phase B `env1-schema` guard separate from this sprint's isolated-schema checks. Record commands and redacted responses in the session log |
 
 ## Acceptance criteria
 | Status | Criterion | Scope | Threshold |
 |--------|-----------|-------|-----------|
-| ⬜ | Terraform state persists across CI runs | 1 | Backend config + CI wiring committed; two consecutive `deploy.yml` runs against env-2 leave the state intact and the second plan empty (nothing recreated); a failed apply no longer leaves untracked leftovers |
-| ⬜ | Every credential rotated onto env-2 values | 2 | Post-rotation sweep (`ops-key-rotation.md` §6) clean; env-2 services green using only the new GitHub secrets; old AWS-side values revoked; the runbook's OVH section written; `git grep` secret scan clean |
-| ⬜ | Data port verified row-for-row | 3 | `verify-data-port.mjs` exit 0 — every table matches on row count and checksum (a table existing on only one side is a failure, not a skip); output recorded in the session log |
-| ⬜ | Parity with AWS confirmed | 4 | `smoke-ovh.mjs` exit 0 (alive + parity) and replay tooling green against the OVH endpoints; any diff explained in the session log |
-| ⬜ | Seeds deployed with the code | 5 | The pre-merge seed diff ran; every changed seed upserted against OVH and read back, or the empty diff recorded |
-| ⬜ | Standing discipline | all | `node --test tests/unit/*.test.mjs` green before each push; spec before code for any contract change; the AC table updated in the same turn a state changes; close-checklist docs updated before merge |
+| ⬜ | Minimal OVH HTTP application slice is reachable | 1 | SERV and PROC containers are healthy behind Traefik; the five listed routes answer through the internal-API-key boundary; routes outside this sprint are not publicly exposed; `node --test tests/unit/*.test.mjs` passes before push |
+| ⬜ | Isolated PGC bootstrap creates tables and generic seed data | 2, 3 | `POST /api/v1/serv/bootstrap` returns `success: true` against the recorded isolated target; every current `PGC_TEMPLATES` entry exists; `PGC_Schema`, `PGC_TableMap`, `PGC_Workflow`, `PGC_IntentMap`, `PGC_Prompt`, `PGC_DomainHelp`, `PGC_SystemContext`, `PGC_StepType`, `PGC_Capability`, and `PGC_Page` seed read-back succeeds through SERV `getRows` |
+| ⬜ | Bootstrap is idempotent | 3 | After a SERV restart, a second bootstrap call returns success; table/seed counts do not increase and no duplicate seed rows appear; `javear` and AWS data are untouched |
+| ⬜ | Light target-only smoke passes | 4 | `SMOKE_TARGET_ONLY=1` exits 0: SERV `ping-db` reports both PGC and PGD reachable, PROC `ping-db` succeeds through SERV, PROC `ping-llm` returns a successful LLM response, and seed `getRows` succeeds; redacted evidence is in the session log |
+| ⬜ | Standing discipline | all | Spec/approach proposed before implementation; unit tests green before each push; this AC table updated in the same turn a state changes; close-checklist docs updated before merge; no secret values in commits, logs, transcripts, or PRs |
 
 ## Out of scope
 | Item | Why |
 |---|---|
-| Phase B — env-1 test VM, env1 bootstrap, guest accounts, README cold-start | Not chosen; moved from Sprint 24, scheduled after cutover (backlog §0 task 18) |
-| Phase 4 traffic switch — AWS write freeze, Slack URLs, DNS, rollback window | A separate window with Javear, scheduled once AC3–AC4 pass (`docs/ovh-migration-plan.md` §4) |
-| LLM routing swap Perplexity → Mistral (§8.2) | The declared post-migration sprint; sequencing agreed in Sprint 24 |
-| Qwen self-hosted inference (Phase L2) | After env-1 exists |
-| Lambda-timeout guard removal + seed rewording (`ovh-migration-plan.md` §8.4, backlog §0 task 17) | Not chosen; candidate for a later sprint |
+| AWS → OVH data port and row/checksum verification | Deferred by Javear during Sprint 25 rescope; later migration work (backlog §0 task 19) |
+| Full key rotation and revocation of old AWS-side credentials | Deferred; this sprint configures only the credentials required by the vertical slice (backlog §0 task 19) |
+| AWS/OVH parity, replay comparison, and production cutover | Deferred by Javear; later migration work after the remaining application lift (backlog §0 task 19) |
+| Phase 4 traffic switch — AWS write freeze, Slack URLs, DNS, rollback window | Deferred; no production traffic changes in this sprint (backlog §0 task 19) |
+| RabbitMQ consumers, Slackbot, callback listener, web API, scheduler | Not needed for the five-route HTTP vertical slice; later application-lift work |
+| Phase B — env-1 test VM, env1 bootstrap, guest accounts, README cold-start | Separate later sprint (backlog §0 task 18); this sprint's isolated bootstrap is not Phase B |
+| Persistent terraform state backend | Deferred unless this deployment specifically requires it; if needed, add it explicitly to sprint scope (backlog §0 task 20) |
+| LLM routing swap, Qwen inference, Lambda-timeout guard removal | Not chosen; existing later-work sequencing remains |
 | Multi-tenant work, device bridge | Standing out-of-scope |
 
 ## Prep (before implementation)
-- No PGC_SystemContext / PGC_Prompt / PGC_StepType changes anticipated — this
-  sprint is ops and infra. If a seed changes, the seed-update convention
-  applies (edit the seed, bump the version, upsert; the live twins move in the
-  same commit).
-- Read `docs/arch-data.md` §5.5 (curl cookbook) before any SERV API call;
-  never guess route names.
-- Key-rotation steps that need Javear are scheduled with him before the
-  window, not discovered mid-window.
-- Retro lessons carried from Sprint 24: state backend before the next apply;
-  AC table updated in the same turn; verify remote branch names before writing
-  them into docs.
+- Propose the minimal HTTP adapter/container approach and wait for confirmation
+  before writing code, per `MISTRAL.md`.
+- Read `docs/arch-data.md` §5.5 before any SERV API call; never guess route names.
+  Read the relevant security docs before exposing PROC/SERV through Traefik.
+- Record the isolated schema/role and both database URL targets, then obtain
+  explicit approval immediately before creating them or calling bootstrap.
+- No PGC_SystemContext / PGC_Prompt / PGC_StepType changes are anticipated. If a
+  seed changes, follow the seed-update convention: edit the seed, bump the
+  version, upsert, and move the live twins in the same commit.
+- The existing branch name is retained solely to update targeted PR #3 in place.
 
-## After this sprint (sequencing carried from Sprint 24)
-1. Phase 4 traffic switch window, then Phase B (env-1) — backlog §0 task 18
-2. LLM routing swap (Perplexity → Mistral, §8.2) — post-migration sprint
-3. Qwen self-hosted inference (Phase L2) — after env-1 exists
-4. Feature development on env-1, end-of-sprint deployments to env-2 (prod)
+## After this sprint
+1. Remaining application lift, AWS data port, full key rotation, AWS/OVH parity,
+   then the Phase 4 traffic-switch window — backlog §0 task 19, split into
+   sprint-sized items at the next scoping.
+2. Phase B (env-1 test VM, env1 bootstrap, guest accounts) — backlog §0 task 18.
+3. Persistent terraform state backend if not pulled into this sprint — task 20.
+4. LLM routing swap (Perplexity → Mistral, §8.2), then Qwen inference (Phase L2)
+   after env-1 exists.
 
 ## Session log
-- 2026-12-22 — sprint opened. Scope chosen by Javear at session start
-  ("Cutover to OVH prod"). Sprint 24 closed (docs) in the same first commit:
-  `CURRENT.md` renamed to `sprint-24.md` with outcome notes and retro.
+- 2026-12-22 — sprint opened with the original OVH cutover scope. Sprint 24
+  closed (docs) in the same first commit: `CURRENT.md` renamed to `sprint-24.md`
+  with outcome notes and retro.
+- 2026-12-22 — scope revised by Javear: move parity and cutover to a later
+  sprint; make the acceptance criterion an isolated `/api/v1/serv/bootstrap`
+  that creates and seeds PGC, plus light smoke tests such as `ping-db` and
+  `ping-llm`. Selected the minimal SERV + PROC HTTP vertical slice with a fresh
+  isolated schema; AWS data port, full key rotation, parity, and cutover deferred
+  to backlog task 19. No implementation or database calls made in this revision.
