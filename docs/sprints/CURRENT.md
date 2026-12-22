@@ -1,6 +1,6 @@
 # Sprint 25: OVH cutover — rotate, port, prove parity, persist state
 
-**Branch:** `sprint/25-ovh-cutover` · **Base:** main @ 815d9eb
+**Branch:** `sprint/25-ovh-cutover` · **Base:** main @ 815d9eb · **PR:** #3
 
 ## Goal
 Finish Phase A and cut production over to the env-2 OVH VM: rotate every
