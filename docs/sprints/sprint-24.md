@@ -1,6 +1,6 @@
 # Sprint 24: OVH migration — dual-schema, dual-VM, CI
 
-**Status: CLOSED (docs) 2026-12-22 — Phase A foundation landed; unmet ACs moved to Sprint 25 or later migration work (backlog §0 tasks 18–20).** Cross-references updated 2026-12-22 after Sprint 25 was rescoped to an isolated SERV + PROC bootstrap; data port, full key rotation, parity, and cutover are now task 19. Prior sprint's retro: `docs/sprints/sprint-23.md`.
+**Status: CLOSED (docs) 2026-12-22 — Phase A foundation landed; unmet ACs moved to Sprint 25 or later migration work (backlog §0 tasks 18–20).** Cross-references updated 2026-12-22 after Sprint 25 was rescoped to an isolated OVH bootstrap and dedicated-test-app `/ping core` vertical slice; data port, full key rotation, parity, and production cutover are now task 19. Prior sprint's retro: `docs/sprints/sprint-23.md`.
 
 **Branch:** `sprint/24-ovh-migration` · **Base:** main @ 05dc985 · PR #1 merged 2026-12-19; Phase A work then landed directly on `main` per the branch strategy below (last commit 815d9eb, 2026-12-22).
 
@@ -61,7 +61,7 @@ Phase B — env-1 (test) after env-2 is stable:
 | ✅ | Unit tests wired into GitHub Actions, blocking all deploys | CI | ci.yml test gate live; deploy.yml (terraform + compose) runs on merge, gated by the env-2/env-1 GitHub Environments — pipeline fixed end to end in the session log below |
 | ~~🟡~~ **moved → later migration sprint** (backlog §0 task 19) | Phase A: prod VM + javear data port verified | A2 | Port+verify scripts committed (dev_scripts/port-data-to-ovh.mjs, verify-data-port.mjs); run not yet executed — deferred when Sprint 25 was rescoped on 2026-12-22 |
 | ~~🟡~~ **moved → later migration sprint** (backlog §0 task 19) | Phase A: parity with AWS confirmed | A3 | Parity smoke suite committed (dev_scripts/smoke-ovh.mjs, SERV route from arch-data §5.5); run not yet executed — parity and cutover deferred by Javear on 2026-12-22 |
-| ~~🟡~~ **moved → Phase B sprint** (backlog §0 task 18) | Phase B: bootstrap builds/populates PGC_ in env1 | B2 | Bootstrap route documented for OVH (/api/v1/serv/bootstrap, idempotent); run pending env-1 VM — out of Sprint 25 scope |
+| ~~🟡~~ **moved → Phase B sprint** (backlog §0 task 18) | Phase B: bootstrap builds/populates PGC_ in env1 | B2 | Bootstrap route documented for OVH (/api/v1/serv/bootstrap, idempotent); run pending env-1 VM — out of Sprint 25 scope; Sprint 25's separate isolated bootstrap does not satisfy this env1 AC |
 | ~~⬜~~ **moved → Phase B sprint** (backlog §0 task 18) | Phase B: guest accounts on env-1 only, no PII leakage | B3 | Guest cannot reach javear schema (verified, not assumed) — out of Sprint 25 scope |
 | ✅ (writing) | README.md accurate post-OVH refactor | B4 | Path A (OVH) install steps written; the cold-start verification half moves with Phase B (backlog §0 task 18) |
 | 🟡 half met | Two OVH VMs provisioned via terraform in infra/ | A1/B1 | Dual-env module committed and **env-2 applied — VM + bucket live** (session log); the env-1 half moves to the Phase B sprint (backlog §0 task 18) |
@@ -92,7 +92,7 @@ inference (Phase L2), multi-tenant work, device bridge.
   after failed applies; add an S3 backend next sprint.
 
 ## Sprint 25 prep (written 2026-12-22) — disposition updated after the Sprint 25 rescope
-1. **Key rotation** per `docs/ops-key-rotation.md` → **deferred to later migration work** (backlog §0 task 19); Sprint 25 configures only the credentials required by its SERV + PROC vertical slice.
+1. **Key rotation** per `docs/ops-key-rotation.md` → **deferred to later migration work** (backlog §0 task 19); Sprint 25 configures only the credentials required by its isolated SERV + PROC + Slack vertical slice.
 2. **Data port AWS → OVH** (`port-data-to-ovh.mjs` + `verify-data-port.mjs`) → **deferred to later migration work** (backlog §0 task 19).
 3. **Parity shakeout** (`smoke-ovh.mjs` + replay tooling) → **deferred to later migration work** with cutover (backlog §0 task 19); Sprint 25 runs target-only light smoke, not parity.
 4. **MKS (Option B) is NOT set up** — we run Option A (single VM + compose); `ovh_cloud_project_kube` manifests/Helm don't exist yet if MKS is ever chosen. Standing note, not a work item.
@@ -101,7 +101,7 @@ inference (Phase L2), multi-tenant work, device bridge.
 
 ## Outcome
 
-**Phase A foundation met; its unfinished migration work was initially moved to Sprint 25, then reassigned when that sprint was rescoped on 2026-12-22.** The CI AC is met: unit tests gate every PR and push, and `deploy.yml` provisions and deploys env-2 on merge behind the GitHub Environment approval. The dual-environment terraform module is committed and **env-2 is live** — d2-8 VM in UK1, bucket `evomind-env-2-site`, compose stack (Postgres+pgvector, RabbitMQ, Keycloak, traefik) synced and started by CI, `evo_admin` superuser with schema-scoped `evo_app`. README Path A rewritten; `docs/ovh-postman-utils.md` added. The data-port, verify and parity-smoke scripts are committed but **never ran**. Sprint 25 is now only a minimal SERV + PROC HTTP vertical slice with an isolated PGC bootstrap and target-only light smoke; AWS data port, full key rotation, parity, and cutover move to backlog task 19. All Phase B ACs (env-1 VM, bootstrap, guest accounts, README cold-start) remain in backlog task 18; the persistent state backend is task 20 unless explicitly added to Sprint 25. 2460 unit tests.
+**Phase A foundation met; its unfinished migration work was initially moved to Sprint 25, then reassigned when that sprint was rescoped on 2026-12-22.** The CI AC is met: unit tests gate every PR and push, and `deploy.yml` provisions and deploys env-2 on merge behind the GitHub Environment approval. The dual-environment terraform module is committed and **env-2 is live** — d2-8 VM in UK1, bucket `evomind-env-2-site`, compose stack (Postgres+pgvector, RabbitMQ, Keycloak, traefik) synced and started by CI, `evo_admin` superuser with schema-scoped `evo_app`. README Path A rewritten; `docs/ovh-postman-utils.md` added. The data-port, verify and parity-smoke scripts are committed but **never ran**. Sprint 25 is now an isolated OVH bootstrap and dedicated-test-app `/ping core` vertical slice with target-only light smoke; AWS data port, full key rotation, parity, and production cutover move to backlog task 19. All Phase B ACs (env-1 VM, bootstrap, guest accounts, README cold-start) remain in backlog task 18; the persistent state backend is task 20 unless explicitly added to Sprint 25. 2460 unit tests.
 
 ## Retro
 
