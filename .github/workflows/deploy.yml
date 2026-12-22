@@ -48,6 +48,10 @@ jobs:
       TF_VAR_ovh_service_name: ${{ vars.OVH_PROJECT_ID }}
       TF_VAR_ssh_key_name: ${{ vars.OVH_SSH_KEY_NAME }}
       TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
+      TF_VAR_region: ${{ vars.REGION }}
+      TF_VAR_flavor_name: ${{ vars.FLAVOR_NAME }}
+      TF_VAR_image_id: ${{ vars.IMAGE_ID }}
+      TF_VAR_db_schema: ${{ vars.DB_SCHEMA }}
       TF_VAR_create_instance: ${{ vars.CREATE_INSTANCE != '' && vars.CREATE_INSTANCE || 'true' }}
       TF_VAR_create_bucket: ${{ vars.CREATE_BUCKET != '' && vars.CREATE_BUCKET || 'true' }}
       TF_VAR_vm_host: ${{ secrets.VM_HOST }}
@@ -64,8 +68,12 @@ jobs:
           OVH_SSH_KEY_NAME: ${{ vars.OVH_SSH_KEY_NAME }}
           SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
           APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          REGION: ${{ vars.REGION }}
+          FLAVOR_NAME: ${{ vars.FLAVOR_NAME }}
+          IMAGE_ID: ${{ vars.IMAGE_ID }}
+          DB_SCHEMA: ${{ vars.DB_SCHEMA }}
         run: |
-          if [ -z "$OVH_PROJECT_ID" ] || [ -z "$OVH_APPLICATION_KEY" ] || [ -z "$OVH_SSH_KEY_NAME" ] || [ -z "$SSH_PUBLIC_KEY" ] || [ -z "$APP_DOMAIN" ]; then
+          if [ -z "$OVH_PROJECT_ID" ] || [ -z "$OVH_APPLICATION_KEY" ] || [ -z "$OVH_SSH_KEY_NAME" ] || [ -z "$SSH_PUBLIC_KEY" ] || [ -z "$APP_DOMAIN" ] || [ -z "$REGION" ] || [ -z "$FLAVOR_NAME" ] || [ -z "$IMAGE_ID" ] || [ -z "$DB_SCHEMA" ]; then
             echo "::notice::OVH credentials/variables are not configured yet — skipping deploy. See infra/README.md one-time setup."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else

@@ -11,7 +11,7 @@ CA accounts: `api.ca.ovh.com`; US: `api.us.ovhcloud.com`.
 ## 1. Create API credentials
 
 Go to https://www.ovh.com/auth/api/createToken, create an application, and give the
-consumer key **GET/POST/PUT/DELETE on both `/cloud/*` and `/v2/publicCloud/*`**
+consumer key **GET/POST/PUT/DELETE on both `/cloud/*` and `/publicCloud/*`**
 (the v1 API serves reads like flavors/images; the v2 API serves instance creation).
 Every save issues a **new Consumer Key** — always copy the newest one.
 

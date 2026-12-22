@@ -374,7 +374,7 @@ npm install
 ### Step A2 — Create the OVH Project, API Credentials, and Pick an Instance Image
 
 1. OVH console → Public Cloud → create the project. Note the project ID (`OVH_PROJECT_ID`).
-2. Create API credentials at https://www.ovh.com/auth/api/createToken with **GET/POST/PUT/DELETE on both `/cloud/*` and `/v2/publicCloud/*`**. Both are required: the terraform provider reads flavors/images via the v1 API (`/cloud/...`) but creates instances via the v2 API (`/v2/publicCloud/...` on `api.eu.ovhcloud.com`). Read-only or v1-only tokens fail with `403 "This call has not been granted"` at apply time. Note: every save on that page issues a **new Consumer Key** — always copy the newest one into the `OVH_CONSUMER_KEY` secret.
+2. Create API credentials at https://www.ovh.com/auth/api/createToken with **GET/POST/PUT/DELETE on both `/cloud/*` and `/publicCloud/*`**. Both are required: the terraform provider reads flavors/images via the v1 API (`/cloud/...`) but creates instances via the v2 API (`/publicCloud/...` on `api.eu.ovhcloud.com`). Read-only or v1-only tokens fail with `403 "This call has not been granted"` at apply time. Note: every save on that page issues a **new Consumer Key** — always copy the newest one into the `OVH_CONSUMER_KEY` secret.
 3. **Do not register the SSH key in the console** — terraform creates it (`ovh_cloud_ssh_key`) from the `SSH_PUBLIC_KEY` secret, because the v2 compute API only sees keys created through the v2 SSH-key API.
 4. Pick the instance flavor and image:
    - **A) Choose a flavor in a region near you.** We used **d2-8 (4 vCPU / 8 GB RAM / 50 GB disk, ~€20/mo) in UK1 (London)** — enough to co-host the prod and test compose stacks plus Postgres on one VM. Cheaper flavors (s1-4, b2-7) were out of stock in EU-WEST-PAR; check availability per region with `GET /cloud/project/{{PROJECT_ID}}/flavor?region={{REGION}}` (each entry has `available` and `quota`).
@@ -382,7 +382,7 @@ npm install
      ```
      GET https://api.ovh.com/1.0/cloud/project/{{PROJECT_ID}}/image?region={{REGION_ID}}
      ```
-     Pick the plain **Ubuntu** entry (e.g. `Ubuntu 26.04 - UEFI`, `status: "active"`) — avoid `NVIDIA`/`NGC` images, those are for GPU flavors only — and copy its `id` (UUID). Set it as `image_id` in `infra/terraform/env-2.tfvars`, along with `region` and `flavor_name`.
+     Pick the plain **Ubuntu** entry (e.g. `Ubuntu 26.04 - UEFI`, `status: "active"`) — avoid `NVIDIA`/`NGC` images, those are for GPU flavors only — and copy its `id` (UUID). Then set the GitHub **variables** `REGION` (e.g. `UK1`), `FLAVOR_NAME` (e.g. `d2-8`) and `IMAGE_ID` (the UUID) — terraform reads them as `TF_VAR_region` / `TF_VAR_flavor_name` / `TF_VAR_image_id`, so nothing is hardcoded in `env-2.tfvars`. `DB_SCHEMA` is likewise the environment-scoped variable, not a tfvars value.
 
 ### Step A3 — Add GitHub Secrets, Variables, and the env-2 Environment
 
@@ -412,12 +412,15 @@ Repo settings → Secrets and variables → Actions. **Secrets** for credentials
 | `APP_DOMAIN` | public domain serving the app; **scoped to each Environment** (env-2 = prod, env-1 = test); DNS A record → VM `instance_ip` | on `env-2`: `env2.evomind.es` |
 | `DB_SCHEMA` | schema the app's tables live in, per environment | on `env-2`: `javear` (on `env-1`: `env1`) |
 | `KC_HOSTNAME` | public Keycloak hostname, per environment; own DNS A record → same VM IP | on `env-2`: `auth.env2.evomind.es` |
+| `REGION` | OVH region for the VM and image lookup | repo-level, e.g. `UK1` |
+| `FLAVOR_NAME` | instance flavor name (availability is per-region) | repo-level, e.g. `d2-8` |
+| `IMAGE_ID` | image UUID for `REGION` (from Step A2) | repo-level, UUID |
 | `S3_ENDPOINT` | S3 endpoint for the bucket's storage region | `https://s3.uk.io.cloud.ovh.net` (legacy: `https://s3.uk.cloud.ovh.net`) |
 | `S3_BUCKET` | object-storage bucket name | `evomind-env-2-site` |
 | `CREATE_INSTANCE` | `false` to reuse an existing VM (`VM_HOST`) instead of creating one; default `true` | repo-level, e.g. `false` |
 | `CREATE_BUCKET` | `false` to reuse an existing bucket; default `true` | repo-level, e.g. `false` |
 
-Then create GitHub **Environments** — `env-2` (prod, branch `main`) and `env-1` (test, branch `env-1`) — with yourself as required reviewer. Deploys wait for that approval: on the run page, click the waiting job → **Review deployments** → **Approve**. Environments are tied to branches by the workflow expression (`github.ref_name == 'main' && 'env-2' || 'env-1'`), but you can configure **any number** of them; they may be **stand-alone** (one VM per environment) or **co-located** (prod + test on one VM — set `CREATE_INSTANCE=false` after the first VM exists and point both environments' `VM_HOST` at it). Per-environment values (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`) go on the Environment itself — environment-scoped variables override repo-level ones when the job runs in that Environment.
+First create the GitHub **Environments** — `env-2` (prod, branch `main`) and `env-1` (test, branch `env-1`) — with yourself as required reviewer; **then** add the variables and secrets (environment-scoped ones like `APP_DOMAIN`/`DB_SCHEMA`/`KC_HOSTNAME` go on the Environment, repo-wide ones at repo level). Deploys wait for that approval: on the run page, click the waiting job → **Review deployments** → **Approve**. Environments are tied to branches by the workflow expression (`github.ref_name == 'main' && 'env-2' || 'env-1'`), but you can configure **any number** of them; they may be **stand-alone** (one VM per environment) or **co-located** (prod + test on one VM — set `CREATE_INSTANCE=false` after the first VM exists and point both environments' `VM_HOST` at it). Per-environment values (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`) go on the Environment itself — environment-scoped variables override repo-level ones when the job runs in that Environment.
 
 ### Step A4 — Deploy by Merging to `main`
 
