@@ -193,12 +193,12 @@ The execution stack lives in `PGC_WorkflowRun.stack`. A sequential iterator **ne
 | Component | Choice |
 |---|---|
 | Runtime | Node.js 22.x ESM in always-on containers |
-| Application services | Slackbot HTTP, PROC HTTP, PROC worker, SERV HTTP, Slack callback worker, scheduler |
+| Application services | Slackbot HTTP, PROC HTTP, PROC worker, SERV HTTP, and Slack callback worker; scheduler entrypoint built but stopped initially |
 | Infrastructure | Docker Compose, Traefik, private immutable GHCR image |
 | Queuing | Durable RabbitMQ quorum queues and DLQs; workflow ack-on-receipt |
-| Scheduling | PostgreSQL `PGC_Schedule` and timer; existing `SCHEDULED_RUN` envelope |
+| Scheduling | `PGC_Schedule` included in bootstrap; timer/tools deferred to a later task/PR |
 | Database | PostgreSQL 16 + pgvector; 21 generic PGC tables, no AWS data port |
-| Deployment gate | Compose profile `ovh-app` **and** `OVH_APP_DEPLOY_ENABLED=true` |
+| Deployment gate | Compose profile `ovh-app` **and** `OVH_APP_DEPLOY_ENABLED=true`; scheduler also requires `OVH_SCHEDULER_DEPLOY_ENABLED=true` |
 | Webapp | Remains on AWS; no webapp migration in Sprint 25 |
 
 ### AWS Mirror — Five Lambda Functions
@@ -434,6 +434,7 @@ Two different settings pages:
 | `APP_DOMAIN` | public domain serving the app; **scoped to each Environment** (env-2 = prod, env-1 = test); DNS A record → VM `instance_ip` | on `env-2`: `env2.evomind.es` |
 | `DB_SCHEMA` | schema the app's tables live in, per environment | on `env-2`: `javear` (on `env-1`: `env1`) |
 | `OVH_APP_DEPLOY_ENABLED` | Explicit application cutover gate; must be exactly `true` to publish/start app containers | unset/`false` during coding and foundation deploys |
+| `OVH_SCHEDULER_DEPLOY_ENABLED` | Separate scheduler opt-in; unset/`false` explicitly stops the scheduler during initial testing | unset/`false`; later scheduler phase only |
 | `RABBITMQ_DEFAULT_USER` | RabbitMQ application user for a fresh volume | `evo_app`; existing volumes follow the cutover runbook |
 | `HOUSEHOLD_PRINCIPALS`, `HOUSEHOLD_LOCALE`, `HOUSEHOLD_TIMEZONE` | Optional household web-family defaults used by shared PROC code | comma-separated principal IDs, BCP 47 locale, IANA zone |
 | `KC_HOSTNAME` | public Keycloak hostname, per environment; own DNS A record → same VM IP | on `env-2`: `auth.env2.evomind.es` |
@@ -453,6 +454,10 @@ Deployment is CI-driven. A PR runs unit/contract tests, both runtime builds, the
 and Compose validation; it never deploys. Merging to `main` runs the foundation workflow
 (terraform → Postgres/pgvector, RabbitMQ, Keycloak, Traefik). Application images and containers
 are separate: both `OVH_APP_DEPLOY_ENABLED=true` and the Compose `ovh-app` profile are required.
+Application deployment starts the five non-scheduler services and explicitly stops `scheduler`
+unless `OVH_SCHEDULER_DEPLOY_ENABLED=true` is separately set for the later scheduler phase.
+Scheduling tools and Novia scheduling calls are excluded from initial testing; `PGC_Schedule`
+remains bootstrap table 21.
 Approve the exact production run in the `env-2` Environment only after completing the approval
 record in `docs/ovh-slack-cutover.md`.
 
@@ -503,9 +508,11 @@ interactivity to `https://<your-domain>/api/v1/ui/slack/...` together. The webap
 do not publish or migrate it as part of Slack cutover.
 
 > **Phase status (Sprint 25).** The six application entrypoints, image, Compose profile, and
-> deployment gate are implemented and locally tested. They are not live by virtue of this PR.
-> Production bootstrap, full `/ping core`, scheduling, and Slack acceptance remain subject to
-> `docs/ovh-slack-cutover.md`.
+> deployment gate are implemented and locally tested. Initial testing starts five services and
+> keeps `scheduler` stopped unless `OVH_SCHEDULER_DEPLOY_ENABLED=true`; scheduling tools and
+> Novia scheduling calls are excluded, while `PGC_Schedule` remains in bootstrap. Further scheduler
+> implementation and live acceptance move to a later task/PR. Production bootstrap, full `/ping core`,
+> and non-scheduler Slack acceptance remain subject to `docs/ovh-slack-cutover.md`.
 
 ---
 

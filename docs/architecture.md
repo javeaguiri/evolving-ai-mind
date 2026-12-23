@@ -320,7 +320,10 @@ is at-least-once behavior: a crash can repeat a fire, not silently lose it. Afte
 row fires once immediately; recurring schedules calculate their next fire from the current time,
 not from every missed interval. Disabled and completed one-time rows have no `next_fire_at`.
 The table, registry seeds, and due-row index are installed by SERV bootstrap; scheduling does not
-auto-bootstrap or port AWS rows.
+auto-bootstrap or port AWS rows. Initial Sprint 25 testing keeps the scheduler container stopped
+and excludes scheduling tools and Novia scheduling calls. `PGC_Schedule` remains bootstrap table
+21; further scheduler implementation and live acceptance are deferred to a later task/PR.
+Application deployment explicitly stops the scheduler unless `OVH_SCHEDULER_DEPLOY_ENABLED=true`.
 
 ### 3.2 AWS mirror SQS Queue Architecture
 

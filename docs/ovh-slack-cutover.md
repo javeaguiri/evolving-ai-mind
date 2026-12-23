@@ -7,8 +7,11 @@ AWS data, workflows, runs, schedules, or household rows are ported.
 ## 1. Scope and invariants
 
 - Move every Slack slash command, alias, and the interactivity endpoint to OVH together.
-- Run Slackbot HTTP, PROC HTTP, PROC worker, SERV HTTP, Slack callback worker, and scheduler
+- Run Slackbot HTTP, PROC HTTP, PROC worker, SERV HTTP, and Slack callback worker
   as always-on Node.js containers behind the existing Traefik/PostgreSQL/RabbitMQ foundation.
+  The scheduler container remains stopped during initial testing; scheduling tools and
+  Novia scheduling calls are excluded. `PGC_Schedule` remains bootstrap table 21, while
+  further scheduler implementation and live acceptance move to a later task/PR.
 - Leave the AWS webapp, Cognito, CloudFront, WebApiFunction, PROC, SERV, SQS, and EventBridge
   configuration unchanged.
 - Start OVH with generic system seeds only. Existing AWS domains and household data remain
@@ -28,11 +31,12 @@ AWS data, workflows, runs, schedules, or household rows are ported.
 | Pre-cutover backup path and restore owner | _required_ |
 | Slack app and every existing AWS request URL | _required; export/record before editing_ |
 | Immutable GHCR image tag | _required; normally the approved commit SHA_ |
-| Approved database writes | Bootstrap, scheduler fixtures/runs, and their cancellation cleanup |
+| Approved database writes | Initial bootstrap including `PGC_Schedule`, non-scheduler test fixtures/runs, and their cleanup; scheduler fixtures/runs are excluded |
 | Approved external effects | Private image publish, DNS/Traefik changes if needed, real Slack messages, all Slack URL edits |
 | Paid LLM approval | Separate yes/no; required for `SMOKE_LLM=1` and Novia tool calls |
 | Maintenance window and rollback owner | _required_ |
 | `OVH_APP_DEPLOY_ENABLED` | Set to `true` only for the approved application deployment |
+| `OVH_SCHEDULER_DEPLOY_ENABLED` | Keep unset/`false` for initial testing so the scheduler is explicitly stopped; set to `true` only in the later approved scheduler phase |
 
 The GitHub Environment approval, private image publishing, production database writes,
 DNS/Traefik changes, Slack URL changes, customer-visible Slack messages, and paid LLM calls
@@ -67,10 +71,10 @@ must all be covered explicitly. A green PR or local test run is not that approva
    and applies only the `ovh-app` profile. A foundation deploy with the variable unset/false must
    not start application containers or publish an application image.
 2. On the VM, inspect `docker compose --profile ovh-app ps` and time-bounded logs for `serv`,
-   `proc`, `proc-worker`, `slackbot`, `slack-callback`, and `scheduler`. Confirm the six containers
-   are running the approved image and Traefik has the three existing route prefixes. The scheduler
-   can report a missing table until bootstrap completes; it must recover after bootstrap without
-   manual code changes.
+   `proc`, `proc-worker`, `slackbot`, and `slack-callback`. Confirm those five containers
+   are running the approved image, `scheduler` is stopped, and Traefik has the three existing
+   route prefixes. Application deployment starts the five services and explicitly stops
+   `scheduler` unless `OVH_SCHEDULER_DEPLOY_ENABLED=true` is separately approved.
 3. Call bootstrap once with the internal key; this is the first approved production DB write:
 
    ```bash
@@ -137,19 +141,25 @@ Verify in order:
    Require the final notify `All 10 dialog types verified.` and `PGC_WorkflowRun.status=completed`.
    Record run ID, trace ID, run/step counts, UI messages, and queue evidence. Intentional error
    branches are not the successful acceptance route.
-3. Safe fixtures for every command family: help, mind/m, create/delete workflow, create/delete
-   domain (use a disposable approved fixture), chat, explain, replay, minds-eye/novia, shutdown
-   (disposable run only), and every interactive control used by those fixtures. Record the fixture
-   and cleanup for each; do not run destructive commands against household data.
+3. Safe fixtures for every non-scheduler command family: help, mind/m, create/delete workflow, create/delete
+   domain (use a disposable approved fixture), chat, explain, replay, minds-eye/novia with all
+   scheduling tools and calls explicitly excluded, shutdown (disposable run only), and every
+   interactive control used by those fixtures. Record the fixture and cleanup for each; do not
+   run destructive commands against household data.
 4. Confirm the AWS webapp still signs in and reads its existing AWS data. No webapp URL or data
    configuration changes are part of this step.
 
-## 6. Scheduler acceptance
+## 6. Scheduler acceptance — DEFERRED TO A LATER TASK/PR
 
-Use Novia's existing `schedule_workflow`, `list_schedules`, and `cancel_schedule` tools; these
-calls may require separately approved paid LLM use. There is no generic seed that is both
-gate-free and LLM-free. Therefore use `ping_core` only as a controlled **fire** fixture, not as a
-completed scheduled workflow:
+Initial testing must not start the scheduler container or call `schedule_workflow`,
+`list_schedules`, `cancel_schedule`, or other Novia scheduling tools. `PGC_Schedule`
+is still created as bootstrap table 21. The following procedure is retained for the
+later separately approved scheduler phase; it is not initial acceptance evidence.
+
+For that later phase, use Novia's existing `schedule_workflow`, `list_schedules`, and
+`cancel_schedule` tools; these calls may require separately approved paid LLM use. There
+is no generic seed that is both gate-free and LLM-free. Therefore use `ping_core` only as
+a controlled **fire** fixture, not as a completed scheduled workflow:
 
 1. Create and list an `at(...)` schedule two minutes ahead, update it, and list again. Verify the
    stored input, timezone, enabled state, and `SCHEDULED_RUN` envelope evidence.
@@ -196,6 +206,6 @@ failure, incomplete `/ping core`, uncontrolled scheduling, or any webapp regress
 - HTTP security and light-smoke results; paid-LLM approval/result if enabled.
 - RabbitMQ queue topology, all Slack command-family fixtures, full `/ping core` successful-route
   evidence, and explicit restart-after-correction evidence.
-- Scheduler create/list/update/fire/cancel/restart evidence and cleanup confirmation.
+- Scheduler create/list/update/fire/cancel/restart evidence and cleanup confirmation are deferred to the later scheduler task/PR; initial evidence must show the container stopped and no scheduling calls.
 - AWS webapp before/after checks, final Slack URL inventory, and rollback status (including "not
   invoked" when applicable).

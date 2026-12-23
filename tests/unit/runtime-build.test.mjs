@@ -35,3 +35,14 @@ test('every OVH PROC process selects the PostgreSQL scheduler for Novia tools', 
     assert.match(source, /ovh-scheduler-runtime\.mjs/, file);
   }
 });
+
+test('OVH application deployment stops scheduler unless separately enabled', () => {
+  const source = readFileSync('.github/workflows/deploy.yml', 'utf8');
+  assert.match(source, /export OVH_SCHEDULER_DEPLOY_ENABLED='\$\{\{ vars\.OVH_SCHEDULER_DEPLOY_ENABLED \}\}'/);
+  assert.match(source, /set -- serv proc proc-worker slackbot slack-callback/);
+  assert.match(source, /if \[ "\$OVH_SCHEDULER_DEPLOY_ENABLED" = "true" \]/);
+  assert.match(source, /set -- "\$@" scheduler/);
+  assert.match(source, /docker compose --profile ovh-app stop scheduler/);
+  assert.match(source, /docker compose --profile ovh-app pull "\$@"/);
+  assert.match(source, /docker compose --profile ovh-app up -d "\$@"/);
+});
