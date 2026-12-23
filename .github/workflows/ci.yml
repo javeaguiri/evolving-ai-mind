@@ -23,3 +23,13 @@ jobs:
       - run: npm ci
       - name: Unit tests
         run: node --test tests/unit/*.test.mjs
+      - name: Runtime dependency segmentation
+        run: npm run build:runtime
+      - name: OVH application image
+        run: docker build -f infra/docker/Dockerfile -t evolving-mind-ovh:ci .
+      - name: Compose configuration
+        run: |
+          docker compose -f infra/compose/docker-compose.yml config --no-interpolate --quiet
+          docker compose --profile ovh-app -f infra/compose/docker-compose.yml config --no-interpolate --quiet
+      - name: Workflow actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color never

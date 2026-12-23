@@ -20,6 +20,7 @@
 
 import { parseEvent, err, ok, buildReqFromSqs } from '../shared/lambda-utils.mjs';
 import { enqueueCallback, deleteReceivedBatch } from '../shared/sqs-callback.mjs';
+import { sendQueueMessage }                     from '../shared/queue-transport.mjs';
 import { getRows, updateRows }                  from '../shared/serv-client.mjs';
 import { handle as pingLlm }            from './ping-llm.mjs';
 import { handle as pingCore }           from './ping-core.mjs';
@@ -86,6 +87,39 @@ async function processHttpRequest(event) {
  * On per-record processing failure, a HUMAN_NOTIFICATION is sent to the
  * originating Slack channel so the user knows the run is stalled.
  */
+export const PROC_MESSAGE_HANDLERS = {
+  PING_SQS:               { handler: handlePingSqs,           request: 'message' },
+  PING_E2E:               { handler: handlePingE2e,           request: 'message' },
+  PING_CORE:              { handler: pingCore,                request: 'req' },
+  HELP:                   { handler: help,                    request: 'req' },
+  DESIGN_DOMAIN:          { handler: designDomain,            request: 'req' },
+  WORKFLOW_STEP:          { handler: dispatchSqs,             request: 'message' },
+  SCHEDULED_RUN:          { handler: processScheduledRun,     request: 'message' },
+  DELETE_WORKFLOW:        { handler: deleteWorkflow,          request: 'req' },
+  DELETE_DOMAIN:          { handler: deleteDomain,            request: 'req' },
+  CLASSIFY_INTENT:        { handler: classifyIntent,          request: 'req' },
+  CREATE_WORKFLOW:        { handler: createWorkflow,          request: 'req' },
+  TROUBLESHOOT_WORKFLOW:  { handler: troubleshootWorkflow,    request: 'req' },
+  DIAGNOSE_PROMPT_SCHEMA: { handler: diagnosePromptSchema,    request: 'req' },
+  MONITOR_PROMPT_QUALITY: { handler: monitorPromptQuality,    request: 'req' },
+  CHAT_MESSAGE:           { handler: chat,                    request: 'req' },
+  EXPLAIN_QUERY:          { handler: explain,                 request: 'req' },
+  SHUTDOWN:               { handler: shutdown,                request: 'req' },
+  REPLAY:                 { handler: replay,                  request: 'req' },
+  REPLAY_RESUME:          { handler: replay,                  request: 'req' },
+  MEMORY_WRITE:           { handler: writeMemory,             request: 'req' },
+  MINDS_EYE:              { handler: mindsEye,                request: 'req' },
+  MINDS_EYE_RESUME:       { handler: mindsEye,                request: 'req' },
+};
+
+export async function dispatchQueueMessage(message, handlers = PROC_MESSAGE_HANDLERS) {
+  const entry = handlers[message.type];
+  if (entry) {
+    return entry.handler(entry.request === 'req' ? buildReqFromSqs(message) : message);
+  }
+  return dispatch(buildReqFromSqs(message));
+}
+
 async function processSqsBatch(records) {
   await deleteReceivedBatch(records);
 
@@ -93,154 +127,12 @@ async function processSqsBatch(records) {
     let message;
     try {
       message = JSON.parse(record.body);
-      console.info('proc: SQS message received', { messageId: record.messageId, type: message.type, action: message.action, workflowRunId: message.workflowRunId, traceId: message.traceId });
+      console.info('proc: queue message received', { messageId: record.messageId, type: message.type, action: message.action, workflowRunId: message.workflowRunId, traceId: message.traceId });
 
-      // Ping types are handled inline — they use the generic callback object
-      // and are not transport-agnostic PROC routes.
-      if (message.type === 'PING_SQS') {
-        await handlePingSqs(message);
-        continue;
-      }
-      if (message.type === 'PING_E2E') {
-        await handlePingE2e(message);
-        continue;
-      }
-      if (message.type === 'PING_CORE') {
-        const req = buildReqFromSqs(message);
-        await pingCore(req);
-        continue;
-      }
-      if (message.type === 'HELP') {
-        const req = buildReqFromSqs(message);
-        await help(req);
-        continue;
-      }
-      // DESIGN_DOMAIN — Phase 2 create-domain flow, step 1
-      if (message.type === 'DESIGN_DOMAIN') {
-        const req = buildReqFromSqs(message);
-        await designDomain(req);
-        continue;
-      }
-      // WORKFLOW_STEP — all actions (execute_top, resume_gate, cancel) route to
-      // run-workflow.mjs dispatchSqs which handles them generically.
-      if (message.type === 'WORKFLOW_STEP') {
-        await dispatchSqs(message);
-        continue;
-      }
-      // SCHEDULED_RUN — an EventBridge schedule fired. Category 1: no workflowRunId, because
-      // the run does not exist until this creates it. Delivered by EventBridge Scheduler
-      // itself, not by any part of this system.
-      if (message.type === 'SCHEDULED_RUN') {
-        await processScheduledRun(message);
-        continue;
-      }
-      // DELETE_WORKFLOW — development/testing cleanup
-      if (message.type === 'DELETE_WORKFLOW') {
-        const req = buildReqFromSqs(message);
-        await deleteWorkflow(req);
-        continue;
-      }
-      // DELETE_DOMAIN — development/testing cleanup
-      if (message.type === 'DELETE_DOMAIN') {
-        const req = buildReqFromSqs(message);
-        await deleteDomain(req);
-        continue;
-      }
-      // CLASSIFY_INTENT — natural language input from /mind Slack command
-      if (message.type === 'CLASSIFY_INTENT') {
-        const req = buildReqFromSqs(message);
-        await classifyIntent(req);
-        continue;
-      }
-      // CREATE_WORKFLOW — heavy-lift dispatch from classify-intent.mjs or direct
-      // /create-workflow Slack command. domain field may be null (direct command path)
-      // or a resolved alias (classify-intent heavy-lift path).
-      if (message.type === 'CREATE_WORKFLOW') {
-        const req = buildReqFromSqs(message);
-        await createWorkflow(req);
-        continue;
-      }
-      // TROUBLESHOOT_WORKFLOW — Level 1 static analysis, diagnostic only.
-      // Nothing enqueues it automatically; sent on request.
-      if (message.type === 'TROUBLESHOOT_WORKFLOW') {
-        const req = buildReqFromSqs(message);
-        await troubleshootWorkflow(req);
-        continue;
-      }
-      // DIAGNOSE_PROMPT_SCHEMA — Tier 1b reactive repair: deterministic output_schema
-      // compatibility fix. Enqueued by run-workflow.mjs when an llm_call step
-      // receives Agent API error 400 (structured output spec violation).
-      if (message.type === 'DIAGNOSE_PROMPT_SCHEMA') {
-        const req = buildReqFromSqs(message);
-        await diagnosePromptSchema(req);
-        continue;
-      }
-      // MONITOR_PROMPT_QUALITY — fire-and-forget right-brain quality monitor.
-      // Enqueued by review-output.mjs after 2-attempt validation failure.
-      // Also triggerable manually via POST /proc/monitor-prompt-quality.
-      if (message.type === 'MONITOR_PROMPT_QUALITY') {
-        const req = buildReqFromSqs(message);
-        await monitorPromptQuality(req);
-        continue;
-      }
-      // CHAT_MESSAGE — general-purpose LLM conversation started by /chat Slack command.
-      if (message.type === 'CHAT_MESSAGE') {
-        const req = buildReqFromSqs(message);
-        await chat(req);
-        continue;
-      }
-      // EXPLAIN_QUERY — diagnostic conversation anchored to a specific llm_call step.
-      if (message.type === 'EXPLAIN_QUERY') {
-        const req = buildReqFromSqs(message);
-        await explain(req);
-        continue;
-      }
-      // SHUTDOWN — cancel active runs; notifies via callback. Enqueued by slackbot/shutdown.mjs.
-      if (message.type === 'SHUTDOWN') {
-        const req = buildReqFromSqs(message);
-        await shutdown(req);
-        continue;
-      }
-      // REPLAY — start a replay (sourceRunId) or list recent runs (none), from the
-      // /replay Slack command. Resume/inspect of a broken replay is HTTP-only (arch-replay §9).
-      if (message.type === 'REPLAY') {
-        const req = buildReqFromSqs(message);
-        await replay(req);
-        continue;
-      }
-      // REPLAY_RESUME — a break-resolution button click from Slack (A11). Routes to the same
-      // resume path as the HTTP endpoint; writes the resolution onto the break frame and enqueues
-      // resume_llm. Only payload-free resolutions arrive here — `supplied` stays HTTP-only.
-      if (message.type === 'REPLAY_RESUME') {
-        const req = buildReqFromSqs(message);
-        await replay(req);
-        continue;
-      }
-      // MEMORY_WRITE — fire-and-forget episodic memory write on domain run completion.
-      // Enqueued by run-workflow.mjs after qualifying CRUD workflow run completes.
-      if (message.type === 'MEMORY_WRITE') {
-        const req = buildReqFromSqs(message);
-        await writeMemory(req);
-        continue;
-      }
-      // MINDS_EYE — agentic reasoning session (new message or thread continuation).
-      if (message.type === 'MINDS_EYE') {
-        const req = buildReqFromSqs(message);
-        await mindsEye(req);
-        continue;
-      }
-      // MINDS_EYE_RESUME — resume after a human gate (action tool approval or turn-limit gate).
-      if (message.type === 'MINDS_EYE_RESUME') {
-        const req = buildReqFromSqs(message);
-        await mindsEye(req);
-        continue;
-      }
-
-      const req = buildReqFromSqs(message);
-      await dispatch(req);
+      await dispatchQueueMessage(message);
 
     } catch (error) {
-      console.error('proc: SQS record failed', {
+      console.error('proc: queue record failed', {
         messageId:     record.messageId,
         type:          message?.type,
         workflowRunId: message?.workflowRunId,
@@ -414,7 +306,7 @@ async function handlePingSqs(message) {
     hop:      2,
     result: {
       success:         true,
-      message:         'ping-sqs complete — 2 SQS hops confirmed',
+      message:         'ping-sqs complete — 2 queue hops confirmed',
       traceId:         message.traceId,
       hop1EnqueuedAt:  message.enqueuedAt,
       hop2ProcessedAt: new Date().toISOString(),
@@ -455,10 +347,5 @@ async function handlePingE2e(message) {
  * enqueueCallback() from src/shared/sqs-callback.mjs instead.
  */
 async function enqueueSlackResult(payload) {
-  const { SQSClient, SendMessageCommand } = await import('@aws-sdk/client-sqs');
-  const sqs = new SQSClient({});
-  await sqs.send(new SendMessageCommand({
-    QueueUrl:    process.env.SQS_SLACK_RESULTS_URL,
-    MessageBody: JSON.stringify(payload),
-  }));
+  await sendQueueMessage('callback', payload);
 }

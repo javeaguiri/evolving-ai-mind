@@ -10,11 +10,10 @@
 // ProcFunction stores session entries, calls LLM, replies in thread.
 // Thread replies from the user continue the session (future: Events API).
 
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { sendQueueMessage } from '../../shared/queue-transport.mjs';
 import { WebClient }                     from '@slack/web-api';
 import { err }                           from '../../shared/lambda-utils.mjs';
 
-const sqs   = new SQSClient({});
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
 
 export async function handle(req) {
@@ -46,24 +45,21 @@ export async function handle(req) {
   }
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:      'CHAT_MESSAGE',
-        traceId,
-        prompt,
-        slackUser,
-        callback: {
-          provider: 'slack',
-          channel:  slackChannel,
-          threadId: ackTs,
-        },
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:      'CHAT_MESSAGE',
+      traceId,
+      prompt,
+      slackUser,
+      callback: {
+        provider: 'slack',
+        channel:  slackChannel,
+        threadId: ackTs,
+      },
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('slackbot/chat: SQS enqueue failed', error.message);
-    return err(500, `SQS enqueue failed: ${error.message}`, req.correlationId);
+    console.error('slackbot/chat: Queue enqueue failed', error.message);
+    return err(500, `Queue enqueue failed: ${error.message}`, req.correlationId);
   }
 
   return { statusCode: 200, body: '' };

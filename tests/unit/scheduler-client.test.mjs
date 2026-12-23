@@ -98,7 +98,7 @@ describe('the SCHEDULED_RUN message — written here, read by PROC', () => {
   it('is dispatched by PROC on exactly this type string', () => {
     // The two ends live in different tiers; this is the only thing pinning them together.
     const handler = readFileSync('src/proc/handler.mjs', 'utf8');
-    assert.match(handler, /message\.type === 'SCHEDULED_RUN'/);
+    assert.match(handler, /SCHEDULED_RUN:\s*\{ handler: processScheduledRun/);
   });
 
   it('is turned into a run with no callback, because nobody is waiting', () => {
@@ -117,10 +117,9 @@ describe('tier boundaries', () => {
     }
   });
 
-  it('targets the queue by ARN, not by URL', () => {
-    // A Scheduler target needs an ARN; the SQS client needs a URL. They are not
-    // interchangeable and the failure is a ValidationException at create time.
-    const src = readFileSync('src/shared/scheduler-client.mjs', 'utf8');
+  it('targets the queue by ARN in the AWS adapter, not by URL', () => {
+    const src = readFileSync('src/shared/aws-scheduler-adapter.mjs', 'utf8');
     assert.match(src, /SQS_WORKFLOW_ARN/);
+    assert.doesNotMatch(readFileSync('src/shared/scheduler-client.mjs', 'utf8'), /@aws-sdk/);
   });
 });

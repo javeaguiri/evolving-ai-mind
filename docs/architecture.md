@@ -3,9 +3,10 @@
 <!-- Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). -->
 <!-- See LICENSE file in the project root for full license terms. -->
 
-Version: 5.1
-Status: Active development — Sprint 23 closed 2026-12-13
-Last updated: 2026-12-13 (Sprint 23 close — a long list is the surfaces' to page, never the workflow's: `WORKFLOW_STEP` `page_gate` and the `GATE_PAGE` callback (Slack's page click on the workflow queue, the picks held as the gate's draft, `withPage` in `src/shared/form-changes.mjs`); the human_gate contract and L1 drop the pick-several cap; `propose_workflow_fix` takes a `description`; a continue gate after a cut-off response says so (`cut_off`); no `.mjs` added or removed)
+Version: 5.2
+Status: Active development — Sprint 25 in progress
+Last updated: 2026-12-23 (Sprint 25 — permanent OVH Slack runtime implemented locally: shared Node HTTP and neutral queue/scheduler ports; AWS and RabbitMQ/PostgreSQL adapters; six always-on entrypoints (`ui/slackbot/{server,callback-worker}.mjs`, `proc/{server,worker,scheduler}.mjs`, `serv/server.mjs`); shared runtime/adapters (`http-adapter`, `queue-transport`, `aws-queue-transport`, `rabbit-queue-transport`, `ovh-runtime`, `ovh-scheduler-runtime`, `schedule-contract`, `aws-scheduler-adapter`, `ovh-schedule-expression`, `postgres-scheduler-adapter`); `dev_scripts/build-runtime.mjs`; `PGC_Schedule` table 21 and bootstrap registry; segmented AWS/OVH builds and app-profile deployment; bootstrap and scheduler contracts specified in `docs/openapi.yaml`)
+Previously: 5.1 — 2026-12-13 (Sprint 23 close — a long list is the surfaces' to page, never the workflow's: `WORKFLOW_STEP` `page_gate` and the `GATE_PAGE` callback (Slack's page click on the workflow queue, the picks held as the gate's draft, `withPage` in `src/shared/form-changes.mjs`); the human_gate contract and L1 drop the pick-several cap; `propose_workflow_fix` takes a `description`; a continue gate after a cut-off response says so (`cut_off`); no `.mjs` added or removed)
 Previously: 5.0 — 2026-12-06 (Sprint 22 close — Novia changes the household's pages and corrects an entity's joins: `read_pages`, `check_entity`, gated `propose_page_change` (the page written whole through the editor's own check, `preparePage`) and `propose_entity_fix` (checked by `entityJoinProblems` against the registry's foreign keys); her data tools refuse `PGC_Page` and `PGC_EntitySchema`; the web draws a page she changed again (`pageChanged`). A long text two lines in a grid, its column fitted to its text, its hover a box of the grid's own; a column widened by its heading's edge on desktop. An entity's dates read as dates. Added `ui/web/app/records/{ColumnGrip.jsx,widths.mjs}`; no schema change)
 Previously: 4.9 — 2026-12-05 (Sprint 21 close — the household builds its own pages on the web: the page editor, a page edited where it is drawn and saved as one version (`PUT`/`DELETE /proc/pages/{pageKey}`, checked by `placedPageProblems` against `readPageRegistry`, shared with `upsert-page.mjs`); `PGC_Page` the source of truth, `household/pages.json` pulled from it (`pull-page.mjs`), `upsert-page.mjs` refusing a stale file; `ErrorBoundary.jsx` for a failure in an editor's sheet, a page body or the site; a Novia turn always folded; a workflow panel's runs read on as scrolled and `GET /runs` listing `limit` runs the principal may see; a long text by its length. Added `ui/web/app/pages/{PageEditor.jsx,page-edit.mjs}`, `ui/web/app/ErrorBoundary.jsx`, `ui/web/app/panels/MoreRows.jsx`, `dev_scripts/pull-page.mjs`, `dev_scripts/upsert-table-map.mjs`; no schema change)
 Previously: 4.8 — 2026-11-30 (Sprint 20 close — the web comfortable for everyday editing: a column's display in the registry (`PGC_Schema.display` — label, `hidden`, format — from `household/display.json`), read by every view, and the formats (currency in its row's currency, percent, number, date); a grid sorted and filtered on the server from its column menus (`ilike`, `NULLS FIRST/LAST`, a column's check `values`); an entity's grid editing its root table; a row never made its own ancestor in a self-referencing table (`422 ancestor_cycle`, SERV `row-writes.mjs`); the edit policy's `defaults` and a column's **stamp** (`{ stamp }`, set by PROC to the save's time, `arch-web-app.md` §6.4.1–§6.4.2); a foreign key's choices read again at each Edit; a pick-several field as tick boxes; a long text opening over its cell. Added `proc/table-display.mjs`, `ui/web/app/records/{SortFilter.jsx,sort-filter.mjs,LongText.jsx}`, `dev_scripts/upsert-table-display.mjs`; columns `PGC_Schema.display`, `PGC_EditPolicy.defaults`)
@@ -53,7 +54,7 @@ For authoritative detail follow the section references in each row.
 | `src/ui/slackbot/handler.mjs` | EXP | Slack command parsing, Slack signing verification, HTTP dispatch to EXP endpoints | Breaks all Slack command entry if changed incorrectly |
 | `src/ui/slackbot/mind.mjs` | EXP | `/mind` command → CLASSIFY_INTENT SQS enqueue | Changes here affect how all free-form user intents enter the system |
 | `src/ui/slackbot/interactive.mjs` | EXP | Block Kit button clicks + modal submissions → `resume_gate` SQS enqueue; *‹ Prev* / *Next ›* under a list Slack pages itself → `page_gate` (`pageGateMessage`), never an answer | Changes here break all `human_gate` resume flows |
-| `src/ui/slackbot/callback.mjs` | EXP (listener) | SQS SlackResultsQueue consumer — renders ALL Slack replies (HUMAN_GATE, HUMAN_NOTIFICATION, WORKFLOW_ERROR). `buildInputElement` is the sole place a UI-agnostic form field type ('date') becomes a Slack element ('datepicker'). `noviaQuestionBlocks` draws a Novia reply's `questions` as an answer box each inside the message, read back by `form-fields.mjs` `collectNoviaAnswers` | Changes affect every result message posted to Slack |
+| `src/ui/slackbot/callback.mjs` | EXP (listener) | Callback-queue consumer with explicit nine-type `CALLBACK_MESSAGE_HANDLERS` dispatch — renders ALL Slack replies (HUMAN_GATE, HUMAN_NOTIFICATION, WORKFLOW_ERROR). `buildInputElement` is the sole place a UI-agnostic form field type ('date') becomes a Slack element ('datepicker'). `noviaQuestionBlocks` draws a Novia reply's `questions` as an answer box each inside the message, read back by `form-fields.mjs` `collectNoviaAnswers` | Changes affect every result message posted to Slack |
 | `src/ui/slackbot/form-fields.mjs` | EXP | The `form` gate's block_id contract — `FORM_BLOCK_PREFIX`, `collectFormValues`, `extractFieldValue`, and `EMPTY_OPTION_VALUE` (an option valued `''`, the standard "none", goes to Slack as this token and comes back as null — Slack rejects an empty option value). Shared by `callback.mjs` (writes the block_id) and `interactive.mjs` (parses it back into a field map) so the two cannot drift | Changes break form gate value collection |
 | `src/ui/web/api/handler.mjs` | EXP | `WebApiFunction`, HTTP only, behind `/api/v1/ui/web/{proxy+}` and API Gateway's Cognito authorizer (access token by scope). The user is the authorizer's `sub`, never a request field. Each allowed route calls its PROC route and returns PROC's status and body; `/me` is joined with Cognito, `/inbox` summarised. A POST body that is not a JSON object is `400 invalid_body`. Errors are `WebError` bodies. See `docs/arch-web-app.md` §1, §3.1 | Changes affect every web request |
 | `src/ui/web/api/routes.mjs` | EXP | `WEB_ROUTES` — the allow-list of the spec's UI-Web operations, each web path its PROC path, path parameters matched to a pattern; `matchRoute`, `pickQuery` (only the query parameters a route names). Anything else is `404 route_not_found` and never reaches PROC | A route added here is reachable from the browser — spec first |
@@ -70,7 +71,7 @@ For authoritative detail follow the section references in each row.
 | `src/ui/web/app/minds-eye/` | EXP (browser) | Her region (`docs/arch-web-app.md` §4.1, §4.5): left of the page, « to a strip remembered on the device, her edge dragged to resize her (`RegionHandle.jsx`, the width remembered too), a *Novia* tab and drawer on a phone. Sessions by last activity, named by label or first message; the open conversation (`?minds-eye=`) read past its two cursors while open — often while she works, less while she waits; a turn's calls on one line by the progress line's `turn` (decision T); the box to write in, closed while she works or her action gate waits; the open conversation renamed in place (✎, decision S). `conversation.mjs` pure | Changes affect every conversation with her on the web |
 | `src/ui/shared/workflow-error.mjs` | EXP (shared) | `summariseWorkflowError` — a `WORKFLOW_ERROR`'s summary, for Slack (`callback.mjs`) and the web (`inbox.mjs`) alike | Changes what a failed run says on both providers |
 | `src/ui/shared/column-header.mjs` | EXP (shared) | `formatColumnHeader` — a record table's column header (`unit_price` → Unit Price, a resolved `deck_id` → Deck Name), for Slack (`callback.mjs`) and the web (`gates/gate.mjs`: reveal, review_object and list tables) alike | Changes every record table's headers on both providers |
-| `src/proc/handler.mjs` | PROC | HTTP + SQS dual dispatch; SQS batch failure reporting | Changes affect message routing for every PROC invocation |
+| `src/proc/handler.mjs` | PROC | HTTP + queue dual dispatch; explicit 22-type `PROC_MESSAGE_HANDLERS` table; delete-on-receipt and per-record failure reporting | Changes affect message routing for every PROC invocation |
 | `src/proc/classify-intent.mjs` | PROC | 4-pass intent routing pipeline — Pre-pass, Pass 1, Pass 2, Tier 2/3. See Section 6.3 | Changes affect routing of all `/mind` user inputs |
 | `src/proc/classify-intent-tiers.mjs` | PROC | Pure classification functions — matchIntentMap, matchDomainAlias, matchWorkflowByKeywords | 50+ unit tests cover these; changes must re-run `node --test tests/unit/*.test.mjs` |
 | `src/proc/run-workflow.mjs` | PROC | Step Processor outer loop — loads run, checks idempotency, dispatches to step-executor, enqueues next SQS. `summariseStepOutput` writes each step's `output_snapshot` as `{ summary, chars, structure }` — shape, count and sample keys rather than a prefix of the value; audit-only, one writer and no readers in `src/`. See Section 6.5 | Changes affect execution of ALL workflows |
@@ -108,8 +109,19 @@ For authoritative detail follow the section references in each row.
 | `src/shared/language-map.mjs` | Shared | `resolveLanguageMap` — a label stored as a string or a language map, read in one language: the language, else English, else the first entry (`docs/arch-web-app.md` §13). One rule for PROC (page titles, domain and workflow labels) and the web app (panel titles, column labels) | Changes how every stored label reads, on both tiers |
 | `src/shared/number-rule.mjs` | Shared | A form `number` field's rule — `numberRule(field)`, `readNumber(text, rule)` (decimal comma accepted, bounds checked). One rule for Slack's `interactive.mjs` and `/proc/gates` | Changes what every surface accepts as a number |
 | `src/shared/form-changes.mjs` | Shared | How far a form's answer moved from where it opened — `inputsOf`, `initialValues`, `isChanged`, `countChanges`. The web counts with it while a form is open; `resumeGate` for the `GATE_ANSWERED` it sends | Changes the *N changes* both surfaces show |
-| `src/shared/sqs-callback.mjs` | Shared | SQS enqueue — `enqueueCallback` (results → EXP), `enqueueWorkflow` (WorkflowQueue), `deleteReceivedBatch` (pre-delete on receipt). `enqueueCallback` is the single delivery point: a `HUMAN_GATE`, `HUMAN_NOTIFICATION` or `WORKFLOW_ERROR` for `slack` or `web` is written to `PGC_UiMessage` through SERV first — for the web that row is the delivery, for Slack it is then enqueued; a failed write throws | One of two AWS SDK imports reachable from PROC — changes affect all async dispatch and result delivery |
-| `src/shared/scheduler-client.mjs` | Shared | Amazon EventBridge Scheduler — `upsertSchedule`, `deleteSchedule`, `listSchedules`, plus the pure `validateScheduleName` / `validateScheduleExpression` / `buildScheduledRunMessage`. Isolated for the same reason `sqs-callback.mjs` is: PROC is cloud-agnostic and must not import an AWS SDK. A schedule's target is the **WorkflowQueue**, not a Lambda, because a schedule can only deliver a static payload while a run needs a `PGC_WorkflowRun` row that does not exist until it fires | Changes affect every unattended run; the `SCHEDULED_RUN` message it writes is read by `scheduled-run.mjs` months later |
+| `src/shared/http-adapter.mjs` | Shared runtime | Thin Node `http` → existing Lambda-event adapter for always-on containers. Preserves the raw request body, proxy path, query and headers; enforces the internal API key before PROC/SERV dispatch with only the configured SERV `ping-db` exemption. Slack HMAC verification remains in `ui/slackbot/handler.mjs` | Changes affect every OVH HTTP route and its authentication boundary |
+| `src/shared/queue-transport.mjs` | Shared runtime | Neutral `sendQueueMessage(queue, payload)` / `deleteQueueMessages(records)` port. Business modules and all Slack publishers use it; the default remains AWS for existing Lambda/tests, while an OVH composition root configures RabbitMQ before loading handlers | Changes affect every asynchronous publisher and delete-on-receipt behavior |
+| `src/shared/aws-queue-transport.mjs` | Shared AWS adapter | The only application import of `@aws-sdk/client-sqs`; maps neutral `workflow`/`callback` queues to the existing SQS URLs and preserves JSON envelopes and batch deletion | AWS-only artifact; changes affect SQS delivery and pre-delete |
+| `src/shared/rabbit-queue-transport.mjs` | Shared OVH adapter | Durable quorum queues and DLQs, persistent confirmed publishing, workflow ack-on-receipt with a local concurrency limit of 10 and dead-letter-on-error, and callback-only transient requeue after 30 seconds with delivery limit 3 | OVH-only artifact; changes affect every RabbitMQ delivery and retry |
+| `src/shared/ovh-runtime.mjs` | Shared OVH composition | Configures RabbitMQ before shared handlers load, starts HTTP listeners, and supervises connection failure/graceful shutdown | Changes affect every OVH process lifecycle |
+| `src/shared/ovh-scheduler-runtime.mjs` | Shared OVH composition | Selects the PostgreSQL scheduler in PROC HTTP, PROC worker, and scheduler processes, so Novia's tools never fall through to the disabled AWS adapter | Changes affect schedule tool execution in every PROC process |
+| `src/shared/sqs-callback.mjs` | Shared | Transport-neutral callback/workflow envelopes — `enqueueCallback` (results → EXP), `enqueueWorkflow` (WorkflowQueue), `deleteReceivedBatch` (pre-delete on receipt). `enqueueCallback` is the single delivery point: a `HUMAN_GATE`, `HUMAN_NOTIFICATION` or `WORKFLOW_ERROR` for `slack` or `web` is written to `PGC_UiMessage` through SERV first — for the web that row is the delivery, for Slack it is then enqueued; a failed write throws. Queue I/O goes through `queue-transport.mjs` | Changes affect all async dispatch and result delivery |
+| `src/shared/schedule-contract.mjs` | Shared | Cloud-neutral schedule name/expression validation and the `SCHEDULED_RUN` envelope. Both scheduler adapters preserve `{ type, workflowName, input, scheduleName }`; no `workflowRunId` exists until PROC handles the fire | Changes affect every unattended run and the message read months later |
+| `src/shared/scheduler-client.mjs` | Shared runtime | Neutral `upsertSchedule` / `deleteSchedule` / `listSchedules` port used by Novia's tools. Defaults to AWS for existing Lambda/tests; OVH configures the PostgreSQL adapter at its composition root | Changes affect `schedule_workflow`, `cancel_schedule` and `list_schedules` |
+| `src/shared/aws-scheduler-adapter.mjs` | Shared AWS adapter | Amazon EventBridge Scheduler implementation and the only `@aws-sdk/client-scheduler` import. Targets WorkflowQueue by ARN | AWS-only artifact; changes affect AWS unattended runs |
+| `src/shared/ovh-schedule-expression.mjs`, `postgres-scheduler-adapter.mjs` | Shared OVH adapter | Durable `PGC_Schedule` CRUD, EventBridge-subset `rate`/`at`/`cron` calculation with IANA timezones, atomic due-row locking and timer loop. Publishes the same `SCHEDULED_RUN` envelope through the neutral queue port | OVH-only artifact; changes affect scheduling, restart and missed-fire behavior |
+| `src/ui/slackbot/{server,callback-worker}.mjs`, `src/proc/{server,worker,scheduler}.mjs`, `src/serv/server.mjs` | OVH entrypoints | Six thin composition roots for Slack HTTP, PROC HTTP, PROC worker, SERV HTTP, Slack callback worker, and scheduling. They select OVH adapters, then reuse the existing handlers without duplicating business logic | Changes affect process startup and cloud selection, not workflow behavior |
+| `dev_scripts/build-runtime.mjs`, `infra/docker/Dockerfile` | Build/deployment | Separate AWS/OVH esbuild roots with disabled-adapter stubs and metafile dependency checks; one immutable Node 22 image runs each OVH entrypoint. Compose profile `ovh-app` and `OVH_APP_DEPLOY_ENABLED=true` are both required for application deployment | Prevents cross-cloud dependencies and accidental foundation-to-Slack cutover |
 | `src/proc/scheduled-run.mjs` | PROC | `SCHEDULED_RUN` handler — resolves the workflow by name, creates the run with `triggered_by: 'schedule'` and `callback: null`, enqueues `execute_top`. **No callback is the defining property**: an unattended run has no thread to reply into, so a `human_gate` in a scheduled workflow suspends with nobody to answer it. Reporting is a `notify` step's job | Changes affect all scheduled runs; nothing downstream distinguishes them from Slack-triggered ones |
 | `src/shared/llm-client.mjs` | Shared | Perplexity gateway HTTP client — `callLlm` (parsed JSON), `callLlmWithTools` (native tool calling; returns the raw item array so callers can echo it forward for prompt-cache credit; raises `isTruncated` when `output_tokens` reaches `max_output_tokens`, since a cut-off call still comes back as items with severed arguments), `callLlmWithMessages`, `callLlmWithCorrection`; all POST through one `postToGateway` | Changes affect all LLM calls; `isSonar` guard is the only model-specific branch |
 | `src/shared/schema-utils.mjs` | Shared | Pure interpretation of a `PGC_Schema.columns` array — `pickLabelColumn` (which column stands in for a row as its readable value; returns null when none does); `childTablesOf` (an entity's child tables — joins whose registered foreign key references the root — shared by SERV `saveEntity` and PROC's document routes); `tableLabel` (a table's name as a person reads it, `PGD_RecipeSteps` → Recipe steps — PROC's domain sources and the web's headings); `entityJoinProblems` (an entity's joins and aggregations against the registry's foreign keys and columns — a child join on a parent table, a column that does not exist — shared by Novia's `check_entity` and `propose_entity_fix`) | Used by `classify-intent.mjs` (display label for `/m list <table>`) and `step-executor.mjs` (natural key for reference-table FK resolution) — the two differ only in preference order |
@@ -127,6 +139,7 @@ Full column definitions: `docs/arch-data.md` Section 4.3. Curl cookbook: Section
 |---|---|---|---|---|
 | **Schema registry** | PGC_Schema, PGC_TableMap, PGC_EntitySchema | `create_domain` workflow, `schema.mjs` DDL | `table.mjs` (gatekeeper), `entity.mjs` | Breaks table validation or entity assembly for affected domains |
 | **Workflow engine** | PGC_Workflow, PGC_WorkflowRun, PGC_WorkflowRunStep | `upsert-workflow.mjs`, `run-workflow.mjs`, `step-executor.mjs` | `run-workflow.mjs`, `step-executor.mjs` | Schema changes break workflow execution |
+| **OVH scheduling** | PGC_Schedule | `postgres-scheduler-adapter.mjs`, SERV bootstrap | OVH scheduler timer, Novia schedule tools | Changes affect durable unattended runs; no AWS rows are ported |
 | **LLM runtime context** | PGC_Prompt, PGC_SystemContext, PGC_StepType, PGC_Capability | `upsert-prompt/step-type/system-context` scripts | `step-executor.mjs` (`llm_call`), `review-output.mjs` | Changes affect what instructions the LLM receives per call |
 | **Intent routing** | PGC_IntentMap, PGC_DomainHelp | `create_domain` workflow, bootstrap seed | `classify-intent.mjs` | Changes affect how user inputs are routed to workflows |
 | **Memory layer** | PGC_Memory | `write_memory` step, `memory-writer.mjs`, `save_to_memory` hook | `llm-harness.mjs` (retrieval + injection) | Changes affect memory available to every LLM call |
@@ -172,22 +185,21 @@ limit is 100. One field is one block, so a data-driven form is bounded by *field
 
 ---
 
-## 2. Stack — Final, Do Not Change
+## 2. Stack — AWS mirror final; OVH Slack decision final for Sprint 25
 
-| Component | Choice | Reason |
+| Component | AWS mirror / webapp | OVH production Slack |
 |---|---|---|
-| Runtime | Node.js 22.x ESM | Modern, fast cold starts |
-| Bundler | esbuild | Fast, ESM-native, handles CJS interop |
-| Infrastructure | AWS SAM + CloudFormation | Declarative, reproducible |
-| Compute | AWS Lambda (arm64 Graviton2) | ~20% cheaper than x86 |
-| Queuing | AWS SQS (standard) | Async workflow execution |
-| Database | PostgreSQL 16 on RDS, encrypted at rest (`aws/rds` key) | Config (PGC) + Domain (PGD) |
-| UI | Slack Bot | Primary interface — abstracted, others can be added |
-| LLM | Pluggable (currently Perplexity) | Model selection is coded logic |
-| Region | us-east-2 | Fixed |
-| API Base | https://enwwi5aulf.execute-api.us-east-2.amazonaws.com/Prod | Fixed |
+| Runtime | Node.js 24.x ESM | Node.js 22.x ESM, always-on containers |
+| Bundler | esbuild | esbuild, separate composition roots |
+| Infrastructure | AWS SAM + CloudFormation | Docker Compose + Traefik on OVH |
+| Compute | AWS Lambda (arm64 Graviton2) | Six always-on application containers |
+| Queuing | AWS SQS standard + EventBridge Scheduler | RabbitMQ quorum queues + PostgreSQL scheduler |
+| Database | PostgreSQL 16 on RDS, encrypted at rest | PostgreSQL 16 + pgvector on OVH; fresh generic seeds only |
+| UI | Webapp remains here; legacy Slack configuration retained for rollback | All Slack commands, aliases, and interactivity at approved cutover |
+| LLM | Pluggable (currently Perplexity) | Same shared LLM client and credentials process |
+| Region / API | us-east-2; existing API Gateway base unchanged | `APP_DOMAIN`; existing `/api/v1/...` route prefixes |
 
-### Architectural constraints — never suggest alternatives to these
+### AWS-mirror architectural constraints — never suggest alternatives to these
 
 - All Lambdas use shared `LambdaExecutionRole` with inline policies
 - SSM dynamic references `{{resolve:ssm:...}}` in per-function Environment blocks only — Globals does NOT resolve them
@@ -199,9 +211,25 @@ limit is 100. One field is one block, so a data-driven form is bounded by *field
 - PROC endpoint modules are transport-agnostic — never import AWS SDK or Slack SDK. Check `req.source` ('http' or 'sqs') only to determine response path. Business logic is identical for both transports.
 - **Seed file encoding — FINAL:** JSON seed files use `\uXXXX` escape sequences for all non-ASCII characters. `JSON.stringify` produces this natively — no round-trip drift. Markdown/YAML docs use UTF-8 rendered characters. `.gitattributes` and `.editorconfig` in repo root enforce LF line endings and UTF-8 encoding.
 
+### OVH Slack constraints (Sprint 25)
+
+- Shared business modules import no cloud SDK. Cloud selection occurs only in composition roots
+  and separate esbuild builds; `dev_scripts/build-runtime.mjs` verifies the dependency boundary.
+- Node HTTP adapters preserve raw bodies and existing handler security. PROC/SERV require the
+  internal API key except SERV `ping-db`; Slack retains its existing HMAC/timestamp checks and
+  `ping` exemption.
+- Workflow queue messages are acknowledged on receipt and never automatically redelivered after
+  processing errors. Explicit restart messages carry fresh `stepExecutionId` values. Slack callback
+  transient failures alone requeue; permanent render failures are acknowledged after fallback.
+- Application containers belong to Compose profile `ovh-app` and also require
+  `OVH_APP_DEPLOY_ENABLED=true`. Foundation-only deploys must not start them or publish images.
+- Production deployment, image publishing, bootstrap/DB writes, DNS/Traefik and Slack URL changes,
+  real Slack messages, and paid LLM calls require the consolidated approval in
+  `docs/ovh-slack-cutover.md`. The webapp stays on AWS and no data migration is implied.
+
 ---
 
-## 3. Lambda Architecture — Five Functions
+## 3. AWS mirror Lambda Architecture — Five Functions
 
 | Function | Name | Triggers | Tier | Owns |
 |---|---|---|---|---|
@@ -255,7 +283,46 @@ not shared across users of a multi-tenant service.
 
 ---
 
-### 3.2 SQS Queue Architecture
+### 3.1.1 Permanent cloud-neutral runtime composition (Sprint 25)
+
+The production OVH Slack runtime reuses the existing Slackbot, PROC and SERV handlers in
+always-on Node.js containers; it is not a business-logic fork. `http-adapter.mjs` converts
+Node requests to the existing Lambda event shape, including the exact raw body used for
+Slack HMAC verification. PROC/SERV API-key enforcement moves from API Gateway to this
+adapter with the same `x-api-key` contract and documented SERV `ping-db` exemption.
+
+All application publishers use `queue-transport.mjs`. Its default adapter is AWS SQS, so
+existing Lambda entrypoints and tests retain their behavior. OVH entrypoints configure the
+RabbitMQ adapter before dynamically loading the shared handlers. Container build roots
+select the cloud adapters explicitly: OVH-only packages are absent from AWS artifacts and
+AWS SDK adapters are absent from OVH artifacts. Message envelopes, workflow dispatch,
+inbox writes, delete-on-receipt and explicit restart-after-correction remain shared.
+
+### 3.1.2 Durable OVH scheduling (Sprint 25)
+
+`scheduler-client.mjs` is the neutral port behind Novia's existing `schedule_workflow`,
+`cancel_schedule` and `list_schedules` tools. AWS keeps EventBridge; OVH stores schedules in
+`PGC_Schedule` and runs a timer in the scheduler container. Both publish the unchanged
+`SCHEDULED_RUN` message to WorkflowQueue, so `proc/scheduled-run.mjs` remains the only run
+creation path and still creates the run with `callback: null`.
+
+OVH accepts `rate(<positive integer> minutes|hours|days)`, `at(<ISO timestamp>)`, and six-field
+EventBridge `cron(<minute> <hour> <day-of-month> <month> <day-of-week> <year>)`. Supported cron
+syntax is wildcards (`*` and `?`), numeric values, month/day names, lists, ranges and steps.
+The year must be `*`; `L`, `W` and `#` are rejected rather than interpreted differently. One of
+day-of-month/day-of-week must be `?` when the other is restricted. Numeric EventBridge weekdays
+1–7 are translated to the parser's 0–6 Sunday–Saturday range. `at(...)` without an explicit
+offset is UTC, matching EventBridge; cron uses the schedule's IANA timezone.
+
+The timer locks one due row with `FOR UPDATE SKIP LOCKED`, holds that lock through the persistent
+RabbitMQ publish confirm, then records `last_fire_at` and the next fire before committing. This
+is at-least-once behavior: a crash can repeat a fire, not silently lose it. After downtime a due
+row fires once immediately; recurring schedules calculate their next fire from the current time,
+not from every missed interval. Disabled and completed one-time rows have no `next_fire_at`.
+The table, registry seeds, and due-row index are installed by SERV bootstrap; scheduling does not
+auto-bootstrap or port AWS rows.
+
+### 3.2 AWS mirror SQS Queue Architecture
 
 Two SQS standard queues carry all async traffic in the system. Every queue has a
 Dead Letter Queue (DLQ) with a 14-day retention period for debugging failed messages.
@@ -898,6 +965,13 @@ Any high/critical CVE blocks the addition unless a patch is available and pinned
 | `i18next`, `react-i18next` | 27.1.3, 18.0.2 (dev) | ~35M, ~26M | MIT | The web app's catalogs (§13); `react-i18next` brings `html-parse-stringify` | Sprint 17 |
 | `i18next-icu`, `intl-messageformat` | 2.7.0, 12.1.5 (dev) | ~1.4M, ~31M | MIT, BSD-3-Clause | ICU MessageFormat — plurals and parameters in the catalogs; brings three `@formatjs` parsers | Sprint 17 |
 | `marked` | 18.1.3 (dev, exact) | ~130M | MIT | The web app's markdown (`docs/arch-web-app.md` §11) — its lexer only: `Markdown.jsx` draws the tokens as React elements, so raw HTML is shown as text, an image as its description, never inserted; no dependencies. Pinned to a release two weeks old | Sprint 17 |
+| `amqplib` | ^2.4.4 | 4,736,177 (2026-12-15–2026-12-21) | MIT | Single-purpose AMQP 0-9-1 client for the OVH RabbitMQ adapter only; zero runtime dependencies, 384,444 bytes unpacked, v2.4.4 published 2026-12-11, one open GitHub issue; selected only at OVH composition/build roots | Sprint 25 |
+| `cron-parser`, `luxon` | ^5.11.0, ^3.7.2 | 36,518,930; 64,203,074 (2026-12-15–2026-12-21) | MIT, MIT | OVH-only EventBridge-subset cron calculation with IANA timezones; v5.11.0 published 2026-12-20, active repository, 27 open issues; exactly one transitive dependency (`luxon`), no other runtime footprint; selected only at OVH composition/build roots | Sprint 25 |
+
+Sprint 25 installation checks: `npm ls amqplib cron-parser luxon --all` confirmed zero `amqplib`
+transitives and exactly one `cron-parser` transitive (`luxon`). `npm audit --audit-level=high`
+reported no high/critical vulnerabilities. The only low advisory is the pre-existing esbuild
+Windows development-server issue; no force/breaking upgrade was applied.
 
 ### Candidates approved for future addition
 

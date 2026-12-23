@@ -15,11 +15,10 @@
 // notification (A11); `supplied` carries a response body and stays an HTTP curl. See
 // docs/arch-replay.md §5, §9.
 
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { sendQueueMessage } from '../../shared/queue-transport.mjs';
 import { WebClient }                     from '@slack/web-api';
 import { err }                           from '../../shared/lambda-utils.mjs';
 
-const sqs   = new SQSClient({});
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
 
 export async function handle(req) {
@@ -65,20 +64,17 @@ export async function handle(req) {
   }
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:     'REPLAY',
-        traceId,
-        ...(sourceRunId !== undefined && { sourceRunId }),
-        breakPolicy,
-        callback: { provider: 'slack', channel: slackChannel, threadId: ackTs },
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:     'REPLAY',
+      traceId,
+      ...(sourceRunId !== undefined && { sourceRunId }),
+      breakPolicy,
+      callback: { provider: 'slack', channel: slackChannel, threadId: ackTs },
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('replay: SQS enqueue failed', error.message);
-    return err(500, `SQS enqueue failed: ${error.message}`, req.correlationId);
+    console.error('replay: Queue enqueue failed', error.message);
+    return err(500, `Queue enqueue failed: ${error.message}`, req.correlationId);
   }
 
   return { statusCode: 200, body: '' };

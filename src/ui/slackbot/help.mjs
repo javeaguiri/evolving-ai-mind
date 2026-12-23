@@ -12,11 +12,10 @@
 // Future: queries PGC_DomainHelp + PGC_Capability to return dynamic help buttons
 //         reflecting what this instance has actually built.
 
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { sendQueueMessage } from '../../shared/queue-transport.mjs';
 import { WebClient }                     from '@slack/web-api';
 import { err }                           from '../../shared/lambda-utils.mjs';
 
-const sqs   = new SQSClient({});
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
 
 export async function handle(req) {
@@ -45,23 +44,20 @@ export async function handle(req) {
 
   // Enqueue HELP message to WorkflowQueue — ProcFunction handles the next step
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:      'HELP',
-        traceId,
-        slackUser,
-        callback: {
-          provider: 'slack',
-          channel:  slackChannel,
-          threadId: ackTs,
-        },
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:      'HELP',
+      traceId,
+      slackUser,
+      callback: {
+        provider: 'slack',
+        channel:  slackChannel,
+        threadId: ackTs,
+      },
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('help: SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, req.correlationId);
+    console.error('help: Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, req.correlationId);
   }
 
   return { statusCode: 200, body: '' };

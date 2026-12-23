@@ -25,13 +25,12 @@
 // Security: signature verified by handler.mjs before this function is called.
 // Experience tier — WebClient used only to disable buttons via chat.update.
 
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { sendQueueMessage } from '../../shared/queue-transport.mjs';
 import { WebClient }                     from '@slack/web-api';
 import { ok, err }                       from '../../shared/lambda-utils.mjs';
 import { randomUUID }                    from 'crypto';
 import { FORM_BLOCK_PREFIX, LIST_ID_BLOCK_PREFIX, collectShownChoices, collectFormValues, collectListIdValue, invalidNumberFields, collectNoviaAnswers, preservedContentBlocks } from './form-fields.mjs';
 
-const sqs   = new SQSClient({});
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
 
 
@@ -337,34 +336,31 @@ export async function handle(req) {
   // Do this before returning so the workflow resumes even if the response body
   // is somehow not processed by Slack.
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:          'WORKFLOW_STEP',
-        action:        'resume_gate',
-        workflowRunId,
-        ...(gateId && { gateId }),
-        userResponse,
-        ...(mergedResponseData && { responseData: mergedResponseData }),
-        // message_ts is the ts of the gate message being interacted with.
-        // Forwarded so run-workflow can pass it to a re-render HUMAN_GATE payload,
-        // enabling callback.mjs to chat.update in-place rather than posting a new
-        // message — used when a list_selection gate stays suspended (unresolved
-        // selection) instead of advancing.
-        message_ts:    threadId,
-        slackUserId,
-        callback: {
-          provider: 'slack',
-          channel,
-          threadId,
-        },
-        traceId,
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:          'WORKFLOW_STEP',
+      action:        'resume_gate',
+      workflowRunId,
+      ...(gateId && { gateId }),
+      userResponse,
+      ...(mergedResponseData && { responseData: mergedResponseData }),
+      // message_ts is the ts of the gate message being interacted with.
+      // Forwarded so run-workflow can pass it to a re-render HUMAN_GATE payload,
+      // enabling callback.mjs to chat.update in-place rather than posting a new
+      // message — used when a list_selection gate stays suspended (unresolved
+      // selection) instead of advancing.
+      message_ts:    threadId,
+      slackUserId,
+      callback: {
+        provider: 'slack',
+        channel,
+        threadId,
+      },
+      traceId,
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, req.correlationId);
+    console.error('interactive: Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, req.correlationId);
   }
 
   // Update the gate message to clear stale buttons, keeping the original content —
@@ -433,10 +429,10 @@ async function handleGatePage(buttonValue, payload, correlationId) {
   const traceId = correlationId || randomUUID();
   if (!buttonValue.workflowRunId) return err(400, 'Page button must carry workflowRunId', correlationId);
   try {
-    await sqs.send(new SendMessageCommand({ QueueUrl: process.env.SQS_WORKFLOW_URL, MessageBody: JSON.stringify(pageGateMessage(buttonValue, payload, traceId)) }));
+    await sendQueueMessage('workflow', pageGateMessage(buttonValue, payload, traceId));
   } catch (error) {
     console.error('interactive: page_gate enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, correlationId);
+    return err(500, `Queue enqueue failed: ${error.message}`, correlationId);
   }
   console.info('interactive: page_gate enqueued', { workflowRunId: buttonValue.workflowRunId, page: buttonValue.page, traceId });
   return { statusCode: 200, body: '' };
@@ -694,22 +690,19 @@ async function handleMindsEyeAnswers(buttonValue, payload, correlationId) {
   }
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:       'MINDS_EYE',
-        traceId,
-        sessionId,
-        answers:    answers.map(({ id, answer, comment }) => ({ id, answer, comment })),
-        note,
-        user:       payload.user?.id,
-        callback:   { provider: 'slack', channel, threadId: ackTs ?? threadTs },
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:       'MINDS_EYE',
+      traceId,
+      sessionId,
+      answers:    answers.map(({ id, answer, comment }) => ({ id, answer, comment })),
+      note,
+      user:       payload.user?.id,
+      callback:   { provider: 'slack', channel, threadId: ackTs ?? threadTs },
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: minds_eye_answers SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, correlationId);
+    console.error('interactive: minds_eye_answers Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, correlationId);
   }
 
   console.info('interactive: minds_eye_answers — enqueued MINDS_EYE', { sessionId, answers: answers.length, traceId });
@@ -758,21 +751,18 @@ async function handleLlmBreakResolution(buttonValue, payload, correlationId) {
   }
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:          'REPLAY_RESUME',
-        workflowRunId,
-        resolution,
-        ...(sessionId != null ? { sessionId } : {}),
-        callback:      { provider: 'slack', channel, threadId: threadTs },
-        traceId,
-        enqueuedAt:    new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:          'REPLAY_RESUME',
+      workflowRunId,
+      resolution,
+      ...(sessionId != null ? { sessionId } : {}),
+      callback:      { provider: 'slack', channel, threadId: threadTs },
+      traceId,
+      enqueuedAt:    new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: llm_break_resolution SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, correlationId);
+    console.error('interactive: llm_break_resolution Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, correlationId);
   }
 
   console.info('interactive: llm_break_resolution enqueued REPLAY_RESUME', {
@@ -810,23 +800,20 @@ async function handleMindsEyeActionGate(buttonValue, payload, correlationId) {
   }
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:      'MINDS_EYE_RESUME',
-        sessionId,
-        approved:  !!approved,
-        ...(approved && test ? { test: true } : {}),
-        ...(buttonValue.atSeq != null ? { atSeq: buttonValue.atSeq } : {}),
-        user:      payload.user?.id,
-        callback:  { provider: 'slack', channel, threadId: threadTs },
-        traceId,
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:      'MINDS_EYE_RESUME',
+      sessionId,
+      approved:  !!approved,
+      ...(approved && test ? { test: true } : {}),
+      ...(buttonValue.atSeq != null ? { atSeq: buttonValue.atSeq } : {}),
+      user:      payload.user?.id,
+      callback:  { provider: 'slack', channel, threadId: threadTs },
+      traceId,
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: minds_eye_action_gate SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, correlationId);
+    console.error('interactive: minds_eye_action_gate Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, correlationId);
   }
 
   console.info('interactive: minds_eye_action_gate enqueued MINDS_EYE_RESUME', { sessionId, approved, traceId });
@@ -866,25 +853,22 @@ async function handleMindsEyeContinueGate(buttonValue, payload, correlationId) {
   }
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:             'MINDS_EYE_RESUME',
-        resumeType:       'continue',
-        sessionId,
-        approved:         !!approved,
-        resetActionCount: !!buttonValue.resetActionCount,
-        ...(buttonValue.atSeq != null ? { atSeq: buttonValue.atSeq } : {}),
-        ...(buttonValue.afterTruncation ? { afterTruncation: true } : {}),
-        user:             payload.user?.id,
-        callback:         { provider: 'slack', channel, threadId: threadTs },
-        traceId,
-        enqueuedAt:       new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:             'MINDS_EYE_RESUME',
+      resumeType:       'continue',
+      sessionId,
+      approved:         !!approved,
+      resetActionCount: !!buttonValue.resetActionCount,
+      ...(buttonValue.atSeq != null ? { atSeq: buttonValue.atSeq } : {}),
+      ...(buttonValue.afterTruncation ? { afterTruncation: true } : {}),
+      user:             payload.user?.id,
+      callback:         { provider: 'slack', channel, threadId: threadTs },
+      traceId,
+      enqueuedAt:       new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: minds_eye_continue_gate SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, correlationId);
+    console.error('interactive: minds_eye_continue_gate Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, correlationId);
   }
 
   console.info('interactive: minds_eye_continue_gate enqueued MINDS_EYE_RESUME', { sessionId, approved, traceId });
@@ -1012,23 +996,20 @@ async function handleMindsEyeContinueFollowupSubmission(payload, traceId) {
   });
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:         'MINDS_EYE_RESUME',
-        resumeType:   'followup',
-        sessionId,
-        followupText: inputValue,
-        ...(afterTruncation ? { afterTruncation: true } : {}),
-        user:         payload.user?.id,
-        callback:     { provider: 'slack', channel, threadId: threadTs },
-        traceId:      effectiveTrace,
-        enqueuedAt:   new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:         'MINDS_EYE_RESUME',
+      resumeType:   'followup',
+      sessionId,
+      followupText: inputValue,
+      ...(afterTruncation ? { afterTruncation: true } : {}),
+      user:         payload.user?.id,
+      callback:     { provider: 'slack', channel, threadId: threadTs },
+      traceId:      effectiveTrace,
+      enqueuedAt:   new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: minds_eye_continue_followup_modal SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, traceId);
+    console.error('interactive: minds_eye_continue_followup_modal Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, traceId);
   }
 
   return { statusCode: 200, body: '' };
@@ -1084,24 +1065,21 @@ async function handleViewSubmission(payload, correlationId) {
   });
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:          'WORKFLOW_STEP',
-        action:        'resume_gate',
-        workflowRunId,
-        ...(gateId && { gateId }),
-        ...(slackUserId && { slackUserId }),
-        userResponse:  modalUserResponse ?? 'confirm',
-        responseData:  { inputValue: inputValue ?? '' },
-        callback,
-        traceId:       metaTraceId ?? traceId,
-        enqueuedAt:    new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:          'WORKFLOW_STEP',
+      action:        'resume_gate',
+      workflowRunId,
+      ...(gateId && { gateId }),
+      ...(slackUserId && { slackUserId }),
+      userResponse:  modalUserResponse ?? 'confirm',
+      responseData:  { inputValue: inputValue ?? '' },
+      callback,
+      traceId:       metaTraceId ?? traceId,
+      enqueuedAt:    new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: view_submission SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, correlationId);
+    console.error('interactive: view_submission Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, correlationId);
   }
 
   // Update the gate message to clear stale buttons, keeping the original content.
@@ -1199,21 +1177,18 @@ async function handleExplainViewSubmission(payload, traceId) {
   });
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:      'EXPLAIN_QUERY',
-        traceId:   effectiveTrace,
-        queryId,
-        prompt:    inputValue,
-        slackUser: payload.user?.id,
-        callback:  { provider: 'slack', channel, threadId: threadTs },
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:      'EXPLAIN_QUERY',
+      traceId:   effectiveTrace,
+      queryId,
+      prompt:    inputValue,
+      slackUser: payload.user?.id,
+      callback:  { provider: 'slack', channel, threadId: threadTs },
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: explain_followup_modal SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, traceId);
+    console.error('interactive: explain_followup_modal Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, traceId);
   }
 
   return { statusCode: 200, body: '' };
@@ -1270,21 +1245,18 @@ async function handleMindsEyeViewSubmission(payload, traceId) {
   });
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:              'MINDS_EYE',
-        traceId:           effectiveTrace,
-        prompt:            inputValue,
-        sessionId,
-        user:              payload.user?.id,
-        callback:          { provider: 'slack', channel, threadId: ackTs ?? threadTs },
-        enqueuedAt:        new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:              'MINDS_EYE',
+      traceId:           effectiveTrace,
+      prompt:            inputValue,
+      sessionId,
+      user:              payload.user?.id,
+      callback:          { provider: 'slack', channel, threadId: ackTs ?? threadTs },
+      enqueuedAt:        new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('interactive: minds_eye_followup_modal SQS enqueue failed', { error: error.message, traceId });
-    return err(500, `SQS enqueue failed: ${error.message}`, traceId);
+    console.error('interactive: minds_eye_followup_modal Queue enqueue failed', { error: error.message, traceId });
+    return err(500, `Queue enqueue failed: ${error.message}`, traceId);
   }
 
   return { statusCode: 200, body: '' };

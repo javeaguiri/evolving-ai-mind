@@ -311,9 +311,9 @@ components:
         schedule: { type: string, description: 'rate(...), at(...), or supported cron(...)' }
         timezone: { type: string, description: IANA timezone name }
         enabled: { type: boolean }
-        description: { type: string, nullable: true }
-        nextFireAt: { type: string, format: date-time, nullable: true, description: OVH only; AWS EventBridge does not return this field }
-        lastFireAt: { type: string, format: date-time, nullable: true, description: OVH only }
+        description: { type: [string, 'null'] }
+        nextFireAt: { type: [string, 'null'], format: date-time, description: OVH only; AWS EventBridge does not return this field }
+        lastFireAt: { type: [string, 'null'], format: date-time, description: OVH only }
 
     ErrorResponse:
       type: object

@@ -1890,5 +1890,88 @@
         "function": "set_updated_at()"
       }
     ]
+  },
+  {
+    "table_name": "PGC_Schedule",
+    "target": "pgc",
+    "domain": null,
+    "description": "Durable workflow schedules for the OVH runtime. Stores the original EventBridge-compatible expression and input, the next UTC fire time, and the last fire time. Bootstrapped empty; workflow_name is not a foreign key because workflows are versioned and may be deleted.",
+    "columns": [
+      {
+        "name": "id",
+        "type": "serial",
+        "primaryKey": true
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "nullable": false,
+        "unique": true
+      },
+      {
+        "name": "workflow_name",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "input",
+        "type": "jsonb",
+        "nullable": false,
+        "default": "'{}'::jsonb"
+      },
+      {
+        "name": "expression",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "timezone",
+        "type": "text",
+        "nullable": false,
+        "default": "'UTC'"
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "nullable": false,
+        "default": "true"
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "next_fire_at",
+        "type": "timestamptz",
+        "nullable": true
+      },
+      {
+        "name": "last_fire_at",
+        "type": "timestamptz",
+        "nullable": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default": "now()"
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default": "now()"
+      }
+    ],
+    "foreign_keys": [],
+    "constraints": [],
+    "triggers": [
+      {
+        "name": "trg_pgc_schedule_updated_at",
+        "timing": "BEFORE UPDATE",
+        "function": "set_updated_at()"
+      }
+    ]
   }
 ]

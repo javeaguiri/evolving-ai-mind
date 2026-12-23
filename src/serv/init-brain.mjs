@@ -37,6 +37,7 @@ import PGC_UiMessage       from './templates/pgc/PGC_UiMessage.json'       with 
 import PGC_Page            from './templates/pgc/PGC_Page.json'            with { type: 'json' };
 import PGC_ChangeLog       from './templates/pgc/PGC_ChangeLog.json'       with { type: 'json' };
 import PGC_EditPolicy      from './templates/pgc/PGC_EditPolicy.json'      with { type: 'json' };
+import PGC_Schedule        from './templates/pgc/PGC_Schedule.json'        with { type: 'json' };
 import seedSchema        from './templates/pgc/seeds/seed_PGC_Schema.json'         with { type: 'json' };
 import seedTableMap      from './templates/pgc/seeds/seed_PGC_TableMap.json'       with { type: 'json' };
 import seedDomainHelp    from './templates/pgc/seeds/seed_PGC_DomainHelp.json'     with { type: 'json' };
@@ -75,7 +76,7 @@ let cachedReport = null;
 //   PGC_Prompt is self-referential — safe to create at any point
 //   PGC_SystemContext, PGC_StepType, PGC_Capability have no FKs — append after
 // ---------------------------------------------------------------------------
-const PGC_TEMPLATES = [
+export const PGC_TEMPLATES = [
   PGC_Schema,
   PGC_TableMap,
   PGC_EntitySchema,
@@ -96,6 +97,7 @@ const PGC_TEMPLATES = [
   PGC_Page,
   PGC_ChangeLog,
   PGC_EditPolicy,
+  PGC_Schedule,
 ];
 
 // ---------------------------------------------------------------------------
@@ -183,6 +185,8 @@ export async function bootstrap(req) {
 
     // Step 3b — install PGC_Session replay-corpus index (CREATE INDEX IF NOT EXISTS)
     await installPGCSessionIndexes(client);
+
+    await installPGCScheduleIndexes(client);
 
     // Step 4 — seed PGC_Schema self-referential rows
     await seedPGCSchema(client);
@@ -318,6 +322,13 @@ async function installPGCSessionIndexes(client) {
     `CREATE INDEX IF NOT EXISTS idx_pgc_session_fingerprint_hash ON "PGC_Session" (fingerprint_hash)`
   );
   console.info('init-brain: PGC_Session indexes installed');
+}
+
+async function installPGCScheduleIndexes(client) {
+  await client.query(
+    'CREATE INDEX IF NOT EXISTS idx_pgc_schedule_due ON "PGC_Schedule" (enabled, next_fire_at) WHERE next_fire_at IS NOT NULL'
+  );
+  console.info('init-brain: PGC_Schedule indexes installed');
 }
 
 /**

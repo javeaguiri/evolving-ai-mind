@@ -111,6 +111,24 @@ async function notifyRenderFailure(message, error) {
   }
 }
 
+export const CALLBACK_MESSAGE_HANDLERS = {
+  PING_SQS_RESULT:      postPingSqsResult,
+  PING_E2E_RESULT:      postPingE2eResult,
+  HUMAN_GATE:           postHumanGate,
+  HUMAN_NOTIFICATION:   postHumanNotification,
+  WORKFLOW_ERROR:       postWorkflowError,
+  EXPLAIN_STEP_SELECT:  postExplainStepSelect,
+  GATE_MOVED:           postGateMoved,
+  GATE_ANSWERED:        postGateAnswered,
+  GATE_PAGE:            postGatePage,
+};
+
+export async function dispatchCallbackMessage(message, handlers = CALLBACK_MESSAGE_HANDLERS) {
+  const handler = handlers[message.type];
+  if (handler) return handler(message);
+  console.warn('callback: unknown message type', message.type);
+}
+
 async function processRecord(record) {
   const messageId = record.messageId;
 
@@ -129,47 +147,7 @@ async function processRecord(record) {
   });
 
   try {
-    switch (message.type) {
-
-      case 'PING_SQS_RESULT':
-        await postPingSqsResult(message);
-        break;
-
-      case 'PING_E2E_RESULT':
-        await postPingE2eResult(message);
-        break;
-
-      case 'HUMAN_GATE':
-        await postHumanGate(message);
-        break;
-
-      case 'HUMAN_NOTIFICATION':
-        await postHumanNotification(message);
-        break;
-
-      case 'WORKFLOW_ERROR':
-        await postWorkflowError(message);
-        break;
-
-      case 'EXPLAIN_STEP_SELECT':
-        await postExplainStepSelect(message);
-        break;
-
-      case 'GATE_MOVED':
-        await postGateMoved(message);
-        break;
-
-      case 'GATE_ANSWERED':
-        await postGateAnswered(message);
-        break;
-
-      case 'GATE_PAGE':
-        await postGatePage(message);
-        break;
-
-      default:
-        console.warn('callback: unknown message type', message.type);
-    }
+    await dispatchCallbackMessage(message);
 
     return true;
 

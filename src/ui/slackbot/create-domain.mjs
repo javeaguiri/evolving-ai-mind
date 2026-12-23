@@ -13,11 +13,10 @@
 // Response: Immediate ACK posted via chat.postMessage.
 //           Threaded reply confirms domain creation with table list.
 
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { sendQueueMessage } from '../../shared/queue-transport.mjs';
 import { WebClient }                     from '@slack/web-api';
 import { err }                           from '../../shared/lambda-utils.mjs';
 
-const sqs   = new SQSClient({});
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
 
 export async function handle(req) {
@@ -52,24 +51,21 @@ export async function handle(req) {
 
   // Enqueue to WorkflowQueue — ProcFunction handles async via SQS trigger
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:       'CREATE_DOMAIN',
-        traceId,
-        userInput,
-        slackUser,
-        callback: {
-          provider: 'slack',
-          channel:  slackChannel,
-          threadId: ackTs,
-        },
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:       'CREATE_DOMAIN',
+      traceId,
+      userInput,
+      slackUser,
+      callback: {
+        provider: 'slack',
+        channel:  slackChannel,
+        threadId: ackTs,
+      },
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('create-domain: SQS enqueue failed', error.message);
-    return err(500, `SQS enqueue failed: ${error.message}`, req.correlationId);
+    console.error('create-domain: Queue enqueue failed', error.message);
+    return err(500, `Queue enqueue failed: ${error.message}`, req.correlationId);
   }
 
   return { statusCode: 200, body: '' };
