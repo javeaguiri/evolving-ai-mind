@@ -20,11 +20,10 @@
 //   e2e  — exp → SQS → proc → serv → SQS → SlackCallback
 //   core — exp → SQS → proc → Step Processor → ping_core workflow (interactive)
 
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { sendQueueMessage } from '../../shared/queue-transport.mjs';
 import { WebClient } from '@slack/web-api';
 import { ok, err } from '../../shared/lambda-utils.mjs';
 
-const sqs   = new SQSClient({});
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
 
 const VALID_TYPES = ['api', 'sqs', 'llm', 'e2e', 'db', 'core'];
@@ -65,7 +64,7 @@ export async function handle(req) {
 function pingApi(traceId, userId, channel) {
   return ok({
     success:   true,
-    message:   'pong-api — slackbot Lambda is alive',
+    message:   'pong-api — slackbot service is alive',
     user:      userId,
     channel,
     traceId,
@@ -117,19 +116,16 @@ async function pingAsync(type, traceId, userId, channel) {
   }
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:       SQS_TYPE_MAP[type],
-        traceId,
-        slackUser:  userId,
-        callback:   { provider: 'slack', channel, threadId: ackTs },
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:       SQS_TYPE_MAP[type],
+      traceId,
+      slackUser:  userId,
+      callback:   { provider: 'slack', channel, threadId: ackTs },
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
     console.error(`ping-${type} enqueue error:`, error.message);
-    return err(500, `SQS enqueue failed: ${error.message}`, traceId);
+    return err(500, `Queue enqueue failed: ${error.message}`, traceId);
   }
 
   return { statusCode: 200, body: '' };

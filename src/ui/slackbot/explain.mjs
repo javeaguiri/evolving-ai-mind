@@ -12,7 +12,7 @@
 // ACKs immediately; enqueues EXPLAIN_QUERY (runId only) to ProcFunction for async
 // step resolution.
 
-import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { sendQueueMessage } from '../../shared/queue-transport.mjs';
 import { WebClient }                     from '@slack/web-api';
 import { err }                           from '../../shared/lambda-utils.mjs';
 
@@ -26,7 +26,6 @@ function slackErr(message) {
   };
 }
 
-const sqs   = new SQSClient({});
 const slack = new WebClient(process.env.SLACK_BOT_TOKEN);
 
 // run_id is a plain PGC_WorkflowRun.id integer
@@ -61,24 +60,21 @@ export async function handle(req) {
   }
 
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:      'EXPLAIN_QUERY',
-        traceId,
-        runId:     Number(text),
-        slackUser,
-        callback: {
-          provider: 'slack',
-          channel:  slackChannel,
-          threadId: ackTs,
-        },
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:      'EXPLAIN_QUERY',
+      traceId,
+      runId:     Number(text),
+      slackUser,
+      callback: {
+        provider: 'slack',
+        channel:  slackChannel,
+        threadId: ackTs,
+      },
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('slackbot/explain: SQS enqueue failed', error.message);
-    return err(500, `SQS enqueue failed: ${error.message}`, req.correlationId);
+    console.error('slackbot/explain: Queue enqueue failed', error.message);
+    return err(500, `Queue enqueue failed: ${error.message}`, req.correlationId);
   }
 
   return { statusCode: 200, body: '' };

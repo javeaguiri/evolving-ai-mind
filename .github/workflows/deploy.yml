@@ -117,9 +117,36 @@ jobs:
     environment: ${{ github.ref_name == 'main' && 'env-2' || 'env-1' }}
     steps:
       - uses: actions/checkout@v4
+      - name: OVH application deployment gate
+        id: app-gate
+        env:
+          OVH_APP_DEPLOY_ENABLED: ${{ vars.OVH_APP_DEPLOY_ENABLED }}
+          PGC_DATABASE_URL: ${{ secrets.PGC_DATABASE_URL }}
+          PGD_DATABASE_URL: ${{ secrets.PGD_DATABASE_URL }}
+          RABBITMQ_URL: ${{ secrets.RABBITMQ_URL }}
+          INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_SIGNING_SECRET: ${{ secrets.SLACK_SIGNING_SECRET }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          if [ "$OVH_APP_DEPLOY_ENABLED" != "true" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$PGC_DATABASE_URL" ] || [ -z "$PGD_DATABASE_URL" ] || [ -z "$RABBITMQ_URL" ] || [ -z "$INTERNAL_API_KEY" ] || [ -z "$SLACK_BOT_TOKEN" ] || [ -z "$SLACK_SIGNING_SECRET" ] || [ -z "$LLM_API_KEY" ]; then
+            echo "::error::OVH_APP_DEPLOY_ENABLED=true requires all application secrets"
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
+        if: steps.app-gate.outputs.enabled == 'true'
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      # Phase 2 adds per-layer image builds here; Phase 1 ships the foundation only
+      - name: Build and publish immutable OVH runtime image
+        if: steps.app-gate.outputs.enabled == 'true'
+        run: |
+          image="ghcr.io/${{ github.repository_owner }}/evolving-ai-mind-ovh:${{ github.sha }}"
+          docker build -f infra/docker/Dockerfile -t "$image" .
+          docker push "$image"
       - name: Prepare target dir on VM
         uses: appleboy/ssh-action@v1.2.0
         with:
@@ -127,7 +154,6 @@ jobs:
           username: ubuntu
           key: ${{ secrets.VM_SSH_KEY }}
           script: |
-            sudo rm -rf /opt/evomind/infra/compose
             sudo mkdir -p /opt/evomind/infra/compose
             sudo chown -R ubuntu:ubuntu /opt/evomind
             sudo usermod -aG docker ubuntu
@@ -149,10 +175,51 @@ jobs:
           key: ${{ secrets.VM_SSH_KEY }}
           script: |
             cd /opt/evomind/infra/compose
-            DB_SCHEMA=${{ vars.DB_SCHEMA }} \
-            APP_DB_PASSWORD=${{ secrets.APP_DB_PASSWORD }} \
-            DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
-            KC_ADMIN_PASSWORD=${{ secrets.KC_ADMIN_PASSWORD }} \
-            KC_HOSTNAME=${{ vars.KC_HOSTNAME }} \
-            ACME_EMAIL=${{ vars.ACME_EMAIL }} \
+            export DB_SCHEMA='${{ vars.DB_SCHEMA }}'
+            export APP_DB_PASSWORD='${{ secrets.APP_DB_PASSWORD }}'
+            export DB_PASSWORD='${{ secrets.DB_PASSWORD }}'
+            export KC_ADMIN_PASSWORD='${{ secrets.KC_ADMIN_PASSWORD }}'
+            export KC_HOSTNAME='${{ vars.KC_HOSTNAME }}'
+            export ACME_EMAIL='${{ vars.ACME_EMAIL }}'
+            export RABBITMQ_DEFAULT_USER='${{ vars.RABBITMQ_DEFAULT_USER }}'
+            export RABBITMQ_DEFAULT_PASS='${{ secrets.RABBITMQ_DEFAULT_PASS }}'
             docker compose up -d
+      - name: Apply OVH application profile
+        if: steps.app-gate.outputs.enabled == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ubuntu
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            cd /opt/evomind/infra/compose
+            export DB_SCHEMA='${{ vars.DB_SCHEMA }}'
+            export APP_DB_PASSWORD='${{ secrets.APP_DB_PASSWORD }}'
+            export DB_PASSWORD='${{ secrets.DB_PASSWORD }}'
+            export KC_ADMIN_PASSWORD='${{ secrets.KC_ADMIN_PASSWORD }}'
+            export KC_HOSTNAME='${{ vars.KC_HOSTNAME }}'
+            export ACME_EMAIL='${{ vars.ACME_EMAIL }}'
+            export RABBITMQ_DEFAULT_USER='${{ vars.RABBITMQ_DEFAULT_USER }}'
+            export RABBITMQ_DEFAULT_PASS='${{ secrets.RABBITMQ_DEFAULT_PASS }}'
+            export OVH_APP_IMAGE='ghcr.io/${{ github.repository_owner }}/evolving-ai-mind-ovh:${{ github.sha }}'
+            export APP_DOMAIN='${{ vars.APP_DOMAIN }}'
+            export PGC_DATABASE_URL='${{ secrets.PGC_DATABASE_URL }}'
+            export PGD_DATABASE_URL='${{ secrets.PGD_DATABASE_URL }}'
+            export RABBITMQ_URL='${{ secrets.RABBITMQ_URL }}'
+            export INTERNAL_API_KEY='${{ secrets.INTERNAL_API_KEY }}'
+            export SLACK_BOT_TOKEN='${{ secrets.SLACK_BOT_TOKEN }}'
+            export SLACK_SIGNING_SECRET='${{ secrets.SLACK_SIGNING_SECRET }}'
+            export LLM_API_KEY='${{ secrets.LLM_API_KEY }}'
+            export EMBEDDING_API_KEY='${{ secrets.EMBEDDING_API_KEY || secrets.LLM_API_KEY }}'
+            export HOUSEHOLD_PRINCIPALS='${{ vars.HOUSEHOLD_PRINCIPALS }}'
+            export HOUSEHOLD_LOCALE='${{ vars.HOUSEHOLD_LOCALE }}'
+            export HOUSEHOLD_TIMEZONE='${{ vars.HOUSEHOLD_TIMEZONE }}'
+            export OVH_SCHEDULER_DEPLOY_ENABLED='${{ vars.OVH_SCHEDULER_DEPLOY_ENABLED }}'
+            set -- serv proc proc-worker slackbot slack-callback
+            if [ "$OVH_SCHEDULER_DEPLOY_ENABLED" = "true" ]; then
+              set -- "$@" scheduler
+            else
+              docker compose --profile ovh-app stop scheduler
+            fi
+            docker compose --profile ovh-app pull "$@"
+            docker compose --profile ovh-app up -d "$@"

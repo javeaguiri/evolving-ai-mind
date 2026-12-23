@@ -1,0 +1,48 @@
+// Copyright (c) 2026 Javea Guiri. All rights reserved.
+// Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+// See LICENSE file in the project root for full license terms.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+function filesUnder(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory() ? filesUnder(path) : [path];
+  });
+}
+
+test('AWS and OVH runtime builds exclude the other cloud dependencies', { timeout: 120_000 }, () => {
+  const output = execFileSync(process.execPath, ['dev_scripts/build-runtime.mjs'], {
+    cwd: process.cwd(), encoding: 'utf8', timeout: 110_000,
+  });
+  assert.match(output, /aws: 4 artifacts, dependency segmentation verified/);
+  assert.match(output, /ovh: 6 artifacts, dependency segmentation verified/);
+  const aws = filesUnder('dist/aws').map(file => readFileSync(file, 'utf8')).join('\n');
+  const ovh = filesUnder('dist/ovh').map(file => readFileSync(file, 'utf8')).join('\n');
+  assert.doesNotMatch(aws, /node_modules\/(?:amqplib|cron-parser|luxon)\//);
+  assert.doesNotMatch(ovh, /node_modules\/@aws-sdk\//);
+  assert.doesNotMatch(ovh, /node_modules\/@smithy\//);
+});
+
+test('every OVH PROC process selects the PostgreSQL scheduler for Novia tools', () => {
+  for (const file of ['src/proc/server.mjs', 'src/proc/worker.mjs', 'src/proc/scheduler.mjs']) {
+    const source = readFileSync(file, 'utf8');
+    assert.match(source, /configureOvhScheduler\(\)/, file);
+    assert.match(source, /ovh-scheduler-runtime\.mjs/, file);
+  }
+});
+
+test('OVH application deployment stops scheduler unless separately enabled', () => {
+  const source = readFileSync('.github/workflows/deploy.yml', 'utf8');
+  assert.match(source, /export OVH_SCHEDULER_DEPLOY_ENABLED='\$\{\{ vars\.OVH_SCHEDULER_DEPLOY_ENABLED \}\}'/);
+  assert.match(source, /set -- serv proc proc-worker slackbot slack-callback/);
+  assert.match(source, /if \[ "\$OVH_SCHEDULER_DEPLOY_ENABLED" = "true" \]/);
+  assert.match(source, /set -- "\$@" scheduler/);
+  assert.match(source, /docker compose --profile ovh-app stop scheduler/);
+  assert.match(source, /docker compose --profile ovh-app pull "\$@"/);
+  assert.match(source, /docker compose --profile ovh-app up -d "\$@"/);
+});

@@ -7,6 +7,26 @@
 # Schemas are isolated per environment — separate VM, separate database,
 # schema-scoped evo_app credentials — a guest on env-1 has no route to
 # env-2's javear data.
+x-ovh-app: &ovh-app
+  image: ${OVH_APP_IMAGE:-evolving-mind-ovh:local}
+  profiles: ["ovh-app"]
+  build:
+    context: ../..
+    dockerfile: infra/docker/Dockerfile
+  restart: unless-stopped
+
+x-proc-environment: &proc-environment
+  RABBITMQ_URL: ${RABBITMQ_URL:-amqp://rabbitmq:5672}
+  PGC_DATABASE_URL: ${PGC_DATABASE_URL}
+  SERV_API_URL: http://serv:3000
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+  SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN}
+  LLM_API_KEY: ${LLM_API_KEY}
+  LLM_AGENT_URL: ${LLM_AGENT_URL:-https://api.perplexity.ai/v1/agent}
+  HOUSEHOLD_PRINCIPALS: ${HOUSEHOLD_PRINCIPALS:-}
+  HOUSEHOLD_LOCALE: ${HOUSEHOLD_LOCALE:-en}
+  HOUSEHOLD_TIMEZONE: ${HOUSEHOLD_TIMEZONE:-UTC}
+
 services:
   traefik:
     image: traefik:v3.3
@@ -39,12 +59,25 @@ services:
       # Schema + schema-scoped role on a fresh volume; content is built by
       # bootstrap (env-1) or restored from the AWS export (env-2).
       - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evo_admin -d evo_mind"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     restart: unless-stopped
 
   rabbitmq:
     image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-guest}
     volumes:
       - rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     restart: unless-stopped
     # DLQ/redrive: x-dead-letter-exchange set per queue by the app's consumer setup
     # (replaces SQS redrive maxReceiveCount 3 — docs/ovh-migration-plan.md §4 Phase 2)
@@ -69,6 +102,101 @@ services:
       - traefik.http.routers.keycloak.tls.certresolver=le
       - traefik.http.services.keycloak.loadbalancer.server.port=8080
     restart: unless-stopped
+
+  serv:
+    <<: *ovh-app
+    command: ["node", "dist/ovh/serv/server.mjs"]
+    environment:
+      PGC_DATABASE_URL: ${PGC_DATABASE_URL}
+      PGD_DATABASE_URL: ${PGD_DATABASE_URL}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      EMBEDDING_API_URL: ${EMBEDDING_API_URL:-https://api.perplexity.ai/v1/embeddings}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/serv/ping-db').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.serv.rule=Host(`${APP_DOMAIN:-localhost}`) && PathPrefix(`/api/v1/serv`)
+      - traefik.http.routers.serv.entrypoints=websecure
+      - traefik.http.routers.serv.tls.certresolver=le
+      - traefik.http.services.serv.loadbalancer.server.port=3000
+
+  proc:
+    <<: *ovh-app
+    command: ["node", "dist/ovh/proc/server.mjs"]
+    environment: *proc-environment
+    depends_on:
+      serv:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.proc.rule=Host(`${APP_DOMAIN:-localhost}`) && PathPrefix(`/api/v1/proc`)
+      - traefik.http.routers.proc.entrypoints=websecure
+      - traefik.http.routers.proc.tls.certresolver=le
+      - traefik.http.services.proc.loadbalancer.server.port=3000
+
+  proc-worker:
+    <<: *ovh-app
+    command: ["node", "dist/ovh/proc/worker.mjs"]
+    environment: *proc-environment
+    depends_on:
+      serv:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  slackbot:
+    <<: *ovh-app
+    command: ["node", "dist/ovh/ui/slackbot/server.mjs"]
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://rabbitmq:5672}
+      PROC_API_URL: http://proc:3000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET}
+    depends_on:
+      proc:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.slackbot.rule=Host(`${APP_DOMAIN:-localhost}`) && PathPrefix(`/api/v1/ui/slack`)
+      - traefik.http.routers.slackbot.entrypoints=websecure
+      - traefik.http.routers.slackbot.tls.certresolver=le
+      - traefik.http.services.slackbot.loadbalancer.server.port=3000
+
+  slack-callback:
+    <<: *ovh-app
+    command: ["node", "dist/ovh/ui/slackbot/callback-worker.mjs"]
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://rabbitmq:5672}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  scheduler:
+    <<: *ovh-app
+    command: ["node", "dist/ovh/proc/scheduler.mjs"]
+    environment:
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://rabbitmq:5672}
+      PGC_DATABASE_URL: ${PGC_DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      serv:
+        condition: service_healthy
 
 volumes:
   pgdata:

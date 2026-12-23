@@ -1,13 +1,17 @@
 # OVHcloud Migration Plan — AWS to OVHcloud with Terraform
 
-**Status: PROPOSED — not started.** Written 2026-12-13, grounded in `template.yaml` v3.2,
+**Status: HISTORICAL PROPOSAL — Sprint 24 implemented only the foundation; the original full
+migration is superseded by Sprint 25.** Written 2026-12-13, grounded in `template.yaml` v3.2,
 `docs/architecture.md` v5.0, `docs/arch-data.md`, `docs/arch-web-app.md`,
 `docs/arch-security.md`, `docs/arch-replay.md` and the `docs/ops-*` runbooks as of `main`.
 
-**Target:** replace the SAM/CloudFormation stack (5 Lambda functions, RDS PostgreSQL, SQS,
-API Gateway, CloudFront/S3, Cognito, EventBridge Scheduler) with Terraform-managed resources
-on OVHcloud: containers on a VM (Option A) or Managed Kubernetes (Option B, priced out below),
-managed or self-hosted PostgreSQL, RabbitMQ for the queues, Keycloak or Cognito for identity.
+**Current authoritative decision:** all Slack moves to the permanent shared Node.js runtime on
+OVH; the webapp stays on AWS; no data migration or parity cutover is included. Shared business
+code remains on esbuild with thin AWS/OVH composition roots — no Express/Fastify rewrite. See
+`docs/architecture.md` §3.1.1–§3.1.2, `docs/sprints/CURRENT.md`, and the consolidated
+`docs/ovh-slack-cutover.md`. Application deployment requires the `ovh-app` profile and
+`OVH_APP_DEPLOY_ENABLED=true`. The original target below is retained for history, not as the
+current implementation instruction; its webapp/data-port/decommission phases are not approved.
 
 ---
 
@@ -77,9 +81,10 @@ infra/
   docker/      # one container image pattern for all five handlers
 ```
 
-Each `src/*/handler.mjs` gains a thin HTTP server; AWS SDK SQS client code and Lambda event
-shapes become express/fastify routes and a queue consumer loop. The SAM esbuild metadata goes
-away; `npm run build` produces images pushed to the OVH registry.
+Historical proposal only: this section originally suggested Express/Fastify and replacing the
+Lambda event shapes. Sprint 25 rejected that rewrite. The implemented path keeps the existing
+handlers and esbuild, adapts Node HTTP/queue deliveries at composition roots, and verifies
+AWS/OVH dependency exclusion with `dev_scripts/build-runtime.mjs`.
 
 ---
 
@@ -115,14 +120,17 @@ Repackage each Lambda as a container. Order: **serv → proc → slack-callback 
    refresh rotation, 60 min access/id, 30-day refresh; re-enroll TOTP per user.
 3. Callback/logout URLs updated; site re-synced; sign-in/MFA/refresh verified desktop + iPhone.
 
-### Phase 4 — Cutover (single window ≤ 2 h)
+### Phase 4 — Cutover (original proposal; NOT approved or current)
+The current Slack-only, no-data-port cutover is `docs/ovh-slack-cutover.md`. Do not execute the
+AWS freeze/restore, webapp migration, or decommission steps below under Sprint 25.
+
 1. Freeze writes on AWS (the `lambda_user` freeze from `ops-encryption-at-rest.md` §3.1);
    final `pg_dump`; restore diff.
 2. Switch Slack URLs, DNS/CDN, web app endpoints. Run one `process_receipt` end to end on Slack
    and web; one scheduled workflow; verify gate drawing, grid scroll (sprint 23 items), Slack paging.
 3. AWS stack paused and retained (RDS deletion protection + Retain) for a 1–2 week rollback window.
 
-### Phase 5 — Decommission & cleanup (1 session)
+### Phase 5 — Decommission & cleanup (historical; NOT approved)
 - Delete Lambda/CloudFront/Cognito/API GW; keep the final RDS snapshot per retention policy.
 - Re-rotate every secret that crossed environments (`ops-key-rotation.md` §5).
 - Update `architecture.md`, `arch-web-app.md`, `arch-security.md`, `ops-*` runbooks, README

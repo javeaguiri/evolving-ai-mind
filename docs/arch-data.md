@@ -20,11 +20,13 @@
 **Bootstrap — `init-brain.mjs`**
 
 `bootstrap()` is an **install-time HTTP handler**, not a cold-start routine.
-It is called once during installation via `POST /api/v1/serv/bootstrap` and is
-idempotent — safe to call again if needed. It is NOT called automatically on
-Lambda cold start. Running bootstrap on cold start caused PostgreSQL
-`tuple concurrently updated` errors when multiple Lambda containers initialised
-simultaneously and raced to seed the same rows.
+It is called during installation via `POST /api/v1/serv/bootstrap` with the internal
+`x-api-key`, and is idempotent by natural key. It is NOT called automatically on
+container cold start. Running bootstrap on cold start caused PostgreSQL
+`tuple concurrently updated` errors when multiple containers initialised
+simultaneously and raced to seed the same rows. A successful response is cached per
+container; a valid idempotency check restarts SERV and calls again, expecting existing
+tables rather than the first container's `cached:true` response.
 
 `serv/handler.mjs` routes `case 'bootstrap': return bootstrap(req)` — the
 same one-line delegation pattern as all other SERV routes. `bootstrap(req)`
@@ -32,7 +34,7 @@ returns `ok()`/`err()` directly, following the established SERV handler pattern.
 
 Bootstrap steps:
 1. Install `set_updated_at()` trigger function on PGC and PGD
-2. `CREATE TABLE IF NOT EXISTS` for all PGC system tables (from imported JSON templates)
+2. `CREATE TABLE IF NOT EXISTS` for all 21 PGC system tables (from imported JSON templates), plus their indexes/views
 3. Seed self-referential rows into `PGC_Schema` (`ON CONFLICT DO NOTHING`)
 4. Seed gatekeeper rows into `PGC_TableMap` (`ON CONFLICT DO NOTHING`)
 5. Seed `PGC_Workflow` rows for system workflows (`WHERE NOT EXISTS`)
@@ -40,7 +42,9 @@ Bootstrap steps:
 7. Seed `PGC_Prompt` rows for system workflows (`WHERE NOT EXISTS ON intent_category + version`)
 8. Set `bootstrapComplete = true` — returns cached result on subsequent calls within same container
 
-All seed operations use `WHERE NOT EXISTS` or `ON CONFLICT DO NOTHING` — never `DO UPDATE`.
+Seed operations are idempotent by their natural keys. Registry and authoritative step-type
+seeds update metadata by value; workflow, prompt, and system-context seeds preserve existing
+rows. Bootstrap does not port AWS rows or create household domain data.
 
 Bootstrap template files live in `src/serv/templates/pgc/` and are imported as ES module
 static imports — NOT read via `fs.readFile` at runtime.
@@ -314,6 +318,35 @@ Reserved for future parallel execution — optimistic locking. NOT used in seque
 | version | integer | Incremented on every stack update |
 | created_at | timestamptz | |
 | updated_at | timestamptz | |
+
+##### PGC_Schedule
+Durable schedules for the OVH always-on runtime (Sprint 25). Bootstrapped empty. The original
+expression and input are retained so `list_schedules` has the same contract on AWS and OVH.
+`next_fire_at` is stored as UTC; `timezone` is the IANA zone used to calculate cron fires.
+`workflow_name` is deliberately not a foreign key: workflows are versioned and may be deleted,
+and the existing `SCHEDULED_RUN` handler reports an orphaned schedule without retrying forever.
+Generic SERV inserts/updates/deletes are refused in `PGC_TableMap`; only the scheduler adapter
+writes rows, so callers cannot bypass expression validation or corrupt the next-fire calculation.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | serial PK | |
+| name | text UNIQUE | Same `[0-9a-zA-Z-_.]{1,64}` contract as EventBridge |
+| workflow_name | text | Resolved only when the schedule fires |
+| input | jsonb | Passed verbatim in every `SCHEDULED_RUN` message |
+| expression | text | `rate(...)`, `at(...)`, or supported `cron(...)` |
+| timezone | text | IANA name, default `UTC`; `at(...)` without an offset remains UTC |
+| enabled | boolean | Disabled rows have no `next_fire_at` |
+| description | text nullable | Human-readable purpose |
+| next_fire_at | timestamptz nullable | Due rows are locked with `FOR UPDATE SKIP LOCKED` |
+| last_fire_at | timestamptz nullable | Set after the queue publish succeeds |
+| created_at | timestamptz | |
+| updated_at | timestamptz | Maintained by `set_updated_at()` |
+
+An index on `(enabled, next_fire_at)` supports the timer's due-row read. After downtime, a due
+row fires once immediately; a recurring row then schedules from the current time rather than
+catching up every missed interval. Publishing is at least once: the row lock is held through
+the RabbitMQ confirm and the database commit, so a crash can repeat a fire rather than lose it.
 
 ---
 
@@ -836,10 +869,11 @@ edits (`arch-home-brain.md` §4.8).
 | 18 | PGC_ChangeLog | One row per change to a record — the web's direct edits; see §4.3.7. Template and registry Sprint 19 |
 | 19 | PGC_Page | The household's pages of panels — the web app's navigation; see §4.3.7. Built Sprint 16 |
 | 20 | PGC_EditPolicy | What the web may change directly, per table; see §4.3.7. Built Sprint 19 |
+| 21 | PGC_Schedule | Durable OVH workflow schedules and next/last fire times; see §4.3.2. Built Sprint 25 |
 | — | PGC_WorkflowStats | SQL view — not a physical table |
 
-**Total: 18 physical PGC tables (14 bootstrapped + 2 session added in v3.2 + 2 web app added in
-Sprint 16) + 1 view.** Two more are designed for the web app and not yet built (18 and 20, Sprint 19).
+**Total: 21 physical PGC tables + 1 view.** All 21 are included in the bootstrap template and
+registry seeds. PGC_Schedule is empty on a fresh bootstrap; no AWS schedules are ported.
 
 
 ---

@@ -6,7 +6,7 @@ Active tech debt register, tangential feature designs, and build history. Items 
 
 ## 0. Active Task List
 
-Mirrors the in-session TaskCreate list. Recreate at the start of each new session with TaskCreate so tasks are trackable. Last updated: 2026-05-11.
+Mirrors the in-session TaskCreate list. Recreate at the start of each new session with TaskCreate so tasks are trackable. Last updated: 2026-12-23.
 
 | # | Status | Task | Notes |
 |---|--------|------|-------|
@@ -22,6 +22,10 @@ Mirrors the in-session TaskCreate list. Recreate at the start of each new sessio
 | 15 | ✅ done | Report malformed output_key (non-string) as L1 error | `runLevel1StaticAnalysis`: when `output_key` is present but not a string, raises `malformed_output_key` issue. Same guard added for option-level `output_key`. L2 skip guards remain as-is since L1 now blocks them. |
 | 16 | ✅ done | Investigate why simulate did not detect the missing serv_query tableName (run 323) | Root cause: L1 checked routing, template vars, iterator source, and gate cancel options, but had no serv_* required-field check. The LLM was given the `input.tableName: required` rule via `step_type_contracts` but omitted it; the simulation had no safety net. Fixed by task 13. |
 | 17 | pending | Remove Lambda-timeout guards + seed rewording (OVH) | Full inventory + seed change draft in §1 High Priority entry "Remove the Lambda-timeout guards" (2026-12-16) |
+| 18 | pending | Phase B (env-1 test VM, env1 bootstrap, guest accounts, README cold-start) | Moved from Sprint 24's unmet ACs at its close (2026-12-22) — see `docs/sprints/sprint-24.md` Outcome; scheduled after the later OVH cutover. Sprint 25's isolated bootstrap does not satisfy this env1 Phase B item |
+| 19 | pending | AWS → OVH data port + verification, data parity, full credential rotation, and webapp migration | Excluded from Sprint 25 by Javear on 2026-12-23: Sprint 25 implements production Slack and OVH scheduling without data migration. Existing AWS domains, user workflows, runs, and household data remain on AWS for the webapp until this later port; no production data writes without explicit approval (`docs/ovh-migration-plan.md` §4) |
+| 20 | pending | Add a persistent terraform state backend for CI | Deferred from Sprint 25 on 2026-12-22 unless that sprint's deployment specifically requires it; Sprint 24's failed applies left OVH leftovers because CI state is ephemeral |
+| 21 | pending | Complete OVH scheduler implementation and live acceptance | Deferred by Javear on 2026-12-23 to a later task/PR. Initial testing keeps the scheduler container stopped (`OVH_SCHEDULER_DEPLOY_ENABLED` unset/`false`), excludes scheduling tools and Novia scheduling calls, and includes `PGC_Schedule` as bootstrap table 21 |
 
 ---
 

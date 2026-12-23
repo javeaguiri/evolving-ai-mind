@@ -2,20 +2,16 @@
 // Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 // See LICENSE file in the project root for full license terms.
 // src/shared/sqs-callback.mjs
-// Enqueues a result message to SYSSQSCallbackResults so the
-// SlackCallbackListenerFunction can route it back to the originating UI.
-//
-// This is the ONLY place @aws-sdk/client-sqs is imported in ProcFunction.
-// Isolated here so all PROC endpoint modules remain AWS-agnostic.
+// Builds callback and workflow envelopes and sends them through the neutral
+// queue transport so the originating UI receives them on AWS or OVH.
+// Cloud SDK imports live only in the selected composition-root adapter.
 //
 // Called by: PROC endpoint modules when req.source === 'sqs'
 // Never called on the HTTP path — HTTP responses go directly to API Gateway.
 
-import { SQSClient, SendMessageCommand, DeleteMessageBatchCommand } from '@aws-sdk/client-sqs';
-import { randomUUID }                    from 'crypto';
-import { insertRow }                     from './serv-client.mjs';
-
-const sqs = new SQSClient({});
+import { randomUUID } from 'crypto';
+import { insertRow }  from './serv-client.mjs';
+import { sendQueueMessage, deleteQueueMessages } from './queue-transport.mjs';
 
 // What reaches the inbox: the messages a person reads, for the providers a person reads them on.
 const INBOX_PROVIDERS = new Set(['slack', 'web']);
@@ -38,18 +34,15 @@ export async function enqueueCallback(callback, payload) {
   // (docs/arch-minds-eye.md §4.4). callback.reply is her own thread, for her to answer in.
   if (callback?.provider === 'novia') {
     const { callback: _runCallback, ...runEvent } = payload;
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:       'MINDS_EYE_RESUME',
-        resumeType: 'run_event',
-        sessionId:  callback.sessionId,
-        runEvent,
-        callback:   callback.reply ?? null,
-        traceId:    payload.traceId,
-      }),
-    }));
-    console.info('sqs-callback: run event sent to Novia', { type: payload.type, sessionId: callback.sessionId, traceId: payload.traceId });
+    await sendQueueMessage('workflow', {
+      type:       'MINDS_EYE_RESUME',
+      resumeType: 'run_event',
+      sessionId:  callback.sessionId,
+      runEvent,
+      callback:   callback.reply ?? null,
+      traceId:    payload.traceId,
+    });
+    console.info('queue-callback: run event sent to Novia', { type: payload.type, sessionId: callback.sessionId, traceId: payload.traceId });
     return;
   }
 
@@ -74,15 +67,12 @@ export async function enqueueCallback(callback, payload) {
   }
   if (provider === 'web') return;
 
-  await sqs.send(new SendMessageCommand({
-    QueueUrl:    process.env.SQS_SLACK_RESULTS_URL,
-    MessageBody: JSON.stringify({
-      ...payload,
-      callback,
-    }),
-  }));
+  await sendQueueMessage('callback', {
+    ...payload,
+    callback,
+  });
 
-  console.info('sqs-callback: result enqueued', {
+  console.info('queue-callback: result enqueued', {
     type:     payload.type,
     traceId:  payload.traceId,
     provider: callback?.provider,
@@ -105,12 +95,9 @@ export async function enqueueWorkflow(payload) {
   const enriched = (payload.action === 'execute_top' && !payload.stepExecutionId)
     ? { ...payload, stepExecutionId: randomUUID() }
     : payload;
-  await sqs.send(new SendMessageCommand({
-    QueueUrl:    process.env.SQS_WORKFLOW_URL,
-    MessageBody: JSON.stringify(enriched),
-  }));
+  await sendQueueMessage('workflow', enriched);
 
-  console.info('sqs-callback: workflow message enqueued', {
+  console.info('queue-callback: workflow message enqueued', {
     type:    payload.type,
     action:  payload.action,
     traceId: payload.traceId,
@@ -127,10 +114,6 @@ export async function enqueueWorkflow(payload) {
  * @returns {Promise<void>}
  */
 export async function deleteReceivedBatch(records) {
-  if (!records.length) return;
-  await sqs.send(new DeleteMessageBatchCommand({
-    QueueUrl: process.env.SQS_WORKFLOW_URL,
-    Entries:  records.map((r, i) => ({ Id: String(i), ReceiptHandle: r.receiptHandle })),
-  }));
-  console.info('sqs-callback: batch pre-deleted from queue', { count: records.length });
+  await deleteQueueMessages(records);
+  console.info('queue-callback: batch pre-deleted from queue', { count: records.length });
 }

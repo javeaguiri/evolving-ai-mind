@@ -60,16 +60,19 @@ All command routes (`mind`, `chat`, `explain`, `create-domain`, etc.) are verifi
 
 **SSM parameter:** `/evolving-mind-ai/slack-signing-secret` — `String`.
 
-## 3. PROC and SERV Endpoint Security — API Gateway API Key
+## 3. PROC and SERV Endpoint Security — Internal API Key
 
-`/proc/*` and `/serv/*` are protected by an AWS API Gateway API key enforced natively
-at the gateway level — Lambda is never invoked for requests with a missing or invalid key.
+`/proc/*` and `/serv/*` require the same internal key on AWS and OVH.
 
-**Mechanism:** `x-api-key` header checked by API Gateway before routing.
+**AWS mirror:** API Gateway enforces the key natively before Lambda invocation through
+`AWS::ApiGateway::ApiKey`, `AWS::ApiGateway::UsagePlan`, and `Auth: ApiKeyRequired: true` on
+ProcProxy and ServProxy.
 
-- `AWS::ApiGateway::ApiKey` — the key resource, value sourced from SSM
-- `AWS::ApiGateway::UsagePlan` — associates the key with the Prod stage
-- `Auth: ApiKeyRequired: true` — set on ProcProxy and ServProxy SAM events
+**OVH Slack runtime:** `src/shared/http-adapter.mjs` enforces `x-api-key` with a
+constant-time comparison before the existing PROC/SERV handler is called. Missing server
+configuration is a 500; a missing or wrong key is a 403. Only the exact SERV proxy `ping-db`
+is exempt — a nested route merely ending in `ping-db` is not exempt. Slack requests keep
+their own raw-body HMAC/timestamp verification in `ui/slackbot/handler.mjs`.
 
 **PROC → SERV calls:** The PROC Lambda passes the key automatically via
 `INTERNAL_API_KEY` env var (resolved from SSM). `serv-client.mjs` injects
@@ -88,9 +91,9 @@ The key is stored in `.env.test` (not committed) for local dev convenience.
 | Surface | Protection | Status |
 |---|---|---|
 | `/ui/slack/*` (all commands) | Slack signing secret — HMAC-SHA256 + replay protection | ✅ Implemented |
-| `/proc/*` | API Gateway API key — checked before Lambda invocation | ✅ Implemented |
-| `/serv/*` | API Gateway API key — same key, checked before Lambda invocation | ✅ Implemented |
-| `/serv/ping-db` | No key required — read-only health check | ✅ Intentionally exempt |
+| `/proc/*` | API Gateway key on AWS; constant-time adapter check on OVH before dispatch | ✅ Implemented |
+| `/serv/*` | Same internal key and enforcement points as PROC | ✅ Implemented |
+| `/serv/ping-db` | No key required — exact read-only health-check proxy only | ✅ Intentionally exempt |
 | Prompt injection | Output validation loop — Ajv + AST gate (output shape only) | 🟡 Partial — §6 |
 
 ## 5. What Is Deliberately Not Done

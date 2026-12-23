@@ -183,5 +183,14 @@
     "allow_update": true,
     "allow_delete": false,
     "views": []
+  },
+  {
+    "table_name": "PGC_Schedule",
+    "target": "pgc",
+    "domain": null,
+    "allow_insert": false,
+    "allow_update": false,
+    "allow_delete": false,
+    "views": []
   }
 ]

@@ -14,11 +14,9 @@
 // Response is ephemeral — only visible to the operator who ran /shutdown.
 // This is intentional: shutdown is an operator action, not a team notification.
 
-import { err }                             from '../../shared/lambda-utils.mjs';
-import { SQSClient, SendMessageCommand }   from '@aws-sdk/client-sqs';
-import { randomUUID }                      from 'crypto';
-
-const sqs = new SQSClient({});
+import { err }              from '../../shared/lambda-utils.mjs';
+import { sendQueueMessage } from '../../shared/queue-transport.mjs';
+import { randomUUID }       from 'crypto';
 
 export async function handle(req) {
   if (req.method !== 'POST') {
@@ -50,22 +48,19 @@ export async function handle(req) {
 
   // --- Enqueue SHUTDOWN to WorkflowQueue — PROC handles it and notifies via callback ---
   try {
-    await sqs.send(new SendMessageCommand({
-      QueueUrl:    process.env.SQS_WORKFLOW_URL,
-      MessageBody: JSON.stringify({
-        type:     'SHUTDOWN',
-        traceId,
-        callback: {
-          provider: 'slack',
-          channel,
-          ...(threadId && { threadId }),
-        },
-        ...(workflowRunId !== undefined && { workflowRunId }),
-        enqueuedAt: new Date().toISOString(),
-      }),
-    }));
+    await sendQueueMessage('workflow', {
+      type:     'SHUTDOWN',
+      traceId,
+      callback: {
+        provider: 'slack',
+        channel,
+        ...(threadId && { threadId }),
+      },
+      ...(workflowRunId !== undefined && { workflowRunId }),
+      enqueuedAt: new Date().toISOString(),
+    });
   } catch (error) {
-    console.error('shutdown: SQS enqueue failed', { error: error.message, traceId });
+    console.error('shutdown: Queue enqueue failed', { error: error.message, traceId });
     return {
       statusCode: 200,
       body: JSON.stringify({
