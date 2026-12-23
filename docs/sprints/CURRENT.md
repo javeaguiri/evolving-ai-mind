@@ -55,7 +55,7 @@ approval.
 | 🟡 | OVH scheduling is verified | 4 | PostgreSQL adapter, durable schema/bootstrap registry, `rate`/`at`/supported `cron`, DST, row locking, rollback/retry, misfire, and timer tests pass; live create/list/fire/cancel evidence remains pending |
 | ⬜ | Fresh OVH bootstrap and seeds are verified | 2, 6 | Bootstrap succeeds against the approved production OVH target; every `PGC_TEMPLATES` entry and generic seed is read back; a post-restart second call is idempotent; no AWS rows are ported and no unapproved existing schema is modified |
 | ⬜ | Full `/ping core` and Slack command-family acceptance pass | 2, 3, 6 | `/ping core` completes its successful route with final notify and `status: completed`; safe fixtures exercise every Slack command family and interactive path; run/step/UI-message and queue evidence is recorded |
-| 🟡 | Permanent build/deploy and AWS compatibility are verified | 1, 5 | Dockerfile, immutable image workflow, app-profile deployment gate, and CI checks are added; AWS tests/builds pass locally. Image/Compose CI and the exact AWS-mirror merge plan remain pending |
+| 🟡 | Permanent build/deploy and AWS compatibility are verified | 1, 5 | Dockerfile, immutable image workflow, app-profile deployment gate, and CI checks are added; CI at `6e16564` passes all tests, both runtime builds, the OVH image build, both Compose validations, and actionlint. The exact AWS-mirror merge plan remains pending |
 | ⬜ | Production cutover is explicitly approved and evidenced | 6 | Javear approves the consolidated runbook, exact production targets, Slack URL changes, database writes, and rollback steps immediately before execution; post-cutover evidence and rollback status are recorded |
 | 🟡 | Standing discipline | all | Approach/spec reviewed before implementation; unit tests green before each push; AC table updated in the same turn state changes; architecture/data/README docs updated as required; no secrets in commits, logs, transcripts, or PRs |
 
@@ -71,11 +71,11 @@ approval.
   high/critical issue; the sole low advisory is the existing esbuild Windows development-server
   issue, not either added runtime package.
 - Compose/workflow/OpenAPI YAML parsed successfully with PyYAML, and actionlint 1.7.12 passes
-  locally. CI at `e1cf19e` confirmed the unit tests, both runtime builds, the OVH image build,
-  and both Compose validations; only the actionlint invocation failed there. Its arguments and
-  the empty `branches-ignore` syntax issue are fixed in the following CI-only commit, which must
-  establish a fresh green run. The sandbox Docker daemon/Compose plugin remain unavailable, so
-  no local image or Compose semantic success is claimed.
+  locally. Two fresh CI runs at `6e16564` ([run 51285789806](https://github.com/javeaguiri/evolving-ai-mind/actions/runs/51285789806)
+  and [run 51285799172](https://github.com/javeaguiri/evolving-ai-mind/actions/runs/51285799172))
+  are green. The inspected log for run 51285789806 confirms 2512/2512 tests, both runtime builds,
+  the OVH image build, both Compose validations, and actionlint. The sandbox Docker daemon/Compose
+  plugin remain unavailable, so no local image or Compose semantic success is claimed.
 - No application container has been started, no image published, no production database written,
   and no Slack/DNS/Traefik configuration changed. Live acceptance steps are in
   `docs/ovh-slack-cutover.md` and remain gated by explicit approval.
@@ -110,3 +110,4 @@ approval.
 - 2026-12-22 — initial OVH cutover scope, then isolated bootstrap and `/ping core` vertical-slice revisions.
 - 2026-12-23 — Javear approved the consolidated permanent scope: production Slack on OVH, webapp on AWS, no data migration, full Slack/queue/scheduler surface, shared code with segmented AWS/OVH dependencies, delete-on-receipt, and explicit restart messages. Approved coding on PR #3; production execution remains separately gated.
 - 2026-12-23 — Implemented the shared HTTP/queue/scheduler runtime, all OVH entrypoints, RabbitMQ and PostgreSQL adapters, PGC_Schedule bootstrap, segmented builds, app-profile Compose/CI deployment, smoke opt-ins, and the consolidated cutover/rollback runbook. Local AC1 is complete; all live acceptance and production execution remain open.
+- 2026-12-23 — Fixed the CI-only actionlint invocation/workflow syntax in `6e16564`; fresh runs 51285789806 and 51285799172 are green, including 2512 tests, segmented builds, OVH image, Compose validation, and actionlint. The AWS-mirror merge plan and all live acceptance remain open.
