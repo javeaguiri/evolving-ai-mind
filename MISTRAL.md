@@ -201,19 +201,20 @@ No linter or formatter is configured. Code review is done against `docs/code-rev
 | `node dev_scripts/upsert-schema-registry.mjs [--check]` | Push PGC tables' `PGC_Schema` registry rows from `seed_PGC_Schema.json`; refuses any row the live database disagrees with |
 | `node dev_scripts/pull-prompt.mjs` | Pull prompts from DB to seed file |
 | `node dev_scripts/backfill-embeddings.mjs` | Embed PGC_DomainHelp rows |
-| `node dev_scripts/smoke-ovh.mjs` | OVH/AWS parity smoke suite against the deployed stack (`OVH_SERV_API_URL`, `INTERNAL_API_KEY`, `OVH_DATABASE_URL`; `SMOKE_TARGET_ONLY=1` for a quick pass) — README Step A6 |
+| `node dev_scripts/build-runtime.mjs` | Build AWS and OVH runtime artifacts and prove cross-cloud dependency exclusion; `--aws` / `--ovh` select one path |
+| `node dev_scripts/smoke-ovh.mjs` | OVH/AWS smoke suite. Target-only checks are read-only by default; bootstrap, paid LLM and real Slack pings require explicit opt-in flags — README Step A6 |
 | `node dev_scripts/verify-data-port.mjs` | Row-count + checksum verification of the AWS→OVH data port |
 | `node dev_scripts/port-data-to-ovh.mjs` | The AWS→OVH data port itself (`AWS_DATABASE_URL` → `OVH_DATABASE_URL`, pg_dump/pg_restore) |
 
-Bootstrap (install-time only, NOT on cold start): `POST https://<APP_DOMAIN>/api/v1/serv/bootstrap`
+Bootstrap (install-time only, NOT on cold start): `POST https://<APP_DOMAIN>/api/v1/serv/bootstrap` with `x-api-key: $INTERNAL_API_KEY`; 21 PGC templates
 
 ### Testing and troubleshooting on OVH
 
-- **Unit tests** are the CI gate: `ci.yml` runs `node --test tests/unit/*.test.mjs` on every push/PR; `deploy.yml` requires them green before terraform runs. Run them locally before every push.
+- **Unit tests** are the CI gate: `ci.yml` runs `node --test tests/unit/*.test.mjs` on every push/PR, then both runtime builds, the OVH image build, and Compose validation. Run tests and `node dev_scripts/build-runtime.mjs` locally before every push. `deploy.yml` requires them green before terraform runs; application deployment additionally requires `OVH_APP_DEPLOY_ENABLED=true` and the `ovh-app` profile.
 - **End-to-end smoke:** after a deploy, run `node dev_scripts/smoke-ovh.mjs` (README Step A6) against the environment's URL and database. On env-1 vs env-2 compare with `verify-data-port.mjs` when data was ported.
 - **Logs** live in the compose containers on the VM, not CloudWatch. SSH in (`VM_HOST`/`VM_SSH_KEY`) and read them scoped by time — each command returns:
   ```bash
-  ssh ubuntu@<vm> 'cd /opt/evomind/infra/compose && docker compose logs --since 10m <service>'   # postgres | keycloak | rabbitmq | traefik
+  ssh ubuntu@<vm> 'cd /opt/evomind/infra/compose && docker compose --profile ovh-app logs --since 10m <service>'   # postgres | keycloak | rabbitmq | traefik | serv | proc | proc-worker | slackbot | slack-callback | scheduler
   ```
   Never pipe a `--follow` stream into a file: the writers block-buffer and the file lags during a live diagnosis.
 - **Workflow diagnosis:** `PGC_WorkflowRunStep` and `PGC_WorkflowRun` in Postgres are usually the better evidence than any log — query via `psql "$OVH_DATABASE_URL"` on the VM or through a SERV `serv_query` call. Replay (`/replay`) and the simulation engine work unchanged against the OVH API base.
@@ -244,7 +245,7 @@ Full data/SERV API + curl cookbook: `docs/arch-data.md` — PGC schema, SERV end
 - **Seed file updates:** Never write directly to the database to update seeded values. Edit `seed_PGC_Workflow.json` or `seed_PGC_Prompt.json` then run the corresponding `dev_scripts/upsert-*.mjs` script.
 - **New PGC_SystemContext entries:** When adding a row with `inject_for`, every listed `intent_category` must have a matching `{{key}}` token in the corresponding prompt text. `inject_for` alone does nothing — `assembleInstructions` substitutes inline tokens only. Verify the token is present before upsetting.
 - **New PGC_StepType entries:** The step type name must appear in the `known system prompts` list inside `generate_workflow_steps` prompt text, or in `step_type_contracts` if that token is injected into the relevant prompts. A step type not referenced in any prompt is invisible to the LLM during workflow generation.
-- **DB connections:** All `pg` connections use `ssl: { rejectUnauthorized: false }` — never change this. The 13 PGC system tables are bootstrapped and seeded — do not recreate them.
+- **DB connections:** All `pg` connections use `ssl: { rejectUnauthorized: false }` — never change this. The 21 PGC system tables are bootstrapped and seeded — do not recreate them.
 - **Diagnose before coding:** After reading logs or curl output, present findings and agree on the fault domain and fix before writing any code. Wrong diagnoses produce wrong code.
 - **Commit and push after each meaningful change:** Do not batch unrelated changes across a session. Push to the branch so changes are visible on GitHub for review.
 - **Propose before implementing:** On complex tasks, propose the approach and wait for confirmation before writing code.
@@ -257,7 +258,7 @@ Full data/SERV API + curl cookbook: `docs/arch-data.md` — PGC schema, SERV end
 
 ## Current State
 
-**Sprint 25 in progress → production Slack on OVH (permanent shared runtime + cutover), branch `sprint/25-ovh-cutover`, PR #3.** 2460 unit tests. Sprint 24 (OVH migration foundation) closed 2026-12-22: env-2 (prod) VM live on OVH running the compose stack (Postgres+pgvector, RabbitMQ, Keycloak, traefik), deployed by GitHub Actions on merge (`ci.yml` test gate → `deploy.yml` terraform + compose, approved in the `env-2`/`env-1` GitHub Environments); data-port, verify and parity-smoke scripts committed but not yet run. Sprint 25 implements the complete Slack surface on always-on Node.js containers with RabbitMQ and OVH scheduling, reusing shared business code through thin AWS/OVH adapters. The webapp remains on AWS and no data migration is included: OVH starts from generic system seeds, while existing AWS domains, user workflows, runs, and household data remain visible only to the AWS webapp until a later port. Workflow messages are deleted on receipt and retried through explicit restart messages. Coding occurs on PR #3; production deployment, Slack URL changes, and database writes require a separate consolidated cutover/rollback approval. Legacy AWS Path B (SAM) remains deployable on the AWS mirror branch, with OVH dependencies segmented out of its runtime artifacts. Live plan: `docs/sprints/CURRENT.md`, `docs/ovh-migration-plan.md`.
+**Sprint 25 in progress → production Slack on OVH (permanent shared runtime + cutover), branch `sprint/25-ovh-cutover`, PR #3.** 2512 unit/contract tests pass locally. Implemented: thin Node HTTP adapters; neutral queue/scheduler ports with AWS defaults; RabbitMQ and PostgreSQL OVH adapters; all six always-on entrypoints; all 22 PROC types, five workflow actions and nine callback types; `PGC_Schedule` as bootstrap table 21; separate AWS/OVH esbuild roots with dependency-exclusion checks; one immutable application image; Compose profile `ovh-app` plus `OVH_APP_DEPLOY_ENABLED=true`; CI image/Compose checks; opt-in smoke tooling; and `docs/ovh-slack-cutover.md`. Sprint 24's OVH foundation remains separate, and foundation-only deploys do not start or publish the application. The webapp remains on AWS and no data migration is included: OVH starts from generic system seeds, while existing AWS domains, user workflows, runs, and household data remain visible only to the AWS webapp until a later port. Workflow messages are deleted/acknowledged on receipt and retried through explicit restart messages; only callback transient failures requeue. No application container has been started, no image published, and no production DB/Slack/DNS/Traefik change made. Production deployment, image publishing, database writes, real Slack messages, paid LLM calls, and URL changes require the separate consolidated approval in the cutover runbook. Legacy AWS Path B (SAM) remains deployable on the AWS mirror branch, with OVH dependencies segmented out of its runtime artifacts; the exact mirror branch and shared-change merge plan remain to be confirmed. Live plan and evidence status: `docs/sprints/CURRENT.md`, `docs/ovh-slack-cutover.md`.
 
 Sprints 7–24 closed (17–23 built the web app: front end, records, Novia chat, usability, paging; 24 the OVH foundation) — history and retros in `docs/sprints/sprint-07.md` … `sprint-24.md`; read the latest closed sprint's retro before scoping the next one.
 

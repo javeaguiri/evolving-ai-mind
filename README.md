@@ -188,7 +188,20 @@ The execution stack lives in `PGC_WorkflowRun.stack`. A sequential iterator **ne
 | LLM | Pluggable, currently routed through Perplexity's gateway; model selection is coded logic |
 | Region | us-east-2 |
 
-### Five Lambda Functions
+### OVH Slack Stack (Sprint 25)
+
+| Component | Choice |
+|---|---|
+| Runtime | Node.js 22.x ESM in always-on containers |
+| Application services | Slackbot HTTP, PROC HTTP, PROC worker, SERV HTTP, Slack callback worker, scheduler |
+| Infrastructure | Docker Compose, Traefik, private immutable GHCR image |
+| Queuing | Durable RabbitMQ quorum queues and DLQs; workflow ack-on-receipt |
+| Scheduling | PostgreSQL `PGC_Schedule` and timer; existing `SCHEDULED_RUN` envelope |
+| Database | PostgreSQL 16 + pgvector; 21 generic PGC tables, no AWS data port |
+| Deployment gate | Compose profile `ovh-app` **and** `OVH_APP_DEPLOY_ENABLED=true` |
+| Webapp | Remains on AWS; no webapp migration in Sprint 25 |
+
+### AWS Mirror — Five Lambda Functions
 
 | Function | Trigger | Tier | Purpose |
 |---|---|---|---|
@@ -209,7 +222,7 @@ The execution stack lives in `PGC_WorkflowRun.stack`. A sequential iterator **ne
 
 PGC and PGD are one PostgreSQL database separated by table prefix.
 
-### PGC System Tables (20 bootstrapped)
+### PGC System Tables (21 bootstrapped)
 
 | Table | Role |
 |---|---|
@@ -233,6 +246,7 @@ PGC and PGD are one PostgreSQL database separated by table prefix.
 | `PGC_Page` | The website's pages and their panels, versioned |
 | `PGC_EditPolicy` | What the website may edit directly, per table, and a new row's defaults |
 | `PGC_ChangeLog` | Every direct edit made on the website, written in the same transaction as the edit |
+| `PGC_Schedule` | Durable OVH schedules, original expressions/input, and next/last fire times; empty on fresh bootstrap |
 
 A SQL view `PGC_WorkflowStats` is also installed on bootstrap. PROC uses it when building LLM prompts for workflow evaluation.
 
@@ -332,7 +346,9 @@ Open items and known limitations are kept in `docs/backlog.md`.
 | Sprint 17: the website, phase 0 (S3 + CloudFront, Cognito with TOTP, pages of panels, every gate type) | ✅ Done |
 | Sprints 18–20: the agent on the web; records viewed and edited in grids and documents; edit policy, column display, server-side sort and filter | ✅ Done |
 | Sprints 21–22: the household builds its own pages on the web; the agent changes pages and repairs what a panel shows | ✅ Done |
-| Sprint 23: the web keeps up with you (a question drawn at once, the grid where you left it, a page change shown before it is approved) | 🟡 Active |
+| Sprint 23: the web keeps up with you (a question drawn at once, the grid where you left it, a page change shown before it is approved) | ✅ Done |
+| Sprint 24: OVH foundation — VM, PostgreSQL/pgvector, RabbitMQ, Keycloak and Traefik | ✅ Done |
+| Sprint 25: permanent production Slack on OVH; webapp stays on AWS; no data migration | 🟡 Active |
 
 Each sprint's outcome and retro: `docs/sprints/sprint-NN.md`.
 
@@ -340,7 +356,7 @@ Each sprint's outcome and retro: `docs/sprints/sprint-NN.md`.
 
 ## Installation
 
-> **Two install paths.** **Path A (OVHcloud)** is the target platform: one VM, Docker Compose, PostgreSQL (with pgvector), RabbitMQ and Keycloak, deployed by GitHub Actions on merge to `main`. **Path B (AWS)** is the legacy path this system ran on in production; it remains valid, and the `aws` branch keeps it deployable. Steps 1 (clone) is common to both; everything after differs.
+> **Two install paths.** **Path A (OVHcloud)** runs all Slack traffic in always-on Node.js containers on one VM, with Docker Compose, PostgreSQL/pgvector, RabbitMQ, Keycloak and Traefik. **Path B (AWS)** keeps the webapp and the legacy Slack stack deployable for rollback. Sprint 25 starts OVH with generic seeds only: no AWS data migration is included. Application deployment requires both the Compose `ovh-app` profile and `OVH_APP_DEPLOY_ENABLED=true`; foundation-only deploys do not start the app or publish its image. See `docs/ovh-slack-cutover.md` for the separate production approval and rollback procedure.
 
 ---
 
@@ -350,7 +366,7 @@ Each sprint's outcome and retro: `docs/sprints/sprint-NN.md`.
 
 | Tool | Version | Notes |
 |---|---|---|
-| Node.js | 24.x LTS | Same runtime the containers use (the "Node.js 20 deprecated" warnings in deploy logs are about the *runner's* action runtime, not this project) |
+| Node.js | 22.x LTS | Same runtime the OVH application containers use; the AWS mirror uses Node.js 24.x |
 | Git | any | |
 | `psql`, `pg_dump`, `pg_restore` | Postgres 15+ | For bootstrap verification and data port |
 | A GitHub account | | A fork or push access — CI deploys the stack |
@@ -399,7 +415,11 @@ Two different settings pages:
 | `APP_DB_PASSWORD` | password for the schema-scoped `evo_app` role created by `infra/compose/init/01-schema.sh` | `openssl rand -hex 24` |
 | `KC_ADMIN_PASSWORD` | Keycloak bootstrap admin password | `openssl rand -hex 24` |
 | `INTERNAL_API_KEY` | PROC↔SERV shared secret and API Gateway key value; 20–128 chars, no whitespace | `openssl rand -hex 32` |
-| Slack token/secret, LLM API key | per `docs/ops-key-rotation.md` | `xoxb-…` etc. |
+| `PGC_DATABASE_URL`, `PGD_DATABASE_URL` | Container-network PostgreSQL URLs for the approved schema/role; both select the same OVH database | `postgresql://evo_app:<password>@postgres:5432/evo_mind` |
+| `RABBITMQ_URL` | Container-network AMQP URL with the approved application user | `amqp://<user>:<password>@rabbitmq:5672` |
+| `RABBITMQ_DEFAULT_PASS` | RabbitMQ password for a fresh volume; existing volumes need the runbook's explicit user setup | `openssl rand -hex 24` |
+| `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` | Existing Slack app credentials; the same app moves all URLs at cutover | per `docs/ops-key-rotation.md` |
+| `LLM_API_KEY` | LLM provider key; also used for embeddings when `EMBEDDING_API_KEY` is unset | per `docs/ops-key-rotation.md` |
 | `SSH_PUBLIC_KEY` | public key material; terraform registers it as the `OVH_SSH_KEY_NAME` key via the v2 API | `ssh-rsa AAAA…` / `ssh-ed25519 AAAA…` |
 | `VM_HOST`, `VM_SSH_KEY` | VM public IP and the matching **private** key used by CI to scp/ssh | `instance_ip` output (or the manager), private key file contents |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | S3 credentials for the site/backups bucket | OVH console → project → Object Storage → S3 users |
@@ -413,6 +433,9 @@ Two different settings pages:
 | `ACME_EMAIL` | Let's Encrypt account contact; public in issued certificates; changeable later without re-issuing certs | repo-level, e.g. `admin@evomind.es` |
 | `APP_DOMAIN` | public domain serving the app; **scoped to each Environment** (env-2 = prod, env-1 = test); DNS A record → VM `instance_ip` | on `env-2`: `env2.evomind.es` |
 | `DB_SCHEMA` | schema the app's tables live in, per environment | on `env-2`: `javear` (on `env-1`: `env1`) |
+| `OVH_APP_DEPLOY_ENABLED` | Explicit application cutover gate; must be exactly `true` to publish/start app containers | unset/`false` during coding and foundation deploys |
+| `RABBITMQ_DEFAULT_USER` | RabbitMQ application user for a fresh volume | `evo_app`; existing volumes follow the cutover runbook |
+| `HOUSEHOLD_PRINCIPALS`, `HOUSEHOLD_LOCALE`, `HOUSEHOLD_TIMEZONE` | Optional household web-family defaults used by shared PROC code | comma-separated principal IDs, BCP 47 locale, IANA zone |
 | `KC_HOSTNAME` | public Keycloak hostname, per environment; own DNS A record → same VM IP | on `env-2`: `auth.env2.evomind.es` |
 | `REGION` | OVH region for the VM and image lookup | repo-level, e.g. `UK1` |
 | `FLAVOR_NAME` | instance flavor name (availability is per-region) | repo-level, e.g. `d2-8` |
@@ -426,46 +449,63 @@ First create the GitHub **Environments** — `env-2` (prod, branch `main`) and `
 
 ### Step A4 — Deploy by Merging to `main`
 
-Deployment is CI-driven: a PR runs the unit tests only (`ci.yml`); merging to `main` runs tests → terraform apply (OVH VM, object storage) → compose stack (Postgres + pgvector, RabbitMQ, Keycloak, traefik). Approve the run in the `env-2` Environment when prompted.
+Deployment is CI-driven. A PR runs unit/contract tests, both runtime builds, the OVH image build,
+and Compose validation; it never deploys. Merging to `main` runs the foundation workflow
+(terraform → Postgres/pgvector, RabbitMQ, Keycloak, Traefik). Application images and containers
+are separate: both `OVH_APP_DEPLOY_ENABLED=true` and the Compose `ovh-app` profile are required.
+Approve the exact production run in the `env-2` Environment only after completing the approval
+record in `docs/ovh-slack-cutover.md`.
 
-After the first apply, add the `instance_ip` terraform output as the `VM_HOST` secret (with `VM_SSH_KEY`) and point your domain's DNS A record at it. Subsequent merges redeploy automatically. Set `CREATE_INSTANCE=false` / `CREATE_BUCKET=false` to make terraform adopt the existing VM/bucket instead of recreating them (CI state is ephemeral, so clean up leftovers in the OVH console if a run fails mid-apply). S3 access for backups/SPA hosting uses `S3_ENDPOINT` / `S3_BUCKET` (variables) and `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` (secrets).
+After the first apply, add the `instance_ip` terraform output as the `VM_HOST` secret (with
+`VM_SSH_KEY`) and point your domain's DNS A record at it. Set `CREATE_INSTANCE=false` /
+`CREATE_BUCKET=false` to adopt existing resources. S3 access uses `S3_ENDPOINT` / `S3_BUCKET`
+and `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`.
 
-> Until the OVH secrets exist, merges pass cleanly with a skip notice — nothing deploys, nothing fails.
+> Until the foundation secrets exist, merges pass cleanly with a skip notice. If application
+> deployment is enabled but any application secret is missing, the application gate fails rather
+> than starting a partially configured stack.
 
 ### Step A5 — Bootstrap the Brain
 
-With the stack up, create and seed the PGC system tables. Bootstrap is idempotent; it creates tables in the environment's schema (`env1` for a fresh test install, `javear` for prod):
+With the approved application profile up, create and seed all 21 PGC tables in the approved
+schema. Bootstrap is an explicit, API-key-protected install-time write; it is never called on
+cold start. Verify the target schema and back it up first:
 
 ```bash
-curl -s -X POST https://<your-domain>/api/v1/serv/bootstrap
+curl --fail-with-body -X POST https://<your-domain>/api/v1/serv/bootstrap \
+  -H "x-api-key: ${INTERNAL_API_KEY}" \
+  -H 'Content-Type: application/json' -d '{}'
 ```
 
-You should see `"success": true` with every PGC table listed as `"created"` (`"already_existed"` on a second call).
-
-Then push the system seeds (each script compares by value, so a rerun prints "no changes"):
-
-```bash
-node dev_scripts/upsert-step-type.mjs
-node dev_scripts/upsert-system-context.mjs
-node dev_scripts/upsert-prompt.mjs
-node dev_scripts/upsert-workflow.mjs
-```
-
-The upsert scripts read their connection details from the environment; on OVH they run against the compose Postgres (`postgres://evo_app:<APP_DB_PASSWORD>@<vm>:5432/evo_mind`), landing in the schema the `evo_app` role is scoped to.
+Require `"success": true` and every `PGC_TEMPLATES` entry. Restart SERV and call it again to prove
+database idempotency: the new container returns `cached:false` and existing tables report
+`"already_existed"`. A second call in the same container only demonstrates its response cache.
+Bootstrap includes the generic seeds; do not run the old redundant seed-upsert scripts. No AWS
+rows are ported.
 
 ### Step A6 — Verify
 
 ```bash
-OVH_SERV_API_URL=https://<your-domain>/api \
-INTERNAL_API_KEY=<key> \
-SMOKE_TARGET_ONLY=1 \
-OVH_DATABASE_URL=postgres://evo_app:...@<vm>:5432/evo_mind \
+OVH_SERV_API_URL=https://<your-domain> \
+INTERNAL_API_KEY="${INTERNAL_API_KEY}" \
+SMOKE_TARGET_ONLY=1 SMOKE_VERIFY_TABLES=1 SMOKE_FRESH_BOOTSTRAP=1 \
 node dev_scripts/smoke-ovh.mjs
 ```
 
-Continue with Step 6 (Slack app configuration) and Step 8 (publish the web app) below; the URLs change from the API Gateway form to `https://<your-domain>/api/v1/...`, everything else is the same.
+The default target-only path is read-only and checks SERV/PROC authentication, DB ping, and Slack
+HTTP `ping-api`. `SMOKE_BOOTSTRAP=1` enables the bootstrap write; `SMOKE_LLM=1` enables a paid LLM
+call; `SMOKE_SLACK_PING_TYPE=sqs|e2e|core` with `SMOKE_SLACK_CHANNEL` sends a real Slack message.
+Each side effect requires separate approval. `OVH_DATABASE_URL` enables only the separate env1
+pre-bootstrap guard; do not set it for the production `javear` check.
 
-> **Phase status (sprint 24).** The VM, Postgres/pgvector, RabbitMQ, Keycloak and traefik deploy today (Phase 1/2 foundation). The five application containers land on OVH in Phase 2 of the migration; until then, Steps A5–A6 exercise the foundation only. This note is removed when the app layers are live.
+Continue with Step 6 only during the approved consolidated cutover. Move every Slack command and
+interactivity to `https://<your-domain>/api/v1/ui/slack/...` together. The webapp remains on AWS;
+do not publish or migrate it as part of Slack cutover.
+
+> **Phase status (Sprint 25).** The six application entrypoints, image, Compose profile, and
+> deployment gate are implemented and locally tested. They are not live by virtue of this PR.
+> Production bootstrap, full `/ping core`, scheduling, and Slack acceptance remain subject to
+> `docs/ovh-slack-cutover.md`.
 
 ---
 
@@ -476,7 +516,7 @@ Continue with Step 6 (Slack app configuration) and Step 8 (publish the web app) 
 
 | Tool | Version | Notes |
 |---|---|---|
-| Node.js | 22.x | Required for ESM and Lambda runtime match |
+| Node.js | 24.x | Required for ESM and Lambda runtime match |
 | AWS CLI | v2 | `aws --version` |
 | AWS SAM CLI | latest | `sam --version` |
 | Git | any | |
@@ -590,6 +630,7 @@ In the [Slack API dashboard](https://api.slack.com/apps):
    | `/novia` | `minds-eye` | The minds-eye agent (name the command after your own agent) |
    | `/help` | `help` | Interactive help: system commands and registered domains |
    | `/create-domain` | `create-domain` | Design and create a new data domain |
+   | `/create-workflow` | `create-workflow` | Create a workflow directly |
    | `/delete-domain` | `delete-domain` | Drop a domain's tables and deregister it |
    | `/delete-workflow` | `delete-workflow` | Remove a workflow |
    | `/chat` | `chat` | A general conversation companion |
@@ -601,6 +642,10 @@ In the [Slack API dashboard](https://api.slack.com/apps):
    ```
    https://<api-id>.execute-api.us-east-2.amazonaws.com/Prod/api/v1/ui/slack/interactive
    ```
+
+   For OVH, use `https://<your-domain>/api/v1/ui/slack/interactive` and the same domain for every
+   command. Move all URLs together during the approved window in `docs/ovh-slack-cutover.md`;
+   never split commands and interactivity across clouds.
 
 3. **OAuth Scopes** → `chat:write`, `chat:write.public`, `commands`, `app_mentions:read`, `channels:history`, `groups:history`, `im:history` (the history scopes let Slack mark a question answered on the web)
 
