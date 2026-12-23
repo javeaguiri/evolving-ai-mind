@@ -70,9 +70,12 @@ approval.
   `cron-parser@5.11.0` brings exactly `luxon@3.7.2`. `npm audit --audit-level=high` reports no
   high/critical issue; the sole low advisory is the existing esbuild Windows development-server
   issue, not either added runtime package.
-- Compose/workflow YAML parsed successfully with PyYAML. The sandbox Docker daemon is unavailable
-  and the Compose plugin/actionlint are unavailable, so image build, Compose semantic validation,
-  and actionlint remain CI checks, not claimed local successes.
+- Compose/workflow/OpenAPI YAML parsed successfully with PyYAML, and actionlint 1.7.12 passes
+  locally. CI at `e1cf19e` confirmed the unit tests, both runtime builds, the OVH image build,
+  and both Compose validations; only the actionlint invocation failed there. Its arguments and
+  the empty `branches-ignore` syntax issue are fixed in the following CI-only commit, which must
+  establish a fresh green run. The sandbox Docker daemon/Compose plugin remain unavailable, so
+  no local image or Compose semantic success is claimed.
 - No application container has been started, no image published, no production database written,
   and no Slack/DNS/Traefik configuration changed. Live acceptance steps are in
   `docs/ovh-slack-cutover.md` and remain gated by explicit approval.
