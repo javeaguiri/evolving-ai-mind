@@ -1,106 +1,90 @@
-# Sprint 25: OVH Slack vertical slice — bootstrap + /ping core
+# Sprint 25: Production Slack on OVH — shared runtime + cutover
 
-**Branch:** `sprint/25-ovh-cutover` (retained to update PR #3 in place) · **Base:** main @ 815d9eb · **PR:** #3
+**Branch:** `sprint/25-ovh-cutover` · **Base:** main @ 815d9eb · **PR:** #3
 
 ## Goal
-Prove that OVH can run the application and its basic Slack integration, not only
-its infrastructure. Deploy the isolated SERV + PROC HTTP services, bootstrap and
-verify PGC, and pass light HTTP smoke tests. Then run the full seeded `/ping core`
-workflow through a **dedicated test Slack app**, using the OVH Slackbot, RabbitMQ
-workflow/result queues, PROC workflow engine, and Slack callback consumer.
+Run the complete Slack product on OVH using the permanent always-on Node.js
+architecture, while the webapp remains on AWS. Reuse the existing application
+code through thin transport adapters; do not create an OVH business-logic fork.
+Segment AWS and OVH dependencies at composition/build roots so shared features
+can merge from `main` into the AWS mirror branch without OVH runtime dependencies.
 
-The production Slack app, AWS data, production `javear` schema, and production
-traffic remain unchanged. AWS data port, full key rotation, AWS/OVH parity, and
-production cutover stay in later tracked work. Sprint 24 close-out: `docs/sprints/sprint-24.md`.
+No data migration is included. OVH starts from a fresh system bootstrap; existing
+AWS domains, user workflows, runs, and household data remain on AWS for the
+webapp and are not visible to OVH Slack until a later data port.
 
-## Target and isolation
-- Bootstrap target: a fresh isolated OVH schema and schema-scoped role, proposed
-  name `sprint25`; the exact name and connection URLs are recorded before any
-  call. **Never the env-2 production `javear` schema.**
-- Bootstrap opens both `PGC_DATABASE_URL` and `PGD_DATABASE_URL`
-  (`src/serv/init-brain.mjs:143`). Both must be scoped to the isolated bootstrap
-  environment; no AWS connection is used by the target-only smoke path.
-- Slack target: a dedicated test Slack app/workspace. Its `/ping` slash-command
-  and interactivity URLs point to the recorded isolated OVH router/hostname;
-  the production Slack app and its credentials are not changed.
-- Record the isolated schema/role, OVH hostname/router, and compose project before
-  deployment so the test services cannot collide with production routes or data.
-- Creating the schema/role, calling bootstrap, and running `/ping core` are writes.
-  They require explicit approval immediately before execution, with the targets
-  identified in the approval request.
-- `/ping core` may create PGC workflow-run, step-audit, and UI-message test rows in
-  the isolated schema. No PGD/household data is copied or created.
+Workflow messages are deleted/acknowledged on receipt. Retries use an explicit
+restart message after correction, not automatic workflow redelivery. The Slack
+callback's existing transient Slack-API retry behavior remains unchanged.
+
+Coding and tests happen on PR #3. Production deployment, real Slack URL changes,
+and production database writes require a separate consolidated cutover/rollback
+approval.
+
+## Target
+- **Slack:** every existing Slack command and interactive route moves to OVH at
+  cutover: 13 route handlers, all 22 PROC queue message types, and all workflow
+  actions (`execute_top`, `resume_gate`, `page_gate`, `resume_llm`, `cancel`).
+- **Webapp:** remains on AWS with its existing AWS PROC/SERV configuration.
+- **Runtime:** always-on Node.js containers for Slackbot HTTP, PROC HTTP, PROC
+  worker, SERV HTTP, Slack callback worker, and scheduling; RabbitMQ and Traefik.
+- **Data:** the production OVH schema identified in the cutover runbook (current
+  environment documentation names `javear`). Verify its contents before bootstrap;
+  do not assume it is empty and do not port AWS rows. Bootstrap creates schema
+  and generic system seeds only.
+- **Isolation during coding:** no production deployment, Slack configuration,
+  DNS change, or database write. The earlier dedicated test app, `sprint25`
+  schema/hostname, and temporary overlay are removed from the plan.
 
 ## Scope
 | # | Item |
 |---|---|
-| **1** | **Core SERV + PROC HTTP services.** Add the HTTP adapters/container packaging needed to run the existing route modules on OVH behind Traefik with the internal-API-key boundary. Expose only the routes required here: SERV `GET /api/v1/serv/ping-db`, `POST /api/v1/serv/bootstrap`, and `POST /api/v1/serv/table/{getRows,insertRow,updateRows}`; PROC `POST /api/v1/proc/ping-db` and `POST /api/v1/proc/ping-llm`. The three table routes cover seed read-back and the workflow engine's run/state/audit writes. Configure only the credentials these services need |
-| **2** | **Isolated bootstrap target.** Create/identify the fresh non-production schema and role, and point both PGC and PGD connection URLs at that isolated environment. Do not use or modify `javear`; do not run `port-data-to-ovh.mjs` or `verify-data-port.mjs` |
-| **3** | **Bootstrap and seed verification.** Call `POST /api/v1/serv/bootstrap`; verify every entry in `PGC_TEMPLATES` and the generic seed rows through SERV `getRows`; restart SERV and call bootstrap a second time so its in-memory cached result cannot mask database behavior, then verify idempotency without duplicate seed rows. Confirm the seeded `ping_core` workflow is present |
-| **4** | **Target-only light HTTP smoke.** Extend the existing target-only path in `dev_scripts/smoke-ovh.mjs` (`SMOKE_TARGET_ONLY=1`) rather than adding a parallel tool: SERV `ping-db`, PROC `ping-db` (PROC → SERV → PostgreSQL), PROC `ping-llm`, and PGC seed read-back. This mode makes no AWS calls and performs no parity comparison. Keep the existing Phase B `env1-schema` guard separate from this sprint's isolated-schema checks. Record commands and redacted responses in the session log |
-| **5** | **Slack + RabbitMQ vertical slice.** Run the Slackbot HTTP service for `POST /api/v1/ui/slack/ping` and `POST /api/v1/ui/slack/interactive`; replace its AWS SQS publishers with RabbitMQ. Run the PROC consumer for `PING_CORE` and `WORKFLOW_STEP` (`execute_top` and `resume_gate`), and the Slack callback consumer for the results queue. Preserve the existing Slack signature policy, one-run-in-flight workflow discipline, message acknowledgement/retry, and dead-letter behavior. Use only the dedicated test app's bot token and signing secret; no production Slack credentials |
-| **6** | **Dedicated test app + full `/ping core`.** Javear creates/installs the dedicated test Slack app, points its `/ping` and interactivity URLs at the recorded OVH routes, and supplies its credentials through the approved secret-capture path. After bootstrap, run `/ping core` in the test workspace and follow every instruction through the final notify message. The seeded workflow has 32 defined steps and 19 human gates; follow its successful route, not the intentional error branches |
+| **1** | **Shared runtime and dependency segmentation.** Add thin Node HTTP adapters and neutral queue/scheduler ports. AWS composition roots retain Lambda/API Gateway/SQS/EventBridge; OVH composition roots use Node HTTP/RabbitMQ/PostgreSQL scheduling. Business modules keep their existing logic and message envelopes and do not import cloud-specific composition roots. Use separate build entrypoints so OVH-only packages are not placed in AWS runtime artifacts |
+| **2** | **Complete HTTP application surface.** Run the existing Slackbot, PROC, and SERV handlers behind Traefik with their existing route dispatch and security policy. Cover every Slack command/interaction and every PROC/SERV route required by those workflows, not a ping-only allowlist. Preserve raw Slack bodies, HMAC/timestamp checks, internal API-key enforcement, and the documented SERV `ping-db` exemption |
+| **3** | **Complete asynchronous runtime.** Replace SQS transport with RabbitMQ at the OVH composition root for every existing PROC queue type, workflow action, and Slack callback type. Adapt deliveries to the existing record/message contracts rather than duplicating workflow dispatch. Delete/acknowledge workflow messages on receipt; retries use explicit restart messages after correction. Preserve the Slack callback's existing transient-failure behavior |
+| **4** | **OVH scheduling.** Replace EventBridge at the OVH composition root with a durable PostgreSQL-backed scheduler and timer loop. Preserve `schedule_workflow`, `cancel_schedule`, `list_schedules`, and the existing `SCHEDULED_RUN` message contract. Spec-first: update architecture/data docs, OpenAPI where applicable, table templates, and bootstrap registry seeds before implementation |
+| **5** | **Permanent build and deployment.** Add esbuild container entrypoints and private images, Compose services, and CI deployment integration for the OVH app stack. OVH-only dependencies such as `amqplib` stay out of AWS runtime artifacts; `amqplib` addition requires the repository's dependency evaluation and registry entry. No production deploy occurs from this PR |
+| **6** | **Verification and cutover runbook.** Extend target-only smoke coverage, add transport/adapter tests and safe command fixtures, and write one consolidated production cutover/rollback runbook. Live acceptance includes bootstrap/idempotency, HTTP smoke, full `/ping core`, representative safe tests for every Slack command family, queue evidence, and schedule create/list/fire/cancel evidence |
 
 ## Acceptance criteria
 | Status | Criterion | Scope | Threshold |
 |--------|-----------|-------|-----------|
-| ⬜ | Core OVH HTTP services are reachable | 1 | SERV and PROC containers are healthy behind Traefik; the seven listed HTTP routes answer through the internal-API-key boundary; routes outside this sprint are not publicly exposed; `node --test tests/unit/*.test.mjs` passes before push |
-| ⬜ | Isolated PGC bootstrap creates tables and generic seed data | 2, 3 | `POST /api/v1/serv/bootstrap` returns `success: true` against the recorded isolated target; every current `PGC_TEMPLATES` entry exists; `PGC_Schema`, `PGC_TableMap`, `PGC_Workflow`, `PGC_IntentMap`, `PGC_Prompt`, `PGC_DomainHelp`, `PGC_SystemContext`, `PGC_StepType`, `PGC_Capability`, and `PGC_Page` seed read-back succeeds through SERV `getRows`; `ping_core` is present |
-| ⬜ | Bootstrap is idempotent | 3 | After a SERV restart, a second bootstrap call returns success; table/seed counts do not increase and no duplicate seed rows appear; `javear` and AWS data are untouched |
-| ⬜ | Light target-only HTTP smoke passes | 4 | `SMOKE_TARGET_ONLY=1` exits 0: SERV `ping-db` reports both PGC and PGD reachable, PROC `ping-db` succeeds through SERV, PROC `ping-llm` returns a successful LLM response, and seed `getRows` succeeds; redacted evidence is in the session log |
-| ⬜ | Isolated Slack and queue services are ready | 5, 6 | The dedicated test app is installed and its `/ping` plus interactivity URLs reach the OVH Slackbot; PROC and Slack callback consumers are connected to RabbitMQ; valid test requests succeed and an invalid interactive signature is rejected; no AWS SQS or production Slack configuration is used |
-| ⬜ | Full `/ping core` completes through OVH | 5, 6 | In the dedicated test workspace, `/ping core` posts its ACK; `PING_CORE` is consumed and a run is created in the isolated schema; Javear completes the successful route through all 10 documented dialog tests; the final notify says all 10 dialog types verified; the run reaches `status: completed`; run/step/UI-message audit rows exist; queues drain with no unexplained unacked or dead-lettered messages; trace/run IDs and redacted evidence are recorded |
-| ⬜ | Standing discipline | all | Spec/approach proposed before implementation; unit tests green before each push; this AC table updated in the same turn a state changes; close-checklist docs updated before merge; no secret values in commits, logs, transcripts, or PRs |
+| 🟡 | Shared runtime and dependency segmentation implemented | 1 | Neutral HTTP/queue/scheduler contracts have AWS and OVH composition roots; existing unit tests pass with the default AWS transport; OVH builds select OVH adapters without adding OVH packages to AWS runtime artifacts |
+| ⬜ | Complete HTTP application surface is deployed and verified | 2 | All Slack routes and required PROC/SERV routes answer on OVH with existing authentication and raw-body behavior; unauthorized requests are refused; no production routes are changed before cutover approval |
+| ⬜ | Complete asynchronous runtime is verified | 3 | Contract tests cover all 22 PROC message types, all workflow actions, and callback types; live evidence covers Slack entry, queue consumption, workflow execution, callback delivery, delete-on-receipt, and explicit restart-after-correction |
+| ⬜ | OVH scheduling is verified | 4 | Schedule create/list/update/cancel works without EventBridge; `rate`, `at`, and supported `cron` forms fire the same `SCHEDULED_RUN` envelope; durable state and timer behavior are tested, including restart and missed-fire handling |
+| ⬜ | Fresh OVH bootstrap and seeds are verified | 2, 6 | Bootstrap succeeds against the approved production OVH target; every `PGC_TEMPLATES` entry and generic seed is read back; a post-restart second call is idempotent; no AWS rows are ported and no unapproved existing schema is modified |
+| ⬜ | Full `/ping core` and Slack command-family acceptance pass | 2, 3, 6 | `/ping core` completes its successful route with final notify and `status: completed`; safe fixtures exercise every Slack command family and interactive path; run/step/UI-message and queue evidence is recorded |
+| ⬜ | Permanent build/deploy and AWS compatibility are verified | 1, 5 | OVH images build and compose config validates; CI YAML validates; the AWS test/build path remains green; a shared-change merge plan for the AWS mirror excludes OVH-only files/dependencies |
+| ⬜ | Production cutover is explicitly approved and evidenced | 6 | Javear approves the consolidated runbook, exact production targets, Slack URL changes, database writes, and rollback steps immediately before execution; post-cutover evidence and rollback status are recorded |
+| ⬜ | Standing discipline | all | Approach/spec reviewed before implementation; unit tests green before each push; AC table updated in the same turn state changes; architecture/data/README docs updated as required; no secrets in commits, logs, transcripts, or PRs |
 
 ## Out of scope
 | Item | Why |
 |---|---|
-| AWS → OVH data port and row/checksum verification | Deferred by Javear during Sprint 25 rescope; later migration work (backlog §0 task 19) |
-| Full key rotation and revocation of old AWS-side credentials | Deferred; this sprint configures only the isolated services' required credentials (backlog §0 task 19) |
-| AWS/OVH parity, replay comparison, and production cutover | Deferred by Javear; later migration work after the remaining application lift (backlog §0 task 19) |
-| Phase 4 traffic switch — AWS write freeze, production Slack URLs, DNS, rollback window | Deferred; the dedicated test Slack app is not a production cutover (backlog §0 task 19) |
-| Production Slack app changes and other Slack commands | Only the dedicated test app's `/ping` and interactivity paths are in scope |
-| Web API, scheduler, and queue message types not exercised by `/ping core` | Not needed for this vertical slice; remaining application-lift work (backlog §0 task 19) |
-| Phase B — env-1 test VM, env1 bootstrap, guest accounts, README cold-start | Separate later sprint (backlog §0 task 18); this sprint's isolated bootstrap is not Phase B |
-| Persistent terraform state backend | Deferred unless this deployment specifically requires it; if needed, add it explicitly to sprint scope (backlog §0 task 20) |
-| LLM routing swap, Qwen inference, Lambda-timeout guard removal | Not chosen; existing later-work sequencing remains |
-| Multi-tenant work, device bridge | Standing out-of-scope |
+| AWS → OVH data port and row/checksum verification | Explicitly excluded by Javear; later data-migration work (backlog §0 task 19) |
+| AWS/OVH data parity and production webapp migration | Webapp stays on AWS; data parity follows a later approved data port |
+| Production deployment or Slack URL changes during coding | Require the separate consolidated cutover/rollback approval in AC8 |
+| Full credential rotation and revocation of old AWS credentials | Not requested; only credentials required for the OVH runtime are configured through the approved secret process |
+| Phase B guest accounts and env-1 cold-start verification | Separate later work (backlog §0 task 18) |
+| Persistent terraform state backend | Existing later work (backlog §0 task 20), unless a required deployment change explicitly pulls it into scope |
+| Multi-tenant work and device bridge | Standing out-of-scope |
 
-## Prep (before implementation)
-- Propose the HTTP adapter, RabbitMQ consumer, container, and Traefik approach and
-  wait for confirmation before writing code, per `MISTRAL.md`.
-- Read `docs/arch-data.md` §5.5 before any SERV API call; never guess route names.
-  Read the queue invariants in `docs/architecture.md`, the security docs before
-  exposing services, and `docs/arch-workflow-patterns.md` §`ping_core`.
-- Record the isolated schema/role, database URL targets, OVH hostname/router,
-  compose project, and dedicated test app identity; obtain explicit approval
-  immediately before database writes, deployment, or Slack configuration changes.
-- Javear performs the Slack dashboard steps. Credentials use prompt-and-capture or
-  GitHub secrets, never chat, commits, logs, or issue bodies.
-- No seed changes are anticipated; bootstrap already seeds `ping_core`. If a seed
-  changes, follow the seed-update convention and run the required L1/L2 simulation.
-- The existing branch name is retained solely to update targeted PR #3 in place.
+## Implementation workstreams
+1. Revise sprint/architecture documents and add the shared HTTP adapter with contract tests.
+2. Add the neutral queue transport and AWS/RabbitMQ adapters; mechanically route existing publishers through them while preserving envelopes and delete-on-receipt behavior.
+3. Add OVH worker entrypoints and full HTTP entrypoints; prove legacy AWS tests remain green.
+4. Spec and implement the PostgreSQL scheduler, including bootstrap registry/schema updates and timer tests.
+5. Add container builds, Compose services, CI integration, smoke/evidence tooling, and the consolidated cutover/rollback runbook.
+6. Run the complete verification suite and update this AC table as each item's evidence lands.
 
-## After this sprint
-1. Remaining web/scheduler/other-Slack application lift, AWS data port, full key
-   rotation, AWS/OVH parity, then the Phase 4 production traffic-switch window —
-   backlog §0 task 19, split into sprint-sized items at the next scoping.
-2. Phase B (env-1 test VM, env1 bootstrap, guest accounts) — backlog §0 task 18.
-3. Persistent terraform state backend if not pulled into this sprint — task 20.
-4. LLM routing swap (Perplexity → Mistral, §8.2), then Qwen inference (Phase L2)
-   after env-1 exists.
+## Prep and execution gates
+- Read `docs/architecture.md`, `docs/arch-data.md` §5.5, `docs/arch-security.md`, and the queue/scheduler contracts before editing.
+- `amqplib` and any scheduling-library dependency require the repository's dependency evaluation, audit, and registry entry before addition.
+- New `.mjs` files require `docs/architecture.md` updates; schema changes require `docs/arch-data.md` and bootstrap registry updates; deployment/setup changes require README updates.
+- Local verification must not be represented as live OVH verification. The sandbox may lack Compose/actionlint; those checks run in CI or on the approved VM.
+- Immediately before production execution, obtain explicit approval for the exact schema/database writes, private image publishing, DNS/Traefik changes, Slack URL changes and notifications, and any paid LLM calls.
 
 ## Session log
-- 2026-12-22 — sprint opened with the original OVH cutover scope. Sprint 24
-  closed (docs) in the same first commit: `CURRENT.md` renamed to `sprint-24.md`
-  with outcome notes and retro.
-- 2026-12-22 — scope revised by Javear: move parity and cutover to a later
-  sprint; make the acceptance criterion an isolated `/api/v1/serv/bootstrap`
-  that creates and seeds PGC, plus light smoke tests such as `ping-db` and
-  `ping-llm`. AWS data port and full key rotation deferred to backlog task 19.
-- 2026-12-22 — scope expanded by Javear to include a real `/ping core` run.
-  Selected a dedicated test Slack app and completion of the full seeded workflow;
-  production Slack remains on AWS. Added the Slackbot ping/interactive services,
-  RabbitMQ PROC and Slack callback consumers, and workflow-required SERV writes.
-  No implementation, deployment, external configuration, or database calls made
-  in these revisions.
+- 2026-12-22 — initial OVH cutover scope, then isolated bootstrap and `/ping core` vertical-slice revisions.
+- 2026-12-23 — Javear approved the consolidated permanent scope: production Slack on OVH, webapp on AWS, no data migration, full Slack/queue/scheduler surface, shared code with segmented AWS/OVH dependencies, delete-on-receipt, and explicit restart messages. Approved coding on PR #3; production execution remains separately gated.
