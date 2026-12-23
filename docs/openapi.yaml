@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: evolving-mind-ai
-  version: 3.19.2
+  version: 3.20.0
   description: >
-    Self-evolving cognitive automation system.
-    Slack → Lambda → PostgreSQL → LLM pipeline.
+    Self-evolving cognitive automation system. The same handlers and `/api/v1` contracts
+    run on the AWS Lambda mirror and the OVH always-on Slack runtime; the webapp remains on AWS.
   license:
     name: AGPL-3.0
     url: https://www.gnu.org/licenses/agpl-3.0.html
@@ -289,6 +289,31 @@ components:
         timestamp:
           type: string
           format: date-time
+
+    ScheduledRunMessage:
+      type: object
+      description: Queue envelope published by either scheduler adapter and consumed by PROC. No workflowRunId exists until PROC creates the run.
+      required: [type, workflowName, input, scheduleName]
+      properties:
+        type: { type: string, const: SCHEDULED_RUN }
+        workflowName: { type: string }
+        input: { type: object, default: {} }
+        scheduleName: { type: string, pattern: '^[0-9a-zA-Z-_.]{1,64}$' }
+
+    ScheduleRecord:
+      type: object
+      description: Return shape shared by schedule_workflow and list_schedules on AWS and OVH.
+      required: [scheduleName, workflowName, input, schedule, timezone, enabled]
+      properties:
+        scheduleName: { type: string }
+        workflowName: { type: string }
+        input: { type: object }
+        schedule: { type: string, description: 'rate(...), at(...), or supported cron(...)' }
+        timezone: { type: string, description: IANA timezone name }
+        enabled: { type: boolean }
+        description: { type: string, nullable: true }
+        nextFireAt: { type: string, format: date-time, nullable: true, description: OVH only; AWS EventBridge does not return this field }
+        lastFireAt: { type: string, format: date-time, nullable: true, description: OVH only }
 
     ErrorResponse:
       type: object
@@ -5227,6 +5252,49 @@ paths:
           description: Monitor failed
 
   # ── SERV ───────────────────────────────────────────────────────────────────
+
+  /api/v1/serv/bootstrap:
+    post:
+      summary: Install and seed the PGC system schema
+      description: >
+        Explicit install-time operation. Installs SERV trigger functions, creates every
+        PGC template and its indexes and views, and writes the generic system seeds.
+        Existing tables are retained. A successful result is cached for the lifetime of
+        the serving container, so an idempotency check across calls must restart SERV.
+        Requires the internal API key and cannot run inside a test sandbox.
+      operationId: bootstrapBrain
+      tags: [SERV]
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Bootstrap completed or returned the container's cached successful result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, cached, freshEnvironment, tables, bootstrappedAt]
+                properties:
+                  success: { type: boolean, const: true }
+                  cached: { type: boolean }
+                  freshEnvironment: { type: boolean }
+                  tables:
+                    type: array
+                    items:
+                      type: object
+                      required: [table_name, status]
+                      properties:
+                        table_name: { type: string }
+                        status: { type: string, enum: [created, already_existed] }
+                  bootstrappedAt: { type: string, format: date-time }
+        '403':
+          description: Missing or invalid internal API key, or bootstrap requested inside a sandbox
+        '500':
+          description: Bootstrap failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/v1/serv/ping-db:
     get:
