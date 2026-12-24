@@ -195,6 +195,7 @@ The execution stack lives in `PGC_WorkflowRun.stack`. A sequential iterator **ne
 | Runtime | Node.js 22.x ESM in always-on containers |
 | Application services | Slackbot HTTP, PROC HTTP, PROC worker, SERV HTTP, and Slack callback worker; scheduler entrypoint built but stopped initially |
 | Infrastructure | Docker Compose, Traefik, private immutable GHCR image |
+| Keycloak | Production mode behind Traefik; HTTP backend on port 8080 with `xforwarded` headers and strict external HTTPS |
 | Queuing | Durable RabbitMQ quorum queues and DLQs; workflow ack-on-receipt |
 | Scheduling | `PGC_Schedule` included in bootstrap; timer/tools deferred to a later task/PR |
 | Database | PostgreSQL 16 + pgvector; 21 generic PGC tables, no AWS data port |

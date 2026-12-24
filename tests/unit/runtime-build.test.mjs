@@ -46,3 +46,12 @@ test('OVH application deployment stops scheduler unless separately enabled', () 
   assert.match(source, /docker compose --profile ovh-app pull "\$@"/);
   assert.match(source, /docker compose --profile ovh-app up -d "\$@"/);
 });
+
+test('Keycloak uses HTTP behind the TLS-terminating Traefik proxy', () => {
+  const source = readFileSync('infra/compose/docker-compose.yml', 'utf8');
+  assert.match(source, /command: \["start", "--hostname=\$\{KC_HOSTNAME\}", "--http-enabled=true"\]/);
+  assert.match(source, /KC_PROXY_HEADERS: xforwarded/);
+  assert.match(source, /KC_HOSTNAME_STRICT_HTTPS: "true"/);
+  assert.match(source, /traefik\.http\.routers\.keycloak\.entrypoints=websecure/);
+  assert.match(source, /traefik\.http\.services\.keycloak\.loadbalancer\.server\.port=8080/);
+});

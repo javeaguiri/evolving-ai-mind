@@ -218,6 +218,9 @@ limit is 100. One field is one block, so a data-driven form is bounded by *field
 - Node HTTP adapters preserve raw bodies and existing handler security. PROC/SERV require the
   internal API key except SERV `ping-db`; Slack retains its existing HMAC/timestamp checks and
   `ping` exemption.
+- Traefik terminates public HTTPS for Keycloak. Keycloak runs in production mode with its HTTP
+  backend on port 8080, `xforwarded` proxy headers, and strict external HTTPS; it does not need
+  a separate certificate when deployed behind this proxy.
 - Workflow queue messages are acknowledged on receipt and never automatically redelivered after
   processing errors. Explicit restart messages carry fresh `stepExecutionId` values. Slack callback
   transient failures alone requeue; permanent render failures are acknowledged after fallback.
