@@ -470,6 +470,55 @@ and `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`.
 > deployment is enabled but any application secret is missing, the application gate fails rather
 > than starting a partially configured stack.
 
+### PostgreSQL TLS certificate setup
+
+Compose mounts `./certs` at `/certs` and starts PostgreSQL with `ssl=on`. If the certificate
+files are not provisioned, PostgreSQL exits with `could not load server certificate file
+"/certs/fullchain.pem"`. The existing database volume is not the problem; do not delete `pgdata`
+or run `docker compose down -v`.
+
+For the household's private Compose network, create a self-signed certificate on the VM. Run these
+commands on the host, not inside the container. If `certs` already contains files, inspect them
+rather than overwriting an existing key.
+
+```bash
+cd /opt/evomind/infra/compose
+mkdir -p certs
+umask 077
+
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+  -subj "/CN=postgres" \
+  -addext "subjectAltName=DNS:postgres" \
+  -keyout certs/privkey.pem \
+  -out certs/fullchain.pem
+```
+
+Set ownership with the same PostgreSQL image. This temporary container does not start PostgreSQL
+or touch `pgdata`.
+
+```bash
+docker run --rm --user root \
+  -v "$PWD/certs:/certs" \
+  --entrypoint bash pgvector/pgvector:pg16 -c \
+  'chown postgres:postgres /certs/fullchain.pem /certs/privkey.pem && chmod 644 /certs/fullchain.pem && chmod 600 /certs/privkey.pem'
+```
+
+Restart the existing container and verify that it accepts connections.
+
+```bash
+docker compose restart postgres
+docker compose ps
+docker compose logs --tail=50 postgres
+docker compose exec postgres pg_isready -U evo_admin -d evo_mind
+```
+
+`docker compose restart` does not recreate the container or apply blank values from an interactive
+shell. The expected log ends with `database system is ready to accept connections`.
+
+Clients using `sslmode=verify-full` must trust this self-signed certificate and accept the
+`postgres` hostname. Rotate the certificate before it expires, and never commit `privkey.pem`.
+A fresh VM needs the same provisioning before PostgreSQL starts.
+
 ### Step A5 — Bootstrap the Brain
 
 With the approved application profile up, create and seed all 21 PGC tables in the approved
