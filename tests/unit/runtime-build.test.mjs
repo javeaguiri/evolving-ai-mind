@@ -55,3 +55,9 @@ test('Keycloak uses HTTP behind the TLS-terminating Traefik proxy', () => {
   assert.match(source, /traefik\.http\.routers\.keycloak\.entrypoints=websecure/);
   assert.match(source, /traefik\.http\.services\.keycloak\.loadbalancer\.server\.port=8080/);
 });
+
+test('OVH deployment preserves PostgreSQL certificate ownership', () => {
+  const source = readFileSync('.github/workflows/deploy.yml', 'utf8');
+  assert.doesNotMatch(source, /sudo chown -R ubuntu:ubuntu \/opt\/evomind/);
+  assert.match(source, /sudo find \/opt\/evomind -path \/opt\/evomind\/infra\/compose\/certs -prune -o -exec chown ubuntu:ubuntu \{\} \+/);
+});

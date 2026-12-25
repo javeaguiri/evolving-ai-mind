@@ -520,6 +520,10 @@ Clients using `sslmode=verify-full` must trust this self-signed certificate and 
 `postgres` hostname. Rotate the certificate before it expires, and never commit `privkey.pem`.
 A fresh VM needs the same provisioning before PostgreSQL starts.
 
+The deployment workflow excludes `certs/` from its ownership reset. Do not recursively assign
+`/opt/evomind` to `ubuntu`; that changes `privkey.pem` ownership and prevents PostgreSQL from
+starting.
+
 ### Step A5 — Bootstrap the Brain
 
 With the approved application profile up, create and seed all 21 PGC tables in the approved

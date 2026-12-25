@@ -221,6 +221,8 @@ limit is 100. One field is one block, so a data-driven form is bounded by *field
 - Traefik terminates public HTTPS for Keycloak. Keycloak runs in production mode with its HTTP
   backend on port 8080, `xforwarded` proxy headers, and strict external HTTPS; it does not need
   a separate certificate when deployed behind this proxy.
+- Deployment ownership updates exclude `infra/compose/certs`. The PostgreSQL private key remains
+  owned by the database user and is never included in build artifacts.
 - Workflow queue messages are acknowledged on receipt and never automatically redelivered after
   processing errors. Explicit restart messages carry fresh `stepExecutionId` values. Slack callback
   transient failures alone requeue; permanent render failures are acknowledged after fallback.
