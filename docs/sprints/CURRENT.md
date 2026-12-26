@@ -55,12 +55,12 @@ implementation and live acceptance move to a later task/PR.
 | Status | Criterion | Scope | Threshold |
 |--------|-----------|-------|-----------|
 | 🟢 | Shared runtime and dependency segmentation implemented | 1 | Neutral HTTP/queue/scheduler contracts have AWS and OVH composition roots; 2513 unit/contract tests pass with the default AWS transport; both esbuild paths verify cross-cloud dependency exclusion |
-| 🟡 | Complete HTTP application surface is deployed and verified | 2 | Node adapters and all existing route dispatch are implemented with raw-body, Slack HMAC, API-key, and `ping-db` exemption tests; live OVH route verification and production cutover remain pending. Live troubleshooting on 2026-12-26 isolated a Traefik v3.3/Docker Engine 29+ API incompatibility; the v3.6.1+ compatibility fix still requires live certificate and route verification |
+| 🟡 | Complete HTTP application surface is deployed and verified | 2 | Node adapters and all existing route dispatch are implemented with raw-body, Slack HMAC, API-key, and `ping-db` exemption tests. Live TLS foundation verification passed on 2026-12-26: both hostnames serve matching Let's Encrypt certificates, SERV `ping-db` reports PGC/PGD reachable, and Keycloak returns HTTP 302. Full HTTP route acceptance and production cutover remain pending |
 | 🟡 | Complete asynchronous runtime is verified | 3 | Contract tests cover all 22 PROC types, five workflow actions, nine callback types, RabbitMQ ack/requeue behavior, and explicit restart IDs; live Slack/queue evidence remains pending |
 | ~~🟡~~ **deferred → later task/PR** | OVH scheduling is completed and live-verified | 4 | Local adapter/contract tests exist, but initial testing keeps the scheduler container stopped and excludes scheduling tools and Novia scheduling calls. `PGC_Schedule` remains bootstrap table 21; further implementation and create/list/fire/cancel/restart evidence move to a later task/PR |
 | ⬜ | Fresh OVH bootstrap and seeds are verified | 2, 6 | Bootstrap succeeds against the approved production OVH target; every `PGC_TEMPLATES` entry and generic seed is read back; a post-restart second call is idempotent; no AWS rows are ported and no unapproved existing schema is modified |
 | ⬜ | Full `/ping core` and non-scheduler Slack command-family acceptance pass | 2, 3, 6 | `/ping core` completes its successful route with final notify and `status: completed`; safe fixtures exercise every non-scheduler Slack command family and their interactive paths, with scheduling calls excluded; run/step/UI-message and queue evidence is recorded |
-| 🟡 | Permanent build/deploy and AWS compatibility are verified | 1, 5 | Dockerfile, immutable image workflow, app-profile deployment gate, and CI checks are added; CI at `6e16564` passes all tests, both runtime builds, the OVH image build, both Compose validations, and actionlint. The exact AWS-mirror merge plan remains pending |
+| 🟡 | Permanent build/deploy and AWS compatibility are verified | 1, 5 | Dockerfile, immutable image workflow, app-profile deployment gate, and CI checks are added; CI at `6e16564` passes all tests, both runtime builds, the OVH image build, both Compose validations, and actionlint. Main CI runs 51977872976 and 51977897965 are green, and deployment run 51977898043 at `939dc6b` completed with Traefik v3.6.1 recreation and healthy application services. The exact AWS-mirror merge plan remains pending |
 | ⬜ | Production cutover is explicitly approved and evidenced | 6 | Javear approves the consolidated runbook, exact production targets, Slack URL changes, database writes, and rollback steps immediately before execution; post-cutover evidence and rollback status are recorded |
 | 🟡 | Standing discipline | all | Approach/spec reviewed before implementation; unit tests green before each push; AC table updated in the same turn state changes; architecture/data/README docs updated as required; no secrets in commits, logs, transcripts, or PRs |
 
@@ -82,9 +82,26 @@ implementation and live acceptance move to a later task/PR.
   are green. The inspected log for run 51285789806 confirms 2512/2512 tests, both runtime builds,
   the OVH image build, both Compose validations, and actionlint. The sandbox Docker daemon/Compose
   plugin remain unavailable, so no local image or Compose semantic success is claimed.
-- No application container has been started, no image published, no production database written,
-  and no Slack/DNS/Traefik configuration changed. Live acceptance steps are in
-  `docs/ovh-slack-cutover.md` and remain gated by explicit approval.
+- At the 2026-12-23 local-evidence checkpoint, no application container had been started, no image
+  had been published, no production database had been written, and no Slack/DNS/Traefik configuration
+  had been changed. Live acceptance steps are in `docs/ovh-slack-cutover.md` and remain gated by
+  explicit approval.
+
+## Live evidence (2026-12-26)
+
+- Main CI runs [51977872976](https://github.com/javeaguiri/evolving-ai-mind/actions/runs/51977872976)
+  and [51977897965](https://github.com/javeaguiri/evolving-ai-mind/actions/runs/51977897965) are green.
+- Approved deployment [run 51977898043](https://github.com/javeaguiri/evolving-ai-mind/actions/runs/51977898043)
+  completed successfully at `939dc6b`. Its deploy-stack job pulled and recreated Traefik, recreated the
+  application services, and reported PostgreSQL, RabbitMQ, and SERV healthy. Superseded run 51977872958
+  remains waiting and unapproved.
+- Both `evolvingaimind.com` and `auth.evolvingaimind.com` now serve Let's Encrypt certificates whose
+  SAN exactly matches the requested hostname; neither serves `TRAEFIK DEFAULT CERT`.
+- `GET https://evolvingaimind.com/api/v1/serv/ping-db` returned `success:true` with both `pgc.reachable`
+  and `pgd.reachable` true on PostgreSQL 16.16. `GET https://auth.evolvingaimind.com/` returned HTTP 302.
+- This verifies only the TLS foundation, SERV database ping, and Keycloak HTTPS entrypoint. Bootstrap,
+  full `/ping core`, non-scheduler Slack acceptance, queue/callback evidence, scheduler execution,
+  Slack URL changes, and paid LLM calls remain unexecuted and separately gated.
 
 ## Out of scope
 | Item | Why |
@@ -120,3 +137,4 @@ implementation and live acceptance move to a later task/PR.
 - 2026-12-23 — Fixed the CI-only actionlint invocation/workflow syntax in `6e16564`; fresh runs 51285789806 and 51285799172 are green, including 2512 tests, segmented builds, OVH image, Compose validation, and actionlint. The AWS-mirror merge plan and all live acceptance remain open.
 - 2026-12-23 — Javear reviewed PR #3 and approved the code changes and merging before final sprint close. Initial testing will keep the scheduler container stopped, exclude scheduling tools and Novia scheduling calls, include `PGC_Schedule` in bootstrap, and defer further scheduler implementation/live acceptance to a later task/PR. Final AC and sprint-close evidence will be completed during testing.
 - 2026-12-26 — Live TLS troubleshooting found that Traefik v3.3 hardcodes Docker API 1.24 while the VM daemon requires at least 1.44. The provider discovered no routers and `acme.json` remained empty, so both hostnames received `TRAEFIK DEFAULT CERT`. Compose now pins Traefik v3.6.1 for API auto-negotiation; live certificate and route verification remain pending.
+- 2026-12-26 — PRs #8 and #7 merged as `dad1ad9` and `939dc6b`. Approved deployment run 51977898043 completed with Traefik v3.6.1 recreation. Live checks confirmed matching Let's Encrypt SANs for both hostnames, SERV `ping-db` success with PGC/PGD reachable, and Keycloak HTTP 302. The older deployment run remains unapproved; full bootstrap, Slack, queue, scheduler, and cutover acceptance remain open.
