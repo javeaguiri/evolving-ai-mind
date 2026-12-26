@@ -657,6 +657,19 @@ call; `SMOKE_SLACK_PING_TYPE=sqs|e2e|core` with `SMOKE_SLACK_CHANNEL` sends a re
 Each side effect requires separate approval. `OVH_DATABASE_URL` enables only the separate env1
 pre-bootstrap guard; do not set it for the production `javear` check.
 
+**If curl receives `TRAEFIK DEFAULT CERT`, inspect Traefik before changing firewall rules:**
+
+```bash
+docker compose logs --tail=200 traefik
+docker compose exec traefik ls -l /letsencrypt
+```
+
+An error saying Docker client API `1.24` is too old and the daemon minimum is `1.44` means the
+Traefik image is incompatible with Docker Engine 29+. Compose pins Traefik v3.6.1 or newer, which
+auto-negotiates the Docker API. Older images cannot discover routers or issue ACME certificates;
+an empty `acme.json` is another symptom. Redeploy the corrected Compose file through the workflow,
+then verify the certificate SAN and HTTPS endpoints.
+
 Continue with Step 6 only during the approved consolidated cutover. Move every Slack command and
 interactivity to `https://<your-domain>/api/v1/ui/slack/...` together. The webapp remains on AWS;
 do not publish or migrate it as part of Slack cutover.

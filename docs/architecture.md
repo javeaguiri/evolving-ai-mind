@@ -191,7 +191,7 @@ limit is 100. One field is one block, so a data-driven form is bounded by *field
 |---|---|---|
 | Runtime | Node.js 24.x ESM | Node.js 22.x ESM, always-on containers |
 | Bundler | esbuild | esbuild, separate composition roots |
-| Infrastructure | AWS SAM + CloudFormation | Docker Compose + Traefik on OVH |
+| Infrastructure | AWS SAM + CloudFormation | Docker Compose + Traefik v3.6.1+ on OVH |
 | Compute | AWS Lambda (arm64 Graviton2) | Six always-on application containers |
 | Queuing | AWS SQS standard + EventBridge Scheduler | RabbitMQ quorum queues + PostgreSQL scheduler |
 | Database | PostgreSQL 16 on RDS, encrypted at rest | PostgreSQL 16 + pgvector on OVH; fresh generic seeds only |
@@ -221,6 +221,9 @@ limit is 100. One field is one block, so a data-driven form is bounded by *field
 - Traefik terminates public HTTPS for Keycloak. Keycloak runs in production mode with its HTTP
   backend on port 8080, `xforwarded` proxy headers, and strict external HTTPS; it does not need
   a separate certificate when deployed behind this proxy.
+- Traefik is pinned to v3.6.1 or newer so its Docker provider auto-negotiates the daemon API.
+  Older releases hardcode API 1.24 and cannot discover routers on Docker Engine 29+ daemons that
+  require API 1.44 or newer; that failure presents the default certificate and prevents ACME issuance.
 - Deployment ownership updates exclude `infra/compose/certs`. The PostgreSQL private key remains
   owned by the database user and is never included in build artifacts.
 - Workflow queue messages are acknowledged on receipt and never automatically redelivered after

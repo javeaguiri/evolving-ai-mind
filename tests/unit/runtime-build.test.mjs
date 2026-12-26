@@ -56,6 +56,17 @@ test('Keycloak uses HTTP behind the TLS-terminating Traefik proxy', () => {
   assert.match(source, /traefik\.http\.services\.keycloak\.loadbalancer\.server\.port=8080/);
 });
 
+test('Traefik supports Docker API version negotiation', () => {
+  const source = readFileSync('infra/compose/docker-compose.yml', 'utf8');
+  const match = source.match(/image: traefik:v(\d+)\.(\d+)\.(\d+)/);
+  assert.ok(match, 'Pin Traefik to a release with Docker API version negotiation');
+  const [major, minor, patch] = match.slice(1).map(Number);
+  assert.ok(
+    major > 3 || (major === 3 && (minor > 6 || (minor === 6 && patch >= 1))),
+    'Traefik v3.6.1 or newer is required for Docker Engine 29+ compatibility',
+  );
+});
+
 test('OVH deployment preserves PostgreSQL certificate ownership', () => {
   const source = readFileSync('.github/workflows/deploy.yml', 'utf8');
   assert.doesNotMatch(source, /sudo chown -R ubuntu:ubuntu \/opt\/evomind/);

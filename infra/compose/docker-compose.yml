@@ -29,7 +29,7 @@ x-proc-environment: &proc-environment
 
 services:
   traefik:
-    image: traefik:v3.3
+    image: traefik:v3.6.1
     command:
       - --providers.docker
       - --entrypoints.web.address=:80
