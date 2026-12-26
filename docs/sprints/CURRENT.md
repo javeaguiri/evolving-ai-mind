@@ -1,122 +1,63 @@
-# Sprint 25: Production Slack on OVH — shared runtime + cutover
+# Sprint 26: OVH live acceptance and production Slack cutover
 
-**Branch:** `sprint/25-ovh-cutover` · **Base:** main @ 815d9eb · **PR:** #3
+**Status: SCOPED (docs only) 2026-12-26 — no implementation branch, implementation PR, or new production action has been started.**
+
+**Branch:** planned `sprint/26-ovh-acceptance` · **Base:** `main` after Sprint 25 closeout · **PR:** TBD
+**Prior sprint:** `docs/sprints/sprint-25.md`; read its Outcome and Retro before implementation.
 
 ## Goal
-Run the complete Slack product on OVH using the permanent always-on Node.js
-architecture, while the webapp remains on AWS. Reuse the existing application
-code through thin transport adapters; do not create an OVH business-logic fork.
-Segment AWS and OVH dependencies at composition/build roots so shared features
-can merge from `main` into the AWS mirror branch without OVH runtime dependencies.
 
-No data migration is included. OVH starts from a fresh system bootstrap; existing
-AWS domains, user workflows, runs, and household data remain on AWS for the
-webapp and are not visible to OVH Slack until a later data port.
+Complete the live OVH acceptance that Sprint 25 deferred and, only after a separate consolidated approval, execute the production Slack cutover and rollback verification. Preserve the shared AWS/OVH architecture: the webapp remains on AWS, no OVH business-logic fork is created, and no AWS data is ported in this sprint.
 
-Workflow messages are deleted/acknowledged on receipt. Retries use an explicit
-restart message after correction, not automatic workflow redelivery. The Slack
-callback's existing transient Slack-API retry behavior remains unchanged.
+Workflow messages remain acknowledged/deleted on receipt. Retries use an explicit restart message after correction, not automatic workflow redelivery. Existing Slack callback transient-retry and permanent-render-failure behavior remains unchanged.
 
-Coding and tests happen on PR #3. Production deployment, real Slack URL changes,
-and production database writes require a separate consolidated cutover/rollback
-approval. Javear reviewed the code and approved merging before final sprint close;
-the remaining AC and closeout evidence will be completed during testing. Initial
-testing keeps the scheduler container stopped, excludes scheduling tools and Novia
-scheduling calls, and includes `PGC_Schedule` in bootstrap. Further scheduler
-implementation and live acceptance move to a later task/PR.
+## Starting evidence
+
+- Sprint 25 closed with **2516 passing tests**, segmented AWS/OVH builds, green main CI, and a successful approved deployment at `939dc6b`.
+- Live foundation checks passed: matching Let's Encrypt SANs for `evolvingaimind.com` and `auth.evolvingaimind.com`, SERV `ping-db` with PGC/PGD reachable, and Keycloak HTTP 302.
+- These checks do **not** prove bootstrap, full Slack routes, asynchronous delivery, scheduler execution, production cutover, or rollback.
 
 ## Target
-- **Slack:** every existing Slack command and interactive route moves to OVH at
-  cutover: 13 route handlers, all 22 PROC queue message types, and all workflow
-  actions (`execute_top`, `resume_gate`, `page_gate`, `resume_llm`, `cancel`).
-- **Webapp:** remains on AWS with its existing AWS PROC/SERV configuration.
-- **Runtime:** always-on Node.js containers for Slackbot HTTP, PROC HTTP, PROC
-  worker, SERV HTTP, and Slack callback worker; RabbitMQ and Traefik. The scheduler
-  entrypoint remains built but its container stays stopped during initial testing.
-- **Data:** the production OVH schema identified in the cutover runbook (current
-  environment documentation names `javear`). Verify its contents before bootstrap;
-  do not assume it is empty and do not port AWS rows. Bootstrap creates schema
-  and generic system seeds only.
-- **Isolation during coding:** no production deployment, Slack configuration,
-  DNS change, or database write. The earlier dedicated test app, `sprint25`
-  schema/hostname, and temporary overlay are removed from the plan.
+
+- All 13 Slack route handlers, including interactivity, move together only at the approved cutover.
+- All 22 PROC message types, workflow actions `execute_top`, `resume_gate`, `page_gate`, `resume_llm`, and `cancel`, and nine Slack callback types are exercised with live evidence.
+- Required PROC/SERV routes retain raw Slack bodies, HMAC/timestamp checks, internal API-key enforcement, and only the exact SERV `ping-db` exemption.
+- The webapp remains on AWS and receives before/after verification during cutover.
 
 ## Scope
-| # | Item |
-|---|---|
-| **1** | **Shared runtime and dependency segmentation.** Add thin Node HTTP adapters and neutral queue/scheduler ports. AWS composition roots retain Lambda/API Gateway/SQS/EventBridge; OVH composition roots use Node HTTP/RabbitMQ/PostgreSQL scheduling. Business modules keep their existing logic and message envelopes and do not import cloud-specific composition roots. Use separate build entrypoints so OVH-only packages are not placed in AWS runtime artifacts |
-| **2** | **Complete HTTP application surface.** Run the existing Slackbot, PROC, and SERV handlers behind Traefik with their existing route dispatch and security policy. Cover every Slack command/interaction and every PROC/SERV route required by those workflows, not a ping-only allowlist. Preserve raw Slack bodies, HMAC/timestamp checks, internal API-key enforcement, and the documented SERV `ping-db` exemption |
-| **3** | **Complete asynchronous runtime.** Replace SQS transport with RabbitMQ at the OVH composition root for every existing PROC queue type, workflow action, and Slack callback type. Adapt deliveries to the existing record/message contracts rather than duplicating workflow dispatch. Delete/acknowledge workflow messages on receipt; retries use explicit restart messages after correction. Preserve the Slack callback's existing transient-failure behavior |
-| **4** | **OVH scheduling — deferred for initial testing.** The PostgreSQL adapter and `PGC_Schedule` bootstrap table remain in the shared codebase, but the scheduler container stays stopped and scheduling tools/Novia scheduling calls are excluded. Further implementation and live acceptance move to a later task/PR |
-| **5** | **Permanent build and deployment.** Add esbuild container entrypoints and private images, Compose services, and CI deployment integration for the OVH app stack. OVH-only dependencies such as `amqplib` stay out of AWS runtime artifacts; `amqplib` addition requires the repository's dependency evaluation and registry entry. No production deploy occurs from this PR |
-| **6** | **Verification and cutover runbook.** Extend target-only smoke coverage, add transport/adapter tests and safe command fixtures, and write one consolidated production cutover/rollback runbook. Initial live acceptance includes bootstrap/idempotency, HTTP smoke, full `/ping core`, and representative safe tests for every non-scheduler Slack command family; scheduler evidence is deferred |
+
+| # | Backlog | Item |
+|---|---|---|
+| **1** | **22** | **Fresh bootstrap and HTTP/Slack acceptance.** Verify the exact target schema and backup, bootstrap all 21 tables and generic seeds, prove post-restart idempotency, exercise required HTTP/security routes, and complete full `/ping core` plus representative non-scheduler command-family fixtures |
+| **2** | **22** | **Asynchronous acceptance.** Prove RabbitMQ delivery for every PROC type and callback type, delete/ack-on-receipt, callback transient retry and permanent-render behavior, dead-letter handling, and explicit restart with a fresh `stepExecutionId` |
+| **3** | **21** | **Scheduler acceptance.** Separately enable the scheduler and prove create/list/update/fire/cancel/restart for supported `rate`, `at`, and `cron` expressions, including downtime behavior and cleanup of every disposable run and schedule |
+| **4** | **23** | **Production cutover and rollback.** After consolidated approval, move every Slack command, alias, and interactivity URL together; record queue/callback evidence, AWS webapp before/after status, and rollback readiness without implicit destructive cleanup |
+| **5** | **24** | **AWS-mirror merge plan.** Confirm `aws-baseline` with Javear and define how shared changes merge without OVH-only files or runtime dependencies; do not push or merge until that plan is approved |
 
 ## Acceptance criteria
+
 | Status | Criterion | Scope | Threshold |
 |--------|-----------|-------|-----------|
-| 🟢 | Shared runtime and dependency segmentation implemented | 1 | Neutral HTTP/queue/scheduler contracts have AWS and OVH composition roots; 2513 unit/contract tests pass with the default AWS transport; both esbuild paths verify cross-cloud dependency exclusion |
-| 🟡 | Complete HTTP application surface is deployed and verified | 2 | Node adapters and all existing route dispatch are implemented with raw-body, Slack HMAC, API-key, and `ping-db` exemption tests; live OVH route verification and production cutover remain pending. Live troubleshooting on 2026-12-26 isolated a Traefik v3.3/Docker Engine 29+ API incompatibility; the v3.6.1+ compatibility fix still requires live certificate and route verification |
-| 🟡 | Complete asynchronous runtime is verified | 3 | Contract tests cover all 22 PROC types, five workflow actions, nine callback types, RabbitMQ ack/requeue behavior, and explicit restart IDs; live Slack/queue evidence remains pending |
-| ~~🟡~~ **deferred → later task/PR** | OVH scheduling is completed and live-verified | 4 | Local adapter/contract tests exist, but initial testing keeps the scheduler container stopped and excludes scheduling tools and Novia scheduling calls. `PGC_Schedule` remains bootstrap table 21; further implementation and create/list/fire/cancel/restart evidence move to a later task/PR |
-| ⬜ | Fresh OVH bootstrap and seeds are verified | 2, 6 | Bootstrap succeeds against the approved production OVH target; every `PGC_TEMPLATES` entry and generic seed is read back; a post-restart second call is idempotent; no AWS rows are ported and no unapproved existing schema is modified |
-| ⬜ | Full `/ping core` and non-scheduler Slack command-family acceptance pass | 2, 3, 6 | `/ping core` completes its successful route with final notify and `status: completed`; safe fixtures exercise every non-scheduler Slack command family and their interactive paths, with scheduling calls excluded; run/step/UI-message and queue evidence is recorded |
-| 🟡 | Permanent build/deploy and AWS compatibility are verified | 1, 5 | Dockerfile, immutable image workflow, app-profile deployment gate, and CI checks are added; CI at `6e16564` passes all tests, both runtime builds, the OVH image build, both Compose validations, and actionlint. The exact AWS-mirror merge plan remains pending |
-| ⬜ | Production cutover is explicitly approved and evidenced | 6 | Javear approves the consolidated runbook, exact production targets, Slack URL changes, database writes, and rollback steps immediately before execution; post-cutover evidence and rollback status are recorded |
-| 🟡 | Standing discipline | all | Approach/spec reviewed before implementation; unit tests green before each push; AC table updated in the same turn state changes; architecture/data/README docs updated as required; no secrets in commits, logs, transcripts, or PRs |
-
-## Local evidence (not live OVH evidence)
-
-- `node --test tests/unit/*.test.mjs` — **2513 pass, 0 fail**. This includes all 22 PROC types,
-  five workflow actions, nine callback types, raw-body/HMAC/API-key tests, RabbitMQ behavior,
-  scheduler expressions/transactions/timer, smoke side-effect guards, the stopped-scheduler
-  deployment guard, and both runtime builds.
-- `node dev_scripts/build-runtime.mjs` — **4 AWS artifacts and 6 OVH artifacts**, with metafile
-  checks proving AWS/OVH dependency exclusion in both directions.
-- `npm ls amqplib cron-parser luxon --all` — `amqplib@2.4.4` has no transitive dependencies;
-  `cron-parser@5.11.0` brings exactly `luxon@3.7.2`. `npm audit --audit-level=high` reports no
-  high/critical issue; the sole low advisory is the existing esbuild Windows development-server
-  issue, not either added runtime package.
-- Compose/workflow/OpenAPI YAML parsed successfully with PyYAML, and actionlint 1.7.12 passes
-  locally. Two fresh CI runs at `6e16564` ([run 51285789806](https://github.com/javeaguiri/evolving-ai-mind/actions/runs/51285789806)
-  and [run 51285799172](https://github.com/javeaguiri/evolving-ai-mind/actions/runs/51285799172))
-  are green. The inspected log for run 51285789806 confirms 2512/2512 tests, both runtime builds,
-  the OVH image build, both Compose validations, and actionlint. The sandbox Docker daemon/Compose
-  plugin remain unavailable, so no local image or Compose semantic success is claimed.
-- No application container has been started, no image published, no production database written,
-  and no Slack/DNS/Traefik configuration changed. Live acceptance steps are in
-  `docs/ovh-slack-cutover.md` and remain gated by explicit approval.
+| ⬜ NOT STARTED | Fresh bootstrap and seeds are verified | 1 | Approved target is backed up and verified; all `PGC_TEMPLATES` entries and generic seeds read back; a post-restart second bootstrap is idempotent; no AWS rows are ported |
+| ⬜ NOT STARTED | Complete HTTP and Slack acceptance passes | 1 | Required PROC/SERV/security routes pass; `/ping core` completes all 32 defined steps and 19 `human_gate` steps without LLM calls, ending with final notify `All 10 dialog types verified.` and `status: completed`; representative command families and interactivity pass |
+| ⬜ NOT STARTED | Complete asynchronous runtime is verified live | 2 | Every PROC/callback type has delivery evidence; ack-on-receipt, transient retry, permanent render failure, dead-letter behavior, and explicit restart IDs match the contracts |
+| ⬜ NOT STARTED | OVH scheduling is verified live | 3 | Supported `rate`, `at`, and `cron` schedules pass create/list/update/fire/cancel/restart and downtime checks; every disposable suspended run and schedule is cleaned up |
+| ⬜ NOT STARTED | Production cutover and rollback are evidenced | 4 | Javear approves the exact runbook immediately before execution; all Slack URLs move together, post-cutover evidence is recorded, AWS webapp status is checked, and rollback status is explicit |
+| ⬜ NOT STARTED | AWS-mirror merge plan is approved | 5 | Javear confirms `aws-baseline` and the file/dependency exclusion plan before any push or merge; OVH-only dependencies remain absent from AWS artifacts |
+| ⬜ NOT STARTED | Standing discipline | all | Spec-first changes, tests before every push, same-turn AC/evidence updates, current architecture/setup docs, and no secrets in commits, logs, transcripts, issues, or PRs |
 
 ## Out of scope
-| Item | Why |
-|---|---|
-| AWS → OVH data port and row/checksum verification | Explicitly excluded by Javear; later data-migration work (backlog §0 task 19) |
-| AWS/OVH data parity and production webapp migration | Webapp stays on AWS; data parity follows a later approved data port |
-| Production deployment or Slack URL changes during coding | Require the separate consolidated cutover/rollback approval in AC8 |
-| Initial scheduler execution and live acceptance | Javear deferred further implementation and acceptance to a later task/PR; the container stays stopped, scheduling calls are excluded, and `PGC_Schedule` remains in bootstrap |
-| Full credential rotation and revocation of old AWS credentials | Not requested; only credentials required for the OVH runtime are configured through the approved secret process |
-| Phase B guest accounts and env-1 cold-start verification | Separate later work (backlog §0 task 18) |
-| Persistent terraform state backend | Existing later work (backlog §0 task 20), unless a required deployment change explicitly pulls it into scope |
-| Multi-tenant work and device bridge | Standing out-of-scope |
 
-## Implementation workstreams
-1. Revise sprint/architecture documents and add the shared HTTP adapter with contract tests.
-2. Add the neutral queue transport and AWS/RabbitMQ adapters; mechanically route existing publishers through them while preserving envelopes and delete-on-receipt behavior.
-3. Add OVH worker entrypoints and full HTTP entrypoints; prove legacy AWS tests remain green.
-4. Spec and implement the PostgreSQL scheduler, including bootstrap registry/schema updates and timer tests.
-5. Add container builds, Compose services, CI integration, smoke/evidence tooling, and the consolidated cutover/rollback runbook.
-6. Run the complete verification suite and update this AC table as each item's evidence lands.
+- AWS → OVH data port, data parity, full credential rotation, and webapp migration (backlog task 19)
+- Phase B env-1 VM, guest accounts, and README cold-start (backlog task 18)
+- Persistent Terraform state backend (backlog task 20), unless a specific acceptance step requires it and Javear adds it explicitly
+- Any OVH business-logic fork or AWS webapp migration
+- Production database writes, real Slack messages or URL changes, scheduler enablement, and paid LLM calls without their separate explicit approvals
 
-## Prep and execution gates
-- Read `docs/architecture.md`, `docs/arch-data.md` §5.5, `docs/arch-security.md`, and the queue/scheduler contracts before editing.
-- `amqplib` and any scheduling-library dependency require the repository's dependency evaluation, audit, and registry entry before addition.
-- New `.mjs` files require `docs/architecture.md` updates; schema changes require `docs/arch-data.md` and bootstrap registry updates; deployment/setup changes require README updates.
-- Local verification must not be represented as live OVH verification. The sandbox may lack Compose/actionlint; those checks run in CI or on the approved VM.
-- Immediately before production execution, obtain explicit approval for the exact schema/database writes, private image publishing, DNS/Traefik changes, Slack URL changes and notifications, and any paid LLM calls.
+## Execution gates
 
-## Session log
-- 2026-12-22 — initial OVH cutover scope, then isolated bootstrap and `/ping core` vertical-slice revisions.
-- 2026-12-23 — Javear approved the consolidated permanent scope: production Slack on OVH, webapp on AWS, no data migration, full Slack/queue/scheduler surface, shared code with segmented AWS/OVH dependencies, delete-on-receipt, and explicit restart messages. Approved coding on PR #3; production execution remains separately gated.
-- 2026-12-23 — Implemented the shared HTTP/queue/scheduler runtime, all OVH entrypoints, RabbitMQ and PostgreSQL adapters, PGC_Schedule bootstrap, segmented builds, app-profile Compose/CI deployment, smoke opt-ins, and the consolidated cutover/rollback runbook. Local AC1 is complete; all live acceptance and production execution remain open.
-- 2026-12-23 — Fixed the CI-only actionlint invocation/workflow syntax in `6e16564`; fresh runs 51285789806 and 51285799172 are green, including 2512 tests, segmented builds, OVH image, Compose validation, and actionlint. The AWS-mirror merge plan and all live acceptance remain open.
-- 2026-12-23 — Javear reviewed PR #3 and approved the code changes and merging before final sprint close. Initial testing will keep the scheduler container stopped, exclude scheduling tools and Novia scheduling calls, include `PGC_Schedule` in bootstrap, and defer further scheduler implementation/live acceptance to a later task/PR. Final AC and sprint-close evidence will be completed during testing.
-- 2026-12-26 — Live TLS troubleshooting found that Traefik v3.3 hardcodes Docker API 1.24 while the VM daemon requires at least 1.44. The provider discovered no routers and `acme.json` remained empty, so both hostnames received `TRAEFIK DEFAULT CERT`. Compose now pins Traefik v3.6.1 for API auto-negotiation; live certificate and route verification remain pending.
+1. Read Sprint 25's Outcome and Retro, then review this scope and `docs/backlog.md` tasks 21–24 with Javear before creating the implementation branch.
+2. Use spec-first endpoint/scheduler/schema changes and update architecture, data, README, and AC evidence as each state changes.
+3. Run `node --test tests/unit/*.test.mjs` and `node dev_scripts/build-runtime.mjs` before every push; never represent fake-adapter or loopback evidence as live OVH evidence.
+4. Do not push to `main` without explicit approval. Immediately before production execution, obtain consolidated approval for the exact database writes, image publishing, DNS/Traefik changes, Slack URLs/messages, scheduler enablement, and any paid LLM calls.
+5. Production rollback stops OVH application workers before restoring AWS Slack URLs, preserves database/queue evidence, and avoids implicit destructive cleanup or database restoration.

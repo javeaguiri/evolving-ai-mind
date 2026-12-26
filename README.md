@@ -711,12 +711,13 @@ Continue with Step 6 only during the approved consolidated cutover. Move every S
 interactivity to `https://<your-domain>/api/v1/ui/slack/...` together. The webapp remains on AWS;
 do not publish or migrate it as part of Slack cutover.
 
-> **Phase status (Sprint 25).** The six application entrypoints, image, Compose profile, and
-> deployment gate are implemented and locally tested. Initial testing starts five services and
-> keeps `scheduler` stopped unless `OVH_SCHEDULER_DEPLOY_ENABLED=true`; scheduling tools and
-> Novia scheduling calls are excluded, while `PGC_Schedule` remains in bootstrap. Further scheduler
-> implementation and live acceptance move to a later task/PR. Production bootstrap, full `/ping core`,
-> and non-scheduler Slack acceptance remain subject to `docs/ovh-slack-cutover.md`.
+> **Phase status (Sprint 26).** Sprint 25 closed with the shared runtime, OVH build/deploy, and live
+> TLS foundation verified: both hostnames have matching Let's Encrypt certificates, SERV `ping-db`
+> reports PGC/PGD reachable, and Keycloak returns HTTP 302. Fresh bootstrap, full HTTP/Slack/queue
+> acceptance, scheduler execution, consolidated cutover/rollback, and the `aws-baseline` merge plan
+> are scoped in `docs/sprints/CURRENT.md` and backlog tasks 21–24. The scheduler remains stopped
+> unless `OVH_SCHEDULER_DEPLOY_ENABLED=true` is separately approved; production writes, real Slack
+> messages or URL changes, and paid LLM calls remain subject to `docs/ovh-slack-cutover.md`.
 
 ---
 
