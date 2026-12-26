@@ -520,6 +520,110 @@ Clients using `sslmode=verify-full` must trust this self-signed certificate and 
 `postgres` hostname. Rotate the certificate before it expires, and never commit `privkey.pem`.
 A fresh VM needs the same provisioning before PostgreSQL starts.
 
+The deployment workflow excludes `certs/` from its ownership reset. Do not recursively assign
+`/opt/evomind` to `ubuntu`; that changes `privkey.pem` ownership and prevents PostgreSQL from
+starting.
+
+### Existing-volume PostgreSQL initialization
+
+Deployment does not create the application database, roles, schema, or pgvector extension on an
+existing `pgdata` volume. Perform these steps only after confirming that the target cluster is
+intentionally empty and backed up. If you expected existing application data, stop and locate its
+backup instead. These commands use the env-2 names `evo_admin`, `evo_app`, `evo_mind`, and
+`javear`; substitute your approved names if they differ.
+
+Open an administrative TCP session on the VM:
+
+```bash
+cd /opt/evomind/infra/compose
+docker compose exec -it postgres psql -h 127.0.0.1 -W -U evo_admin -d postgres
+```
+
+Enter the actual `evo_admin` password. Confirm the existing databases and roles before continuing:
+
+```sql
+SELECT datname FROM pg_database ORDER BY datname;
+SELECT rolname FROM pg_roles WHERE rolname IN ('evo_admin', 'evo_app');
+```
+
+If the cluster is intentionally empty, create the missing application objects one statement at a
+time:
+
+```sql
+CREATE DATABASE evo_mind;
+CREATE ROLE evo_app LOGIN;
+```
+
+Set the application password without putting it in shell history:
+
+```text
+\password evo_app
+```
+
+Enter `APP_DB_PASSWORD` at the prompt, then continue:
+
+```sql
+\connect evo_mind
+CREATE SCHEMA javear;
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
+GRANT CONNECT ON DATABASE evo_mind TO evo_app;
+GRANT USAGE ON SCHEMA public TO evo_app;
+GRANT USAGE, CREATE ON SCHEMA javear TO evo_app;
+ALTER ROLE evo_app SET search_path TO javear, public;
+```
+
+The `\password` and `\connect` commands do not use semicolons. Stop and inspect any error rather
+than blindly rerunning the `CREATE` statements.
+
+Verify both TCP logins and the extension:
+
+```bash
+docker compose exec -it postgres psql -h 127.0.0.1 -W -U evo_app -d evo_mind -c "SELECT current_user, current_database(), current_schema();"
+docker compose exec -it postgres psql -h 127.0.0.1 -W -U evo_admin -d evo_mind -c "SELECT extname FROM pg_extension WHERE extname = 'vector';"
+```
+
+The application query must return `evo_app`, `evo_mind`, and `javear`; the extension query must
+return `vector`. Using `-h 127.0.0.1` is important: a local-socket login can succeed without
+proving the password used by remote containers.
+
+Set the env-2 secrets to the same passwords verified above:
+
+```text
+DB_PASSWORD=<actual evo_admin password>
+APP_DB_PASSWORD=<raw evo_app password>
+PGC_DATABASE_URL=postgresql://evo_app:<URL-encoded evo_app password>@postgres:5432/evo_mind
+PGD_DATABASE_URL=postgresql://evo_app:<URL-encoded evo_app password>@postgres:5432/evo_mind
+```
+
+Use raw passwords in psql and non-URL secrets. Percent-encode password characters in the URLs—for
+example, `!` becomes `%21`. Check for stale repository-level overrides of environment secrets.
+Redeployment does not change passwords stored in an existing database volume. Application tables
+remain a separate bootstrap operation in Step A5.
+
+### Existing-volume RabbitMQ user setup
+
+`RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS` initialize a fresh `rabbitdata` volume only;
+they do not create or update users on an existing volume. Create a dedicated application user
+rather than using `guest`:
+
+```bash
+cd /opt/evomind/infra/compose
+docker compose exec -it rabbitmq rabbitmqctl add_user evo_app
+docker compose exec rabbitmq rabbitmqctl set_permissions -p / evo_app ".*" ".*" ".*"
+docker compose exec rabbitmq rabbitmqctl list_users
+docker compose exec rabbitmq rabbitmqctl list_permissions -p /
+```
+
+Enter the raw password at the interactive `add_user` prompt. The application user does not need
+the `administrator` tag. Set the env-2 connection secret to the same credentials:
+
+```text
+RABBITMQ_URL=amqp://evo_app:<URL-encoded password>@rabbitmq:5672
+```
+
+Percent-encode special characters in the URL password. Redeployment alone does not repair
+RabbitMQ authentication on an existing volume.
+
 ### Step A5 — Bootstrap the Brain
 
 With the approved application profile up, create and seed all 21 PGC tables in the approved

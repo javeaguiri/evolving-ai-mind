@@ -155,7 +155,7 @@ jobs:
           key: ${{ secrets.VM_SSH_KEY }}
           script: |
             sudo mkdir -p /opt/evomind/infra/compose
-            sudo chown -R ubuntu:ubuntu /opt/evomind
+            sudo find /opt/evomind -path /opt/evomind/infra/compose/certs -prune -o -exec chown ubuntu:ubuntu {} +
             sudo usermod -aG docker ubuntu
       - name: Sync compose to VM
         uses: appleboy/scp-action@v0.1.7

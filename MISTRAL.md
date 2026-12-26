@@ -137,6 +137,7 @@ The agent owns this list: when a friction is hit, record it here in the same tur
 - **GitHub Environments are named `env-1`/`env-2`**, not `prod` — `environment:` must select from the branch (`github.ref_name == 'main' && 'env-2' || 'env-1'`).
 - **Secrets vs variables:** credentials are secrets (masked); domains, schema names, key names, emails are variables (`vars.*`), scoped to each Environment where per-env (`APP_DOMAIN`, `DB_SCHEMA`, `KC_HOSTNAME`). Environment-scoped values override repo-level in the `vars`/`secrets` contexts.
 - **The compose Postgres superuser is `evo_admin`** on OVH — `lambda_user` is the legacy AWS RDS role name and must not leak into the OVH instance.
+- **Never recursively chown `/opt/evomind` during deployment** — it resets `certs/privkey.pem` ownership and crash-loops PostgreSQL. The workflow prunes `infra/compose/certs` from ownership updates.
 - **This session's token cannot list repo secrets/variables** (HTTP 403) — never try to read secret values; reference them inside workflows only.
 
 ### Interaction shorthands
