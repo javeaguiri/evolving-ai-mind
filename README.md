@@ -378,7 +378,44 @@ You will also need:
 - **OVH API credentials** (application key/secret + consumer key scoped to the project)
 - A **Slack app** with a bot token and signing secret
 - An **LLM API key** (Perplexity during migration; a later sprint switches providers)
-- A **domain** you can point at the VM (TLS is issued automatically by Let's Encrypt)
+- A **registered domain** you control, with an active DNS zone and authoritative nameservers
+  (manual Step A0; TLS is issued automatically by Let's Encrypt)
+
+### Step A0 — Register the Domain and Configure DNS
+
+Domain registration and DNS delegation are manual steps at your registrar and DNS provider;
+deployment does not perform them.
+
+1. Register the root domain and confirm that its exact spelling is active. Registration may be a
+   paid external step.
+2. Set the domain's authoritative nameservers at the registrar to your DNS provider, and create
+   the matching DNS zone there. The registrar and DNS provider must reference the same nameservers.
+3. Set `APP_DOMAIN` and `KC_HOSTNAME` in the appropriate GitHub Environment to the exact public
+   hostnames you will use.
+4. After the first apply provides `instance_ip`, create these records, replacing the variable names
+   with your actual hostnames:
+
+   | Hostname | Type | Value |
+   |---|---|---|
+   | `APP_DOMAIN` | `A` | VM `instance_ip` |
+   | `KC_HOSTNAME` | `A` | The same VM `instance_ip` |
+
+   Instead of a second `A` record, `KC_HOSTNAME` can be a `CNAME` to `APP_DOMAIN`.
+
+5. Verify public resolution before testing HTTPS. Replace these example names with yours:
+
+   ```bash
+   dig +short app.example.com A
+   dig +short auth.app.example.com A
+   dig +short example.com NS
+   ```
+
+   The commands must return the expected IP addresses and authoritative nameservers, not
+   `NXDOMAIN`. If `curl` reports `Could not resolve host`, check registration and nameserver
+   delegation before investigating Keycloak.
+
+Let's Encrypt uses the public HTTP challenge, so ports 80 and 443 must be reachable. Certificate
+issuance can take several minutes after DNS propagates.
 
 ### Step A1 — Clone and Install Dependencies
 
@@ -463,9 +500,9 @@ Approve the exact production run in the `env-2` Environment only after completin
 record in `docs/ovh-slack-cutover.md`.
 
 After the first apply, add the `instance_ip` terraform output as the `VM_HOST` secret (with
-`VM_SSH_KEY`) and point your domain's DNS A record at it. Set `CREATE_INSTANCE=false` /
-`CREATE_BUCKET=false` to adopt existing resources. S3 access uses `S3_ENDPOINT` / `S3_BUCKET`
-and `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`.
+`VM_SSH_KEY`) and create both the `APP_DOMAIN` and `KC_HOSTNAME` records described in Step A0.
+Set `CREATE_INSTANCE=false` / `CREATE_BUCKET=false` to adopt existing resources. S3 access uses
+`S3_ENDPOINT` / `S3_BUCKET` and `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`.
 
 > Until the foundation secrets exist, merges pass cleanly with a skip notice. If application
 > deployment is enabled but any application secret is missing, the application gate fails rather
