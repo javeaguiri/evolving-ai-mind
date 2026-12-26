@@ -1,8 +1,10 @@
 # Production Slack on OVH — consolidated cutover and rollback
 
-**Status: NOT APPROVED FOR EXECUTION.** This runbook is the single approval artifact for
-Sprint 25. Coding on PR #3 does not approve any step below. The webapp remains on AWS; no
-AWS data, workflows, runs, schedules, or household rows are ported.
+**Status: NOT APPROVED FOR FULL EXECUTION.** This runbook originated in Sprint 25 and remains the
+single approval artifact for the deferred work now scoped in `docs/sprints/CURRENT.md` (Sprint 26).
+Coding on PR #3 and the limited Traefik/TLS foundation deployment on 2026-12-26 do not approve any
+step below. The webapp remains on AWS; no AWS data, workflows, runs, schedules, or household rows
+are ported.
 
 ## 1. Scope and invariants
 

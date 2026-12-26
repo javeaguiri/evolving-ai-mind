@@ -6,7 +6,7 @@ Active tech debt register, tangential feature designs, and build history. Items 
 
 ## 0. Active Task List
 
-Mirrors the in-session TaskCreate list. Recreate at the start of each new session with TaskCreate so tasks are trackable. Last updated: 2026-12-23.
+Mirrors the in-session TaskCreate list. Recreate at the start of each new session with TaskCreate so tasks are trackable. Last updated: 2026-12-26.
 
 | # | Status | Task | Notes |
 |---|--------|------|-------|
@@ -25,7 +25,10 @@ Mirrors the in-session TaskCreate list. Recreate at the start of each new sessio
 | 18 | pending | Phase B (env-1 test VM, env1 bootstrap, guest accounts, README cold-start) | Moved from Sprint 24's unmet ACs at its close (2026-12-22) — see `docs/sprints/sprint-24.md` Outcome; scheduled after the later OVH cutover. Sprint 25's isolated bootstrap does not satisfy this env1 Phase B item |
 | 19 | pending | AWS → OVH data port + verification, data parity, full credential rotation, and webapp migration | Excluded from Sprint 25 by Javear on 2026-12-23: Sprint 25 implements production Slack and OVH scheduling without data migration. Existing AWS domains, user workflows, runs, and household data remain on AWS for the webapp until this later port; no production data writes without explicit approval (`docs/ovh-migration-plan.md` §4) |
 | 20 | pending | Add a persistent terraform state backend for CI | Deferred from Sprint 25 on 2026-12-22 unless that sprint's deployment specifically requires it; Sprint 24's failed applies left OVH leftovers because CI state is ephemeral |
-| 21 | pending | Complete OVH scheduler implementation and live acceptance | Deferred by Javear on 2026-12-23 to a later task/PR. Initial testing keeps the scheduler container stopped (`OVH_SCHEDULER_DEPLOY_ENABLED` unset/`false`), excludes scheduling tools and Novia scheduling calls, and includes `PGC_Schedule` as bootstrap table 21 |
+| 21 | pending | Complete OVH scheduler implementation and live acceptance | Deferred by Javear on 2026-12-23 to a later task/PR. Initial testing keeps the scheduler container stopped (`OVH_SCHEDULER_DEPLOY_ENABLED` unset/`false`), excludes scheduling tools and Novia scheduling calls, and includes `PGC_Schedule` as bootstrap table 21. Moved into Sprint 26 scope on 2026-12-26 |
+| 22 | pending | Complete OVH fresh bootstrap and live HTTP/Slack/queue acceptance | Moved from Sprint 25 AC2/AC3/AC5/AC6 at close on 2026-12-26. Verify target/backup, all 21 tables and generic seeds, post-restart idempotency, required HTTP/security routes, full `/ping core` (32 steps, 19 human gates, no LLM, final notify and completed status), representative command families, all 22 PROC types, nine callback types, and explicit restart evidence. Sprint 25 verified only TLS, SERV `ping-db`, and Keycloak HTTPS |
+| 23 | pending | Execute production Slack cutover after consolidated approval and verify rollback | Moved from Sprint 25 AC8 at close on 2026-12-26. Requires a new consolidated approval immediately before execution: move every Slack command, alias, and interactivity URL together, record post-cutover and AWS webapp before/after evidence, and preserve rollback/database/queue evidence without implicit destructive cleanup |
+| 24 | pending | Confirm the `aws-baseline` shared-change merge plan | Moved from Sprint 25's permanent-build/AWS-compatibility AC at close on 2026-12-26. Remote branch is `aws-baseline`; older docs say `aws`. Javear must confirm the branch and a merge plan that excludes OVH-only files/dependencies before any push or merge |
 
 ---
 
