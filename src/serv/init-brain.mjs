@@ -653,7 +653,7 @@ async function seedPGCSystemContext(client) {
       [
         row.key,
         row.section       ?? null,
-        typeof row.content === 'object' ? JSON.stringify(row.content) : row.content,
+        JSON.stringify(row.content),
         row.inject_always ?? false,
         JSON.stringify(row.inject_for ?? []),
         row.version       ?? 1,

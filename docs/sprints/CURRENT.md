@@ -61,3 +61,7 @@ Workflow messages remain acknowledged/deleted on receipt. Retries use an explici
 3. Run `node --test tests/unit/*.test.mjs` and `node dev_scripts/build-runtime.mjs` before every push; never represent fake-adapter or loopback evidence as live OVH evidence.
 4. Do not push to `main` without explicit approval. Immediately before production execution, obtain consolidated approval for the exact database writes, image publishing, DNS/Traefik changes, Slack URLs/messages, scheduler enablement, and any paid LLM calls.
 5. Production rollback stops OVH application workers before restoring AWS Slack URLs, preserves database/queue evidence, and avoids implicit destructive cleanup or database restoration.
+
+## Session notes
+
+- **2026-12-26 — Bootstrap jsonb seed binding (fixed in PR #10).** `seedPGCSystemContext` bound plain-text `content` strings raw into the jsonb column → `invalid input syntax for type json` on a fresh schema where the template's jsonb type is actually created (the live AWS table predates it). SERV's table API stringifies strings for jsonb columns (`table.mjs`); bootstrap now does the same (`JSON.stringify(row.content)` unconditionally — pg parses jsonb back on read, so readers see identical values). Any new seed path must match the column type, not assume the AWS-era schema.

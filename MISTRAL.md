@@ -155,6 +155,8 @@ Claude enforces sprint discipline. If any of the following are skipped, Claude c
 
 This applies even if the user does not mention it. The checklist is a hard gate, not a suggestion.
 
+**Branching code happens only for sprints** (`sprint/NN-short-slug`) unless Javear explicitly specifies otherwise — no ad-hoc code branches outside the sprint lifecycle.
+
 ---
 
 ## Final Decisions (non-negotiable)
