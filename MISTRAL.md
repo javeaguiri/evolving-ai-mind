@@ -140,6 +140,7 @@ The agent owns this list: when a friction is hit, record it here in the same tur
 - **Never recursively chown `/opt/evomind` during deployment** — it resets `certs/privkey.pem` ownership and crash-loops PostgreSQL. The workflow prunes `infra/compose/certs` from ownership updates.
 - **Traefik must be v3.6.1+ with Docker Engine 29+** — older Traefik hardcodes Docker API 1.24, which current daemons reject when their minimum is 1.44. The provider then discovers no routers, serves `TRAEFIK DEFAULT CERT`, and leaves `acme.json` empty. v3.6.1 auto-negotiates the API (upstream PR #12256); inspect provider logs before changing firewall rules.
 - **This session's token cannot list repo secrets/variables** (HTTP 403) — never try to read secret values; reference them inside workflows only.
+- **Bootstrap's direct-SQL seed path binds jsonb values raw** — `seedPGCSystemContext` passed plain-text `content` strings unstringified into the jsonb column (`invalid input syntax for type json` on a fresh schema where the template's jsonb type is actually created; the live AWS table predates it). SERV's table API stringifies strings for jsonb columns (`table.mjs`); bootstrap now does the same (`JSON.stringify(row.content)` unconditionally — pg parses jsonb back, so readers see identical values). Any new seed path must match the column type, not assume the AWS-era schema.
 
 ### Interaction shorthands
 - **"add to todo"** — Claude gives a 2–3 sentence perspective on the item, then adds it to `docs/backlog.md`.
